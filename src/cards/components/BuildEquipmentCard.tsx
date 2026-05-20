@@ -1,0 +1,201 @@
+import { Fragment, useEffect, useMemo, useState } from "react";
+import type { CharacterInfo } from "../../types";
+import type { EquipmentRecommendation } from "../../api/tauri";
+import { currentStage } from "../../utils/buildStage";
+import { gearPlansForStage } from "../../utils/buildGear";
+import { BuildCardHeader, CollapsedBuildCard, type BuildCardProps } from "./BuildCardShared";
+import { affixClassName, affixRecommendationMap, loadGearRecommendation } from "./equipmentRecommendation";
+
+interface BuildEquipmentCardProps extends BuildCardProps {
+  character: CharacterInfo | null;
+}
+
+export function BuildEquipmentCard({
+  build,
+  character,
+  collapsed = false,
+  onExpand,
+  expandOn,
+  onToggleExpand,
+  onCollapse,
+}: BuildEquipmentCardProps) {
+  const stage = currentStage(build, character?.level);
+  const gearPlans = useMemo(
+    () => gearPlansForStage(build, stage),
+    [build, stage],
+  );
+  const [recommendations, setRecommendations] = useState<
+    Record<string, EquipmentRecommendation>
+  >({});
+  const [recommendationError, setRecommendationError] = useState<string | null>(null);
+  const [visibleGearIds, setVisibleGearIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+
+  function toggleGearVisibility(gearId: string) {
+    setVisibleGearIds((current) => {
+      const next = new Set(current);
+      if (next.has(gearId)) {
+        next.delete(gearId);
+      } else {
+        next.add(gearId);
+      }
+      return next;
+    });
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!gearPlans.length || character?.level === undefined) {
+      setRecommendations({});
+      setRecommendationError(null);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    void Promise.all(
+      gearPlans.map(async (gear) => [
+        gear.id,
+        await loadGearRecommendation(gear, character.level),
+      ] as const),
+    )
+      .then((entries) => {
+        if (!cancelled) {
+          setRecommendationError(null);
+          setRecommendations(Object.fromEntries(entries));
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setRecommendationError(String(error));
+          setRecommendations({});
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [character?.level, build, stage, gearPlans]);
+
+  const isLoading =
+    character?.level !== undefined &&
+    gearPlans.some((gear) => !recommendations[gear.id]);
+
+  const headerMeta =
+    gearPlans.length > 0 ? (
+      <span className="build-card__gear-toggle-list" aria-label="裝備詞條顯示切換">
+        {gearPlans.map((gear, index) => {
+          const isVisible = visibleGearIds.has(gear.id);
+          return (
+            <Fragment key={gear.id}>
+              {index > 0 && (
+                <span className="build-card__gear-toggle-sep" aria-hidden="true">
+                  /
+                </span>
+              )}
+              {collapsed ? (
+                <span className="build-card__gear-toggle">{gear.label}</span>
+              ) : (
+                <button
+                  type="button"
+                  className={`build-card__gear-toggle${
+                    isVisible ? " build-card__gear-toggle--visible" : ""
+                  }`}
+                  aria-pressed={isVisible}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    toggleGearVisibility(gear.id);
+                  }}
+                >
+                  {gear.label}
+                </button>
+              )}
+            </Fragment>
+          );
+        })}
+      </span>
+    ) : undefined;
+
+  const header = (
+    <BuildCardHeader
+      label="Equipment"
+      headerMeta={headerMeta}
+      expandOn={expandOn}
+      onToggleExpand={onToggleExpand}
+      onCollapse={onCollapse}
+      showActions={!collapsed}
+    />
+  );
+
+  if (collapsed && onExpand) {
+    return (
+      <CollapsedBuildCard
+        className="build-card build-card--equipment"
+        onExpand={onExpand}
+      >
+        {header}
+      </CollapsedBuildCard>
+    );
+  }
+
+  return (
+    <section className="build-card build-card--equipment">
+      {header}
+      {gearPlans.length > 0 ? (
+        <>
+          {isLoading && (
+            <p className="build-card__overview">
+              {recommendationError
+                ? `Equipment data failed: ${recommendationError}`
+                : "Loading equipment data..."}
+            </p>
+          )}
+          {gearPlans
+            .filter((gear) => visibleGearIds.has(gear.id))
+            .map((gear) => {
+              const recommendation = recommendations[gear.id];
+              const affixRecommendations = affixRecommendationMap(recommendation);
+              return (
+                <div className="build-card__gear-block" key={gear.id}>
+                  <h2 className="build-card__title">
+                    {[
+                      gear.label,
+                      recommendation?.baseNames.length
+                        ? recommendation.baseNames.join(" / ")
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </h2>
+                  {gear.affixes.length > 0 && (
+                    <p className="build-card__affix-line">
+                      {gear.affixes.map((affix, index) => {
+                        const tierLabel =
+                          affixRecommendations.get(affix.modFamily)?.tierLabel ?? "";
+                        return (
+                          <Fragment key={`${gear.id}-${affix.modFamily}`}>
+                            {index > 0 && (
+                              <span className="build-card__affix-sep" aria-hidden="true">
+                                /
+                              </span>
+                            )}
+                            <span className={affixClassName(affix.generationType)}>
+                              <span>{affix.label}</span>
+                              {tierLabel && <strong>{tierLabel}</strong>}
+                            </span>
+                          </Fragment>
+                        );
+                      })}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+        </>
+      ) : (
+        <p className="build-card__overview">No equipment plan configured.</p>
+      )}
+    </section>
+  );
+}

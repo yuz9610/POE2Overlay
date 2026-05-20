@@ -1,0 +1,332 @@
+# 架構與開發指南
+
+**給 fork 本專案、改程式、或排查 bug 的開發者。** 內容與 AI agent 共用同一份文件；若你剛加入，建議先讀 [docs/README.md](./README.md) 確認自己該看哪幾章。
+
+本文件說明技術棧、目錄結構、執行期資料流、IPC 契約與常見修改入口。
+
+| 其他角色 | 請讀 |
+|----------|------|
+| 玩家／使用者 | [USER_GUIDE.md](./USER_GUIDE.md) |
+| 只改 BD JSON | [BUILD_JSON.md](./BUILD_JSON.md)（schema）、[CREATE_BUILD.md](./CREATE_BUILD.md)（AI 生成） |
+| 改含中文的檔案 | [ENCODING.md](./ENCODING.md) |
+
+---
+
+## 專案目的
+
+桌面 **透明 overlay**，讀取 Path of Exile 2 的 `Client.txt`，解析區域切換與角色等級，顯示：
+
+- 區域提示與獎勵（`data/areas.json`）
+- 可選 BD 卡片（裝備、技能、轉換、天賦、收集任務）
+- 藥劑／技能寶石等級提醒
+- 多角色 profile 與進度持久化
+
+**全部在本機執行**，Rust 層無 HTTP／shell 呼叫。
+
+---
+
+## 技術棧
+
+| 層 | 技術 | 版本／備註 |
+|----|------|------------|
+| 殼層 | Tauri 2 | tray、frameless 透明視窗、IPC |
+| 後端 | Rust 2021 | `src-tauri/src/` |
+| 前端 | React 19 + TypeScript 5.8 | `src/` |
+| 打包 | Vite 6 | dev server `localhost:1420` |
+| 資料 | JSON（UTF-8 無 BOM） | `data/` |
+| 腳本 | Node `.mjs`、PowerShell 7+ | `scripts/` |
+
+**Rust 主要依賴**：`serde`/`serde_json`、`regex`、`chrono`、`notify`（build 目錄監聽）、`sysinfo`（Dev CPU/RAM）。
+
+**平台**：以 Windows 為主（Alt 鍵切換鼠標穿透、`npm.cmd`、MSVC 工具鏈）。
+
+---
+
+## 目錄地圖
+
+```
+POE2Overlay/
+├── src/                    # React 前端
+│   ├── App.tsx             # 根布局：工具列、提醒、CardStack、設定
+│   ├── api/tauri.ts        # 所有 invoke / listen / 視窗 API（IPC 單一入口）
+│   ├── app/                # 資料編排 hook（useOverlayData 等）
+│   ├── cards/              # 可調高度的卡片堆疊 UI
+│   ├── reminders/          # 藥劑／寶石橫幅提醒
+│   ├── components/         # 設定、Dev、視窗控制
+│   ├── utils/              # buildStage、buildGear、buildSkillLinks、gemIndex…
+│   └── types.ts            # 與 Rust 對齊的 TS 型別
+├── src-tauri/
+│   ├── src/lib.rs          # Tauri 命令註冊、AppState、托盤、setup
+│   ├── src/*.rs            # 各功能模組（見下表）
+│   ├── tauri.conf.json     # 視窗、CSP、bundle
+│   └── capabilities/       # Tauri 2 權限（window / tray / event）
+├── data/                   # 執行期資料（打包後與 exe 同級）
+│   ├── areas.json          # 區域提示（核心）
+│   ├── build/*.json        # BD 配置
+│   ├── profile/*.json      # 每角色進度（git 通常忽略）
+│   ├── settings.example.json # 設定範例（複製為 settings.json）
+│   ├── settings.json       # 用戶設定（gitignore；路徑、BD、透明度）
+│   └── skills/、*.json     # 寶石、底材、詞綴靜態資料
+├── docs/                   # 文檔
+└── scripts/                # 採集、編碼檢查、生成腳本
+```
+
+### Rust 模組對照
+
+| 模組 | 職責 |
+|------|------|
+| `watcher.rs` | 背景 thread 輪詢 `Client.txt`，emit 區域／角色事件 |
+| `log_parser.rs` | 正則解析 `[SCENE] Set Source`、等級、生成區域等 |
+| `log_tail.rs` | 檔案 tail 與冷啟動最近 N 位元組讀取 |
+| `area_hints.rs` | 載入 `areas.json` + build 覆寫 + 熱重載 |
+| `build_data.rs` | 讀取 `data/build/*.json` → `BuildInfo` |
+| `build_watcher.rs` | `notify` 監聽 build 目錄變更 |
+| `profiles.rs` | `data/profile/` 多角色、收集任務完成、提醒 dismiss |
+| `settings.rs` | `data/settings.json`、自動偵測 Client.txt 路徑 |
+| `paths.rs` | 解析 `data/` 目錄（repo / 相對 / exe 同級） |
+| `app_log.rs` | 應用程式分級 log 寫入 `logs/overlay.log`（與 PoE2 `Client.txt` 無關） |
+| `collection_tasks.rs` | priority `M`（Must）獎勵 → 收集卡片可勾選清單 |
+| `flask_reminders.rs` / `gem_reminders.rs` | 靜態提醒配置 |
+| `gem_data.rs` / `item_mod_data.rs` | 技能索引、裝備詞綴建議 |
+| `sync_util.rs` | Mutex/RwLock poison 恢復（`into_inner`） |
+| `process_stats.rs` | Dev 模式程序 CPU/RAM |
+
+### 前端狀態（無 Redux / Context）
+
+| 位置 | 內容 |
+|------|------|
+| `useOverlayData` | settings、area、build、character、profiles、reminder 配置、watcher 狀態；**唯一** `collection-tasks-changed` 訂閱 |
+| `useCollectionTaskSync` | 將收集任務完成狀態同步到 `lastArea.rewards` |
+| `useCardStack` | 卡片折疊、高度、localStorage 布局 |
+| `useReminders` | 依角色等級計算 active 提醒 |
+
+靜態配置（gem reminders 等）在 `useOverlayData` 啟動時載入一次，經 props 傳入子元件，避免重複 `invoke`。
+
+---
+
+## 執行期資料流
+
+```mermaid
+flowchart LR
+  ClientTxt["Client.txt"]
+  Watcher["watcher.rs"]
+  Parser["log_parser.rs"]
+  Hints["area_hints.rs"]
+  Profiles["profiles.rs"]
+  IPC["Tauri events"]
+  UI["useOverlayData → React"]
+
+  ClientTxt --> Watcher
+  Watcher --> Parser
+  Parser --> Watcher
+  Watcher --> Hints
+  Watcher --> Profiles
+  Watcher --> IPC
+  Hints --> IPC
+  IPC --> UI
+  UI -->|"invoke commands"| Profiles
+  UI --> Hints
+```
+
+1. 用戶在設定中指定 `Client.txt` → `start_watcher` 啟動背景 thread（400ms 輪詢 tail）。
+2. 新日誌行 → `parse_scene_source` / `parse_character_level` 等。
+3. 區域變更 → `build_area_event`（合併 hints + Must 收集任務）→ emit `area-changed`；若區域名不在 `areas.json` 目錄中，`watcher` 以 **ERROR** 記錄 `area not found in areas.json: …`。
+4. 前端 `useOverlayData` 更新 `lastArea`，CardStack 渲染區域／Build 卡片。
+5. `data/build/` 或 `areas.json` 變更 → 熱重載（watcher 迴圈或 `notify`）→ 再次 emit。
+
+**區域名匹配**：`areas.json` 與 build 覆寫中的名稱必須與日誌 `[SCENE] Set Source [區域名]` **UTF-8 位元組一致**。
+
+---
+
+## IPC 契約
+
+前端封裝於 `src/api/tauri.ts`。Rust 命令定義於 `src-tauri/src/lib.rs`。
+
+### Commands（`invoke`）
+
+| 命令 | 用途 |
+|------|------|
+| `load_settings` / `save_settings` | 讀寫 `data/settings.json` |
+| `load_character` / `list_profiles` / `switch_profile` | 角色與 profile |
+| `detect_client_txt` | 自動偵測 PoE2 日誌路徑 |
+| `list_build_files` / `load_build_info` | BD 列表與內容 |
+| `load_flask_reminders` / `load_gem_reminders` / `load_gem_data` | 靜態提醒與寶石資料 |
+| `get_equipment_recommendation` | 裝備底材／詞綴建議 |
+| `reload_area_hints` | 依 build 檔重載 area hints |
+| `start_watcher` / `stop_watcher` | Client.txt 監聽（`path`, `devMode`） |
+| `start_build_watcher` / `stop_build_watcher` / `set_active_build_watch` | build 目錄監聽 |
+| `list_collection_tasks` / `set_collection_task_completed` | 收集任務（Must） |
+| `get_dismissed_reminders` / `dismiss_flask_reminder` / `dismiss_gem_reminder` | 提醒 dismiss 持久化 |
+| `get_process_stats` | Dev 面板 CPU/RAM |
+
+### Events（`listen`）
+
+| 事件 | 觸發時機 | 主要消費者 |
+|------|----------|------------|
+| `area-changed` | 進入新區域 | `useOverlayData` |
+| `character-changed` | 日誌解析到新等級 | `useOverlayData` |
+| `profile-changed` | 換角／sync profile | `useOverlayData` |
+| `collection-tasks-changed` | 收集任務完成變更 | `useOverlayData`（→ `collectionTasksRevision`） |
+| `watcher-status` | 監聽 running/retrying | `useOverlayData` |
+| `client-log-line` | `devMode` 下原始日誌行 | DevPanel |
+| `build-changed` / `build-files-changed` | build JSON 變更 | `useOverlayData` |
+
+### 視窗 API（非 invoke）
+
+`getCurrentWindow()`：hide、drag、resize、position——見 `tauri.ts` 底部。
+
+---
+
+## 資料檔與讀取模組
+
+### Storage 抽象（`src-tauri/src/storage/`）
+
+僅 **Catalog**（讀多寫少的遊戲資料）走可替換後端；其餘使用者 JSON **維持各模組直接 `fs` + `serde_json`**，避免 DB 遷移阻塞設定／角色／BD 功能開發。
+
+| 範圍 | 介面 | 現行實作 | 讀取方 |
+|------|------|----------|--------|
+| Catalog | [`CatalogStore`](../src-tauri/src/storage/catalog/store.rs) + [`CatalogResource`](../src-tauri/src/storage/catalog/resource.rs) | JSON，或 `catalog-sqlite` → `data/catalog.db` 正規化表 | `gem_data`、`item_mod_data`、`flask_reminders`、`gem_reminders` |
+| Areas 目錄（合併 season rewards） | [`read_areas_catalog`](../src-tauri/src/storage/mod.rs) + [`AreasCatalog`](../src-tauri/src/storage/catalog/areas_model.rs) | JSON，或 `catalog-sqlite` → `data/catalog.db` areas 表 | `area_hints` |
+| 使用者 JSON | 無 trait | 各模組 + `paths.rs` | `settings`、`profiles`、`build_data`；`area_hints` 讀 build 覆寫亦直接讀 `data/build/` |
+
+`catalog.db` 表結構以 [CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md) 為準；啟用與驗證流程見 [CATALOG_SQLITE.md](./CATALOG_SQLITE.md)。
+
+領域程式對寶石／提醒等只呼叫 `read_catalog_json(CatalogResource::…)`。**Areas + season rewards** 只呼叫 `read_areas_catalog()`。**勿**把 `settings` / `profile` / `build` 模組搬進 Catalog。
+
+### 檔案對照
+
+| 檔案 | 讀取方 | Catalog 鍵 |
+|------|--------|------------|
+| `data/areas.json` + `data/season_rewards.json` | `area_hints.rs` | 合併為 `read_areas_catalog()`（SQLite 見 [CATALOG_SQLITE.md](./CATALOG_SQLITE.md)） |
+| `data/flask_reminders.json` | `flask_reminders.rs` | `FlaskReminders`（同上） |
+| `data/gem_reminders.json` | `gem_reminders.rs` | `GemReminders`（同上） |
+| `data/skills/*.json` | `gem_data.rs` | `SkillGems` / `SupportGems` / …（同上） |
+| `data/poe2_item_bases_tw.json` | `item_mod_data.rs` | `ItemBases`（同上） |
+| `data/poe2_modifiers_tw.json` | `item_mod_data.rs` | `Modifiers`（同上） |
+| `data/build/*.json` | `build_data.rs`、`area_hints.rs`（覆寫） | — 非 Catalog |
+| `data/settings.example.json` | 文件／範例 | — |
+| `data/settings.json` | `settings.rs` | —（gitignore） |
+| `data/profile/*.json` | `profiles.rs` | —（gitignore） |
+
+`paths.rs` 解析順序：**exe 同級 `data/`**（portable；與 CWD 無關）→ **相對目前工作目錄** 的 `data`、`../data`、…（`cargo tauri dev` 從 repo 根執行時命中 `./data`）。啟動時若皆未找到，**`eprintln` 提示並 `exit(1)`**，不自動建立空目錄。應用 log 為 **`data/` 父目錄下的 `logs/overlay.log`**。
+
+**應用 log**：Rust 後端在啟動時初始化（`app_log::init`）。預設 `INFO`；設定 `dev_mode: true` 或環境變數 `POE2OVERLAY_LOG=debug` 可輸出 `DEBUG`。`ERROR`/`WARN` 同時寫 stderr。主要 target：`app`、`watcher`、`build_watcher`、`settings`、`profiles`、`area_hints`、`catalog`、`gem_data`。
+
+**Catalog 讀取逾時**：`read_catalog_json` / `read_areas_catalog` 在背景 thread 執行，逾時 30s（單檔）／45s（areas 合併）；失敗寫 `catalog` / `gem_data` log。前端 `invokeWithTimeout`（`src/api/invokeTimeout.ts`）對 `load_gem_data` 等命令另有逾時，避免 UI 永遠停在 Loading。
+
+**安全**：`paths::build_file` 只接受 basename（防 `../`）；profile 檔名 sanitize。
+
+---
+
+## 開發工作流
+
+### 前置
+
+Node 18+、Rust（Windows MSVC）、PowerShell 7+（`pwsh`）、遊戲內開啟「寫入日誌檔案」。
+
+### 常用命令
+
+```pwsh
+cd D:\Project\POE2Overlay
+npm.cmd install
+npm.cmd run tauri -- dev          # 開發（Vite + Tauri）
+npm.cmd run format                # 文字規範 + Rust rustfmt
+npm.cmd run check:format          # 編碼／換行 + rustfmt check
+npm.cmd run build                 # 僅前端 tsc + vite build
+npm.cmd run check:encoding        # UTF-8 / LF / 無 BOM 檢查
+npm.cmd run tauri -- build        # 發行打包
+
+cd src-tauri
+cargo clippy -- -D warnings
+```
+
+Windows 終端請用 **pwsh**；npm 建議 **`npm.cmd`** 避免 PowerShell shim 問題。
+
+Push 至 GitHub 時，`.github/workflows/ci.yml` 會在 Windows runner 上執行 `check:format`、`build` 與 `cargo clippy`。
+
+### 檢查清單（改碼後）
+
+1. `npm run check:encoding`
+2. `npm run build`
+3. `cargo clippy -- -D warnings`（有改 Rust 時）
+4. 含中文的 JSON／字串勿改編碼（見 ENCODING.md）
+
+---
+
+## 常見修改入口
+
+| 需求 | 主要檔案 |
+|------|----------|
+| 新日誌欄位／區域解析 | `log_parser.rs`、`watcher.rs` |
+| 區域提示邏輯 | `area_hints.rs`、`data/areas.json` |
+| BD 卡片欄位 | `build_data.rs`、`BUILD_JSON.md`、`src/utils/buildGear.ts`、`src/utils/buildSkillLinks.ts`、`src/cards/components/*` |
+| 新 Tauri 命令 | `lib.rs` + `src/api/tauri.ts` + `types.ts` |
+| 新 UI 面板 | `CardStack.tsx`、`useCardStack.tsx` |
+| 提醒規則 | `reminders/`、`flask_reminders.json` / `gem_reminders.json` |
+| 設定項 | `settings.rs`、`SettingsPanel.tsx`、`types.ts` |
+| 路徑／打包資料目錄 | `paths.rs`、`README.md` 打包說明 |
+
+---
+
+## 文檔同步
+
+**新增功能、變更行為、或移除對外介面時，程式與文檔須在同一改動內一起更新。** 人類與 AI agent 共用本節；Cursor（`.cursor/rules/docs-sync.mdc`）與 Codex（`AGENTS.md`）會自動提醒。
+
+### 對照表
+
+| 變更內容 | 必查／必更新文檔 |
+|----------|------------------|
+| Tauri `invoke` 命令（新增、改名、參數、回傳） | `src-tauri/src/lib.rs`、`src/api/tauri.ts`、`src/types.ts`（若需要）、**本文件 IPC Commands 表** |
+| Tauri event（新增、改名、payload） | 發送方 Rust、`src/api/tauri.ts` `listen` 封裝、**本文件 IPC Events 表** |
+| 玩家可見 UI（卡片、提醒、工具列、快捷鍵） | **USER_GUIDE.md**、必要時本文件「常見修改入口」 |
+| 設定面板新欄位 | `settings.rs`、`SettingsPanel.tsx`、`types.ts`、**USER_GUIDE.md**（若玩家需知）、本文件 |
+| `data/areas.json` 結構或語意 | **README.md** 區域示例、本文件資料表 |
+| `data/build/*.json` schema 或程式支援範圍 | **BUILD_JSON.md**、必要時 **CREATE_BUILD.md**（AI 流程）、本文件資料表 |
+| 新靜態資料檔（`*_reminders.json`、skills 等） | 本文件資料表、**README.md** 資料檔小節、必要時 USER_GUIDE |
+| 新 Rust 模組或前端頂層目錄 | 本文件「目錄地圖」「Rust 模組對照」 |
+| 前端狀態／事件訂閱慣例 | 本文件「前端狀態」、必要時 **AGENTS.md** |
+| npm / cargo / 腳本工作流 | 本文件「開發工作流」、**README.md**、**AGENTS.md**、必要時 `package.json` |
+| 編碼或換行政策 | **ENCODING.md**、`.cursor/rules/encoding.mdc` |
+| 新增 `docs/*.md` | **docs/README.md** 索引 |
+
+### 原則
+
+1. **ARCHITECTURE.md 是技術單一真相來源**（IPC 表、模組表、資料表）；`AGENTS.md` 與 cursor rules 只做摘要，IPC 變更時先改 ARCHITECTURE。
+2. **USER_GUIDE.md 是玩家單一真相來源**（怎麼用、畫面上是什麼）；不要只在 ARCHITECTURE 寫 UI 說明而不更新 USER_GUIDE。
+3. **BUILD_JSON.md 是 BD schema 單一真相來源**；程式新支援的欄位必須反映在 BUILD_JSON 與示例。
+4. 刪除功能時 **grep 文檔**（命令名、event 名、設定鍵），移除過時段落。
+5. 純重構（零 API、零 UI、零資料語意變更）可不更新文檔，但應在 PR／提交說明中註明。
+
+### 文檔改完後
+
+```pwsh
+npm.cmd run check:encoding
+```
+
+---
+
+## 設計約束（agent 請遵守）
+
+1. **編碼**：UTF-8 無 BOM、LF；`.ps1` 僅 pwsh 7+。見 [ENCODING.md](./ENCODING.md) 與 `.cursor/rules/encoding.mdc`。
+2. **IPC**：新後端能力必須同時更新 Rust command、`tauri.ts`、必要時 `types.ts`。
+3. **狀態**：避免重複 `listen` 同一 event；靜態資料在 `useOverlayData` 載入後以 props 下傳。
+4. **Lock**：背景 thread 用 `sync_util::{mutex_lock,rw_read,rw_write}`，勿對 poison 直接 `expect`。
+5. **中文資料**：`data/areas.json` 區域名與遊戲日誌位元組一致，禁止 GBK/Big5 轉換。
+6. **範圍**：改 bug 時保持最小 diff；不引入未請求的網路／shell 依賴。
+7. **文檔同步**：見上一節；feature 與行為變更須同改文檔。
+
+---
+
+## 相關文檔
+
+| 文件 | 讀者 |
+|------|------|
+| [docs/README.md](./README.md) | **文檔索引**（依角色選入口） |
+| [README.md](../README.md) | 快速入門、areas.json 示例 |
+| [USER_GUIDE.md](./USER_GUIDE.md) | 玩家界面說明 |
+| [BUILD_JSON.md](./BUILD_JSON.md) | BD JSON schema 與程式支援範圍 |
+| [CREATE_BUILD.md](./CREATE_BUILD.md) | AI 自建 BD 流程與 Prompt 模板 |
+| [ENCODING.md](./ENCODING.md) | 編碼、換行、工具矩陣 |
+| [CATALOG_SQLITE.md](./CATALOG_SQLITE.md) | 可選 SQLite catalog 後端啟用與驗證 |
+| [CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md) | `catalog.db` schema |
+| [AGENTS.md](../AGENTS.md) | AI agent 入口（Codex / Cursor 摘要） |

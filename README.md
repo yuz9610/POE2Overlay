@@ -1,0 +1,143 @@
+# PoE2 Area Overlay
+
+讀取 **Path of Exile 2** 的 `Client.txt`，在地圖或場景切換時顯示自訂提示。
+
+## 文檔導航
+
+| 你是… | 從這裡開始 |
+|--------|------------|
+| 玩家／使用者 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) |
+| 開發者（改程式、看架構） | **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** |
+| 編輯 BD 或區域 JSON | [docs/BUILD_JSON.md](docs/BUILD_JSON.md)、[docs/CREATE_BUILD.md](docs/CREATE_BUILD.md)（AI 生成）、下方「區域提示配置」 |
+| 不確定讀哪份 | [docs/README.md](docs/README.md)（完整索引） |
+
+## 技術棧
+
+- **Tauri 2 + Rust**：監聽日誌、解析目前區域
+- **React + TypeScript**：Overlay UI
+
+架構細節、目錄說明、IPC 與開發命令見 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**。使用 Cursor / Codex 時，工具會額外讀取 [AGENTS.md](AGENTS.md) 與 `.cursor/rules/`。
+
+## 文字編碼
+
+專案統一 **UTF-8 無 BOM**（含 `.ps1`）。含中文的 JSON／原始碼請勿使用 GBK 或 Big5。  
+`scripts/*.ps1` 僅支援 **PowerShell 7+**（`pwsh`），請勿用 Windows PowerShell 5.1 執行。  
+詳見 [docs/ENCODING.md](docs/ENCODING.md)（含編輯器、Git、編譯器與 AI Agent 的支援說明）。
+
+## 前置需求
+
+1. [Node.js](https://nodejs.org/) 18+
+2. [Rust](https://www.rust-lang.org/tools/install)；Windows 需 MSVC 工具鏈
+3. [PowerShell 7+](https://github.com/PowerShell/PowerShell)（`pwsh`；Windows 可 `winget install Microsoft.PowerShell`）
+4. 遊戲內開啟：設定 > 介面 > 寫入日誌檔案
+
+## 本地執行
+
+```pwsh
+cd D:\Project\POE2Overlay
+npm.cmd install
+npm.cmd run tauri -- dev
+```
+
+> 請在 **pwsh** 終端執行。Windows 建議使用 `npm.cmd`，避免直接用 PowerShell 的 `npm` shim。
+
+常用檢查／格式化：
+
+```pwsh
+npm.cmd run format
+npm.cmd run check:format
+npm.cmd run build
+```
+
+## 使用方式
+
+- 預設視窗會鼠標穿透。
+- 按住 `Alt` 才能點擊視窗，或拖動右下角調整大小。
+- 設定中可配置 `Client.txt` 路徑、透明度與 Dev 模式。
+
+完整界面說明見 [docs/USER_GUIDE.md](docs/USER_GUIDE.md)。
+
+## 區域提示配置
+
+編輯 `data/areas.json`。`town.name` 與每個 `maps[].name` 必須與日誌中
+`[SCENE] Set Source [區域名]` 的區域名完全一致。
+
+日誌示例：
+
+```text
+2026/05/18 20:40:46 ... [INFO Client 48816] [SCENE] Set Source [龍蜥濕地]
+```
+
+配置示例：
+
+```json
+{
+  "sections": [
+    {
+      "name": "ACT1",
+      "town": {
+        "name": "皆伐營地",
+        "defaultHint": ""
+      },
+      "maps": [
+        {
+          "name": "龍蜥濕地",
+          "hint": "注意濕地區域的怪物密度和遠程攻擊。",
+          "rewards": [
+            {
+              "label": "支線事件",
+              "text": "技能寶石 (lv2)",
+              "priority": "H"
+            }
+          ],
+          "townHint": ""
+        }
+      ]
+    }
+  ]
+}
+```
+
+`(null)` 和 `(unknown)` 會被忽略。
+
+## 資料檔
+
+- `data/areas.json`：區域提示、回城提示與獎勵。
+- `data/season_rewards.json`：依區域名補充 Season 獎勵；執行期會與 `areas.json` 合併。
+- `data/build/*.json`：BD 配置（裝備、技能階段、可選區域提示）。Schema 見 [docs/BUILD_JSON.md](docs/BUILD_JSON.md)；用 AI 從攻略生成見 [docs/CREATE_BUILD.md](docs/CREATE_BUILD.md)。
+- `data/flask_reminders.json`、`data/gem_reminders.json`：藥劑與技能寶石等級提醒。
+- `data/skills/*.json`：技能寶石資料，由 `scripts/collect_poe2db_skills.ps1` 產生並由程式執行期讀取。
+- `data/poe2_item_bases_tw.json`、`data/poe2_modifiers_tw.json`：裝備底材與詞綴建議資料。
+- `data/settings.example.json`：設定範例；首次使用可複製為 `data/settings.json`（程式亦會在缺少時使用預設值）。
+- `data/settings.json`、`data/profile/*.json`：本機使用者設定與角色進度（gitignore）；不要提交個人路徑或實際 profile。
+
+## 打包
+
+### Portable ZIP（推薦發佈方式）
+
+```pwsh
+npm.cmd install
+pwsh -File scripts/build_portable_zip.ps1
+```
+
+腳本會執行 `npm run tauri -- build`，並在 `release/` 產生含 `poe2-area-overlay.exe` 與完整 `data/` 的資料夾與 `.zip`（不含本機 `settings.json`、`profile/*.json`）。
+
+若 exe 已編譯過，可跳過 build：
+
+```pwsh
+pwsh -File scripts/build_portable_zip.ps1 -SkipBuild
+```
+
+本地测试：解压或进入 `release/PoE2-Area-Overlay-<version>-win64/`，执行 `poe2-area-overlay.exe`。
+
+### 僅 Tauri 安裝包
+
+```pwsh
+npm.cmd run tauri -- build
+```
+
+MSI/NSIS 在 `src-tauri/target/release/bundle/`。目前 installer **不會**自帶 `data/`，需自行將 `data/` 放在 exe 同級，或改用上方 Portable ZIP。
+
+## 授權
+
+本專案以 [MIT License](LICENSE) 釋出。

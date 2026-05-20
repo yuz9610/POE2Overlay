@@ -1,0 +1,509 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import { onOverlayWindowResized } from "../api/tauri";
+import type { GemReminderConfig } from "../reminders/types";
+import type { AreaEvent, BuildInfo, CharacterInfo } from "../types";
+import { shouldShowTransitionPanel } from "../utils/buildStage";
+import type { CardStackProps } from "./CardStack";
+import {
+  allocateCardPanelHeights,
+  applyCardSeparatorDragDelta,
+  computeCardSeparatorDragLimits,
+  measureDesiredCardPanelHeights,
+} from "./panelLayout";
+import {
+  loadCardPanelExpandToggles,
+  loadSmartResizeEnabled,
+  saveCardPanelExpandToggles,
+  saveSmartResizeEnabled,
+} from "./storage";
+import {
+  DEFAULT_CARD_PANEL_HEIGHTS,
+  type CardPanelFitMode,
+  type CardPanelKey,
+} from "./types";
+
+export interface UseCardStackOptions {
+  settingsOpen: boolean;
+  isCompact: boolean;
+  lastArea: AreaEvent | null;
+  buildInfo: BuildInfo | null;
+  character: CharacterInfo | null;
+  devMode: boolean;
+  gemReminderConfigs: GemReminderConfig[];
+  collectionTasksRevision: number;
+  syncAreaCompletions: () => void;
+}
+
+export function useCardStack({
+  settingsOpen,
+  isCompact,
+  lastArea,
+  buildInfo,
+  character,
+  devMode,
+  gemReminderConfigs,
+  collectionTasksRevision,
+  syncAreaCompletions,
+}: UseCardStackOptions) {
+  const [collapsedPanels, setCollapsedPanels] = useState<CardPanelKey[]>([
+    "collection",
+  ]);
+  const [panelHeights, setPanelHeights] = useState(DEFAULT_CARD_PANEL_HEIGHTS);
+  const [panelExpandToggles, setPanelExpandToggles] = useState(
+    loadCardPanelExpandToggles,
+  );
+  const [smartResizeEnabled, setSmartResizeEnabled] = useState(
+    loadSmartResizeEnabled,
+  );
+
+  const stackRef = useRef<HTMLDivElement | null>(null);
+  const pendingExpandPanelRef = useRef<CardPanelKey | null>(null);
+  const preserveExpandPanelRef = useRef<CardPanelKey | null>(null);
+  const didInitialStackFitRef = useRef(false);
+  const fitPanelsToStackRef = useRef<(mode?: CardPanelFitMode) => void>(() => {});
+  const smartResizeFrameRef = useRef<number | null>(null);
+
+  const showBuildCards = !settingsOpen && !!lastArea && !!buildInfo;
+  const showTransitionCard =
+    showBuildCards &&
+    !!buildInfo &&
+    shouldShowTransitionPanel(buildInfo, character?.level);
+  const showCollection = !settingsOpen && !!lastArea;
+  const hasStackedPanels = showBuildCards || showCollection;
+  const fillOverlayCard =
+    !settingsOpen && !!lastArea && !devMode && !hasStackedPanels;
+
+  const isPanelCollapsed = (panel: CardPanelKey) =>
+    collapsedPanels.includes(panel);
+
+  const readVisiblePanelKeys = () => {
+    const stack = stackRef.current;
+    if (!stack) {
+      return [];
+    }
+    return [...stack.querySelectorAll<HTMLElement>("[data-panel-key]")].map(
+      (element) => element.dataset.panelKey as CardPanelKey,
+    );
+  };
+
+  const getStackAvailableHeight = () => {
+    const stack = stackRef.current;
+    if (!stack) {
+      return 0;
+    }
+
+    let collapsedHeight = 0;
+    stack.querySelectorAll<HTMLElement>(".resizable-panel--auto").forEach((panel) => {
+      collapsedHeight += panel.offsetHeight;
+    });
+
+    const resizerCount = stack.querySelectorAll(".panel-resizer").length;
+    return stack.clientHeight - collapsedHeight - resizerCount * 10;
+  };
+
+  const fitPanelsToStack = (mode: CardPanelFitMode = "auto") => {
+    const applyFit = (remeasure: boolean, fitMode: CardPanelFitMode) => {
+      const stack = stackRef.current;
+      if (!stack) {
+        return;
+      }
+
+      const expandedPanels = readVisiblePanelKeys();
+      if (!expandedPanels.length) {
+        return;
+      }
+
+      const expandTarget =
+        pendingExpandPanelRef.current ?? preserveExpandPanelRef.current;
+      const effectiveMode =
+        expandTarget && expandedPanels.includes(expandTarget)
+          ? "expand-new"
+          : fitMode;
+
+      if (expandTarget && !expandedPanels.includes(expandTarget)) {
+        if (!remeasure) {
+          requestAnimationFrame(() => applyFit(true, fitMode));
+        }
+        return;
+      }
+
+      const available = getStackAvailableHeight();
+      const desiredHeights = measureDesiredCardPanelHeights(
+        stack,
+        expandedPanels,
+        panelHeights,
+      );
+
+      setPanelHeights((current) => {
+        const fitted = allocateCardPanelHeights(
+          expandedPanels,
+          desiredHeights,
+          available,
+          current,
+          {
+            mode: effectiveMode,
+            newlyExpanded: expandTarget,
+            expandToggles: panelExpandToggles,
+          },
+        );
+        const next = fitted ?? current;
+        if (expandTarget && expandedPanels.includes(expandTarget)) {
+          pendingExpandPanelRef.current = null;
+          if (!remeasure) {
+            preserveExpandPanelRef.current = expandTarget;
+            requestAnimationFrame(() => applyFit(true, fitMode));
+          } else {
+            preserveExpandPanelRef.current = null;
+          }
+        } else if (fitted && !remeasure && effectiveMode === "auto") {
+          requestAnimationFrame(() => applyFit(true, fitMode));
+        }
+        return next;
+      });
+    };
+
+    applyFit(false, mode);
+  };
+
+  fitPanelsToStackRef.current = fitPanelsToStack;
+
+  const refitExpandedPanels = useCallback(() => {
+    requestAnimationFrame(() => {
+      fitPanelsToStackRef.current("preserve");
+    });
+  }, []);
+
+  const scheduleSmartResize = useCallback(() => {
+    if (smartResizeFrameRef.current !== null) {
+      return;
+    }
+
+    smartResizeFrameRef.current = requestAnimationFrame(() => {
+      smartResizeFrameRef.current = null;
+      fitPanelsToStackRef.current("auto");
+    });
+  }, []);
+
+  const togglePanelExpand = (panel: CardPanelKey) => {
+    setPanelExpandToggles((current) => {
+      const next = { ...current, [panel]: !current[panel] };
+      saveCardPanelExpandToggles(next);
+      return next;
+    });
+    requestAnimationFrame(() => {
+      fitPanelsToStackRef.current("auto");
+    });
+  };
+
+  const collapsePanel = (panel: CardPanelKey) => {
+    setCollapsedPanels((current) =>
+      current.includes(panel) ? current : [...current, panel],
+    );
+  };
+
+  const expandPanel = (panel: CardPanelKey) => {
+    pendingExpandPanelRef.current = panel;
+    setCollapsedPanels((current) => current.filter((item) => item !== panel));
+  };
+
+  const collapseCollectionForSettings = () => {
+    setCollapsedPanels((current) =>
+      current.includes("collection") ? current : [...current, "collection"],
+    );
+  };
+
+  const panelStyle = (panel: CardPanelKey): CSSProperties => ({
+    flex: "0 0 auto",
+    height: panelHeights[panel],
+  });
+
+  const nextPanelAfterArea = (): CardPanelKey | null => {
+    if (showBuildCards) {
+      return "equipment";
+    }
+    if (showCollection && !isPanelCollapsed("collection")) {
+      return "collection";
+    }
+    return null;
+  };
+
+  const nextPanelAfterPassives = (): CardPanelKey | null => {
+    if (showTransitionCard) {
+      return "transition";
+    }
+    if (showCollection && !isPanelCollapsed("collection")) {
+      return "collection";
+    }
+    return null;
+  };
+
+  const nextPanelAfterTransition = (): CardPanelKey | null =>
+    showCollection && !isPanelCollapsed("collection") ? "collection" : null;
+
+  const lastExpandedPanelKey = (() => {
+    const panels: CardPanelKey[] = [];
+    if (!settingsOpen && lastArea && !isPanelCollapsed("area")) {
+      panels.push("area");
+    }
+    if (showBuildCards && !isPanelCollapsed("equipment")) {
+      panels.push("equipment");
+    }
+    if (showBuildCards && !isPanelCollapsed("skills")) {
+      panels.push("skills");
+    }
+    if (showBuildCards && !isPanelCollapsed("passives")) {
+      panels.push("passives");
+    }
+    if (showTransitionCard && !isPanelCollapsed("transition")) {
+      panels.push("transition");
+    }
+    if (showCollection && !isPanelCollapsed("collection")) {
+      panels.push("collection");
+    }
+    return panels.at(-1) ?? null;
+  })();
+
+  const startPanelResize = (
+    upperPanel: CardPanelKey,
+    _lowerPanel: CardPanelKey,
+    event: MouseEvent<HTMLDivElement>,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const stack = stackRef.current;
+    if (!stack) {
+      return;
+    }
+
+    setSmartResizeEnabled(false);
+    saveSmartResizeEnabled(false);
+
+    const startY = event.clientY;
+    const heightsAtStart = panelHeights;
+    const visiblePanels = readVisiblePanelKeys();
+    const upperPanelIndex = visiblePanels.indexOf(upperPanel);
+    if (upperPanelIndex < 0) {
+      return;
+    }
+
+    const desiredHeights = measureDesiredCardPanelHeights(
+      stack,
+      visiblePanels,
+      heightsAtStart,
+    );
+    const { maxMoveDown, maxMoveUp } = computeCardSeparatorDragLimits(
+      visiblePanels,
+      upperPanelIndex,
+      heightsAtStart,
+      desiredHeights,
+      panelExpandToggles,
+    );
+
+    const onMouseMove = (moveEvent: globalThis.MouseEvent) => {
+      const rawDelta = moveEvent.clientY - startY;
+      const clampedDelta = Math.min(maxMoveDown, Math.max(-maxMoveUp, rawDelta));
+      setPanelHeights(
+        applyCardSeparatorDragDelta(
+          visiblePanels,
+          upperPanelIndex,
+          heightsAtStart,
+          desiredHeights,
+          clampedDelta,
+          panelExpandToggles,
+        ),
+      );
+    };
+
+    const onMouseUp = () => {
+      document.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("mouseup", onMouseUp);
+      document.body.classList.remove("is-panel-resizing");
+    };
+
+    document.body.classList.add("is-panel-resizing");
+    document.addEventListener("mousemove", onMouseMove);
+    document.addEventListener("mouseup", onMouseUp);
+  };
+
+  const panelSeparator = (
+    upperPanel: CardPanelKey,
+    lowerPanel: CardPanelKey | null,
+  ): ReactNode =>
+    lowerPanel &&
+    (!isPanelCollapsed(upperPanel) || !isPanelCollapsed(lowerPanel)) ? (
+      <div
+        className="panel-resizer"
+        onMouseDown={(event) => startPanelResize(upperPanel, lowerPanel, event)}
+        role="separator"
+        aria-orientation="horizontal"
+        title="拖動調整上下卡片大小"
+      />
+    ) : null;
+
+  const toggleSmartResize = () => {
+    setSmartResizeEnabled((enabled) => {
+      const next = !enabled;
+      saveSmartResizeEnabled(next);
+      if (next) {
+        requestAnimationFrame(() => {
+          fitPanelsToStackRef.current("auto");
+        });
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (isCompact || settingsOpen) {
+      return;
+    }
+
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+
+    void onOverlayWindowResized(() => {
+        if (!disposed) {
+          fitPanelsToStackRef.current("preserve");
+        }
+      })
+      .then((dispose) => {
+        if (disposed) {
+          dispose();
+        } else {
+          unlisten = dispose;
+        }
+      });
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [isCompact, settingsOpen]);
+
+  useLayoutEffect(() => {
+    if (isCompact || settingsOpen) {
+      return;
+    }
+    if (pendingExpandPanelRef.current ?? preserveExpandPanelRef.current) {
+      fitPanelsToStackRef.current("auto");
+      return;
+    }
+    fitPanelsToStackRef.current("preserve");
+  }, [isCompact, settingsOpen, collapsedPanels]);
+
+  useLayoutEffect(() => {
+    if (isCompact || settingsOpen) {
+      return;
+    }
+    if (!lastArea) {
+      didInitialStackFitRef.current = false;
+      return;
+    }
+    if (!didInitialStackFitRef.current) {
+      didInitialStackFitRef.current = true;
+      fitPanelsToStackRef.current("auto");
+    }
+  }, [isCompact, settingsOpen, lastArea]);
+
+  useEffect(() => {
+    if (isCompact || settingsOpen || !smartResizeEnabled) {
+      return;
+    }
+
+    const stack = stackRef.current;
+    if (!stack) {
+      return;
+    }
+
+    const resizeObserver = new ResizeObserver(scheduleSmartResize);
+    const observedElements = new Set<Element>();
+
+    const observeElement = (element: Element | null | undefined) => {
+      if (!element || observedElements.has(element)) {
+        return;
+      }
+      resizeObserver.observe(element);
+      observedElements.add(element);
+    };
+
+    const observePanelContent = () => {
+      observeElement(stack);
+      stack
+        .querySelectorAll<HTMLElement>("[data-panel-key], .resizable-panel--auto")
+        .forEach((panel) => {
+          observeElement(panel.firstElementChild ?? panel);
+        });
+    };
+
+    const mutationObserver = new MutationObserver(() => {
+      observePanelContent();
+      scheduleSmartResize();
+    });
+
+    observePanelContent();
+    mutationObserver.observe(stack, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+
+    return () => {
+      mutationObserver.disconnect();
+      resizeObserver.disconnect();
+      if (smartResizeFrameRef.current !== null) {
+        cancelAnimationFrame(smartResizeFrameRef.current);
+        smartResizeFrameRef.current = null;
+      }
+    };
+  }, [
+    isCompact,
+    scheduleSmartResize,
+    settingsOpen,
+    smartResizeEnabled,
+    showBuildCards,
+    showCollection,
+  ]);
+
+  const cardStackProps: CardStackProps = {
+    stackRef,
+    fillOverlayCard,
+    lastArea,
+    buildInfo,
+    character,
+    showBuildCards,
+    showTransitionCard,
+    showCollection,
+    isPanelCollapsed,
+    panelStyle,
+    panelExpandToggles,
+    expandPanel,
+    collapsePanel,
+    togglePanelExpand,
+    nextPanelAfterArea,
+    nextPanelAfterPassives,
+    nextPanelAfterTransition,
+    lastExpandedPanelKey,
+    panelSeparator,
+    gemReminderConfigs,
+    collectionTasksRevision,
+    syncAreaCompletions,
+    refitExpandedPanels,
+  };
+
+  return {
+    cardStackProps,
+    smartResizeEnabled,
+    toggleSmartResize,
+    collapseCollectionForSettings,
+  };
+}

@@ -1,0 +1,8 @@
+# Normalized line endings for cross-platform clones (see docs/ENCODING.md)
+* text=auto eol=lf
+
+*.{bat,cmd} text eol=crlf
+
+# Treat data and source as UTF-8 text; never binary-merge JSON by accident
+*.json text diff
+data/** linguist-generated=false

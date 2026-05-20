@@ -1,0 +1,41 @@
+---
+description: Project architecture, IPC, and dev workflow — read before coding
+alwaysApply: true
+---
+
+# Architecture (PoE2 Area Overlay)
+
+**Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) first** for full context. Summary:
+
+## Stack
+
+Tauri 2 + Rust (`src-tauri/`) · React 19 + TS + Vite 6 (`src/`) · JSON data (`data/`). Local-only; no HTTP/shell in Rust.
+
+## Where things live
+
+- IPC: `src/api/tauri.ts` ↔ commands in `src-tauri/src/lib.rs`
+- App state: `src/app/useOverlayData.ts` (single source for settings, area, build, profiles, reminders)
+- Log pipeline: `watcher.rs` → `log_parser.rs` → emit `area-changed` / `character-changed`
+- Hints: `area_hints.rs` + `data/areas.json` (+ optional `data/build/` override)
+- Types: `src/types.ts`
+- Build JSON: `docs/BUILD_JSON.md`（schema）、`docs/CREATE_BUILD.md`（AI 生成 BD）
+
+## Agent rules
+
+1. Encoding: UTF-8 no BOM, LF — see `docs/ENCODING.md` and `encoding.mdc`
+2. New IPC: update Rust command + `tauri.ts` + `types.ts` if needed
+3. Avoid duplicate `listen` on same Tauri event; pass static config via props from `useOverlayData`
+4. Background locks: use `sync_util::{mutex_lock,rw_read,rw_write}` in Rust worker threads
+5. Chinese area names in JSON must match `Client.txt` bytes exactly
+6. **Docs sync**: feature/behavior changes must update matching docs — see `docs-sync.mdc` and ARCHITECTURE § 文檔同步
+
+## Verify after changes
+
+```pwsh
+npm.cmd run check:encoding
+npm.cmd run build
+# if Rust changed:
+cd src-tauri; cargo clippy -- -D warnings
+```
+
+Also see [`AGENTS.md`](../../AGENTS.md) (Codex entry point).

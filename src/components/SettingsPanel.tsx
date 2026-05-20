@@ -1,0 +1,281 @@
+import { useCallback, useEffect, useState } from "react";
+import { detectClientTxt } from "../api/tauri";
+import type { AppSettings, ProfilesState } from "../types";
+
+interface Props {
+  settings: AppSettings;
+  buildFiles: string[];
+  watcherRunning: boolean;
+  watcherStatusText: string;
+  profilesState: ProfilesState | null;
+  error: string | null;
+  onSave: (settings: AppSettings) => void;
+  onClose: () => void;
+  onProfileChange: (name: string) => Promise<void>;
+}
+
+function isSettingsDirty(draft: AppSettings, saved: AppSettings) {
+  return (
+    draft.clientTxtPath !== saved.clientTxtPath ||
+    draft.buildFile !== saved.buildFile ||
+    draft.showWhenNoHint !== saved.showWhenNoHint ||
+    draft.devMode !== saved.devMode ||
+    Math.round(draft.opacity * 100) !== Math.round(saved.opacity * 100)
+  );
+}
+
+export function SettingsPanel({
+  settings,
+  buildFiles,
+  watcherRunning,
+  watcherStatusText,
+  profilesState,
+  error,
+  onSave,
+  onClose,
+  onProfileChange,
+}: Props) {
+  const [draft, setDraft] = useState(settings);
+  const [detectMsg, setDetectMsg] = useState<string | null>(null);
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
+  const [switchingProfile, setSwitchingProfile] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    setDraft(settings);
+  }, [settings]);
+
+  const dirty = isSettingsDirty(draft, settings);
+
+  const requestClose = useCallback(() => {
+    if (dirty) {
+      setConfirmOpen(true);
+      return;
+    }
+    onClose();
+  }, [dirty, onClose]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "F10") {
+        return;
+      }
+      event.preventDefault();
+      if (confirmOpen) {
+        setConfirmOpen(false);
+        return;
+      }
+      requestClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirmOpen, requestClose]);
+
+  const detectPath = async () => {
+    setDetectMsg(null);
+    try {
+      const path = await detectClientTxt();
+      if (path) {
+        setDraft((d) => ({ ...d, clientTxtPath: path }));
+        setDetectMsg(`已找到：${path}`);
+      } else {
+        setDetectMsg("未找到 Client.txt，請手動選擇或填寫路徑。");
+      }
+    } catch (e) {
+      setDetectMsg(String(e));
+    }
+  };
+
+  const handleProfileChange = async (name: string) => {
+    if (!name || name === profilesState?.activeProfileName) {
+      return;
+    }
+    setProfileMsg(null);
+    setSwitchingProfile(true);
+    try {
+      await onProfileChange(name);
+    } catch (e) {
+      setProfileMsg(String(e));
+    } finally {
+      setSwitchingProfile(false);
+    }
+  };
+
+  return (
+    <div className="settings-panel">
+      <div className="settings-panel__toolbar">
+        <h2>設定</h2>
+        <button
+          type="button"
+          className="chrome-btn chrome-btn--close"
+          onClick={requestClose}
+          title="關閉設定"
+          aria-label="關閉設定"
+        >
+          ×
+        </button>
+      </div>
+      <div className="settings-panel__body">
+        <label className="field">
+          <span>角色 Profile</span>
+          <select
+            value={profilesState?.activeProfileName ?? ""}
+            disabled={switchingProfile || !profilesState?.profiles.length}
+            onChange={(e) => void handleProfileChange(e.target.value)}
+          >
+            {!profilesState?.profiles.length ? (
+              <option value="">尚無 profile，進入遊戲後會自動建立</option>
+            ) : (
+              profilesState.profiles.map((profile) => (
+                <option key={profile.name} value={profile.name}>
+                  {profile.name}
+                  {profile.className
+                    ? `（${profile.className} Lv ${profile.level}）`
+                    : ""}
+                </option>
+              ))
+            )}
+          </select>
+        </label>
+        {profileMsg && <p className="error">{profileMsg}</p>}
+        <p className="hint">
+          每個角色都有獨立的收集任務進度。Client.txt 偵測到其他角色時會自動切換；若該角色尚無 profile，會自動新建。
+        </p>
+
+        <label className="field">
+          <span>Client.txt 路徑</span>
+          <input
+            type="text"
+            value={draft.clientTxtPath}
+            onChange={(e) =>
+              setDraft((d) => ({ ...d, clientTxtPath: e.target.value }))
+            }
+            placeholder="C:\\...\\Path of Exile 2\\logs\\Client.txt"
+          />
+        </label>
+        <div className="row">
+          <button type="button" onClick={detectPath}>
+            自動偵測
+          </button>
+          <span className={`status ${watcherRunning ? "ok" : ""}`}>
+            {watcherStatusText}
+          </span>
+        </div>
+        {detectMsg && <p className="msg">{detectMsg}</p>}
+
+        <label className="field">
+          <span>Build 提示</span>
+          <select
+            value={draft.buildFile}
+            onChange={(e) =>
+              setDraft((d) => ({ ...d, buildFile: e.target.value }))
+            }
+          >
+            <option value="">不使用 build override</option>
+            {buildFiles.map((file) => (
+              <option key={file} value={file}>
+                {file}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.showWhenNoHint}
+            onChange={(e) =>
+              setDraft((d) => ({ ...d, showWhenNoHint: e.target.checked }))
+            }
+          />
+          未配置提示時也顯示區域名
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.devMode}
+            onChange={(e) =>
+              setDraft((d) => ({ ...d, devMode: e.target.checked }))
+            }
+          />
+          Dev 模式：顯示最新讀取到的 Client.txt 內容
+        </label>
+        <label className="field">
+          <span>透明度：{Math.round(draft.opacity * 100)}%</span>
+          <input
+            type="range"
+            min="20"
+            max="100"
+            step="5"
+            value={Math.round(draft.opacity * 100)}
+            onChange={(e) =>
+              setDraft((d) => ({ ...d, opacity: Number(e.target.value) / 100 }))
+            }
+          />
+        </label>
+
+        <p className="hint">
+          遊戲內需要開啟：設定 → 介面 → 寫入日誌文件。區域提示可編輯{" "}
+          <code>data/areas.json</code>；<code>rewards</code> 可使用{" "}
+          <code>M/H/O</code> priority（Must / High / Optional），Must 會顯示在收集卡片。
+        </p>
+        <p className="hint">
+          提示：按住 Alt 才能點擊、拖曳移動或調整視窗大小；鬆開 Alt 後視窗會穿透。
+        </p>
+        {error && <p className="error">{error}</p>}
+      </div>
+
+      {confirmOpen && (
+        <div
+          className="confirm-dialog__backdrop"
+          onMouseDown={() => setConfirmOpen(false)}
+        >
+          <div
+            className="confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="settings-confirm-title"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <div className="confirm-dialog__header">
+              <h3 id="settings-confirm-title">尚未儲存的變更</h3>
+              <button
+                type="button"
+                className="chrome-btn chrome-btn--close"
+                onClick={() => setConfirmOpen(false)}
+                title="關閉"
+                aria-label="關閉"
+              >
+                ×
+              </button>
+            </div>
+            <p className="confirm-dialog__message">
+              設定已修改，是否儲存後再離開？
+            </p>
+            <div className="confirm-dialog__actions">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmOpen(false);
+                  onSave(draft);
+                }}
+              >
+                儲存
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  setConfirmOpen(false);
+                  onClose();
+                }}
+              >
+                不儲存
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,179 @@
+export interface AreaReward {
+  label: string;
+  text: string;
+  priority: string;
+  taskId?: string;
+  completed?: boolean;
+}
+
+export interface CollectionTaskItem {
+  id: string;
+  section: string;
+  area: string;
+  label: string;
+  text: string;
+  completed: boolean;
+}
+
+export interface AreaEvent {
+  area: string;
+  areaLevel?: number | null;
+  section?: string | null;
+  hint: string;
+  extraHint: string;
+  rewards: AreaReward[];
+  hasCustomHint: boolean;
+  timestamp: string;
+}
+
+export interface ClientLogEvent {
+  line: string;
+  timestamp: string;
+}
+
+export interface CharacterInfo {
+  name: string;
+  className: string;
+  level: number;
+  timestamp: string;
+}
+
+export type { FlaskReminderConfig, GemReminderConfig } from "./reminders/types";
+
+export interface AppSettings {
+  clientTxtPath: string;
+  buildFile: string;
+  showWhenNoHint: boolean;
+  opacity: number;
+  devMode: boolean;
+  windowState?: WindowState | null;
+}
+
+export interface WindowState {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface BuildSource {
+  site: string;
+  author: string;
+  url: string;
+  updatedAt: string;
+}
+
+export interface BuildCharacter {
+  classes: string[];
+  ascendancies: string[];
+}
+
+export interface BuildExtraHint {
+  name: string;
+  hint: string;
+}
+
+export interface BuildGearAffix {
+  label: string;
+  modFamily: string;
+  generationType: string;
+}
+
+export type BuildWeaponSet = "set1" | "set2";
+
+export interface BuildGearPlan {
+  id: string;
+  slot: string;
+  label: string;
+  group: string;
+  category: string;
+  basePool: string[];
+  affixes: BuildGearAffix[];
+  weaponSet?: BuildWeaponSet;
+}
+
+export interface BuildSkillLink {
+  link: string;
+  weaponSet?: BuildWeaponSet;
+}
+
+export type BuildSkillLinkEntry = string | BuildSkillLink;
+
+export interface BuildPassivePlan {
+  type: string;
+  name: string;
+  note?: string;
+}
+
+export interface BuildStageAttributes {
+  strength: number;
+  dexterity: number;
+  intelligence: number;
+}
+
+export interface BuildPassivePoints {
+  total: number;
+  weaponSet1?: number;
+  weaponSet2?: number;
+}
+
+export interface BuildStageTextSection {
+  title: string;
+  items: string[];
+  targetStageId?: string;
+}
+
+export interface BuildStage {
+  id: string;
+  label: string;
+  levelRange: number[];
+  skillLinks: BuildSkillLinkEntry[];
+  mainSkills?: string[];
+  passivePoints?: BuildPassivePoints;
+  passives: BuildPassivePlan[];
+  gearOverrides?: BuildGearPlan[];
+  transition?: BuildStageTextSection[];
+  notes?: BuildStageTextSection[];
+}
+
+export interface BuildInfo {
+  id: string;
+  name: string;
+  gameVersion: string;
+  language: string;
+  source?: BuildSource | null;
+  character?: BuildCharacter | null;
+  tags: string[];
+  overview: string;
+  gear: BuildGearPlan[];
+  stages: BuildStage[];
+  extraHints: BuildExtraHint[];
+}
+
+export interface WatcherStatus {
+  state: "running" | "retrying" | "stopped";
+  message: string;
+}
+
+export interface DismissedReminders {
+  dismissedFlaskLevels: number[];
+  dismissedGemSkillLevels: number[];
+}
+
+export interface ProfileSummary {
+  name: string;
+  className: string;
+  level: number;
+  lastSeen: string;
+  active: boolean;
+}
+
+export interface ProfilesState {
+  activeProfileName: string;
+  profiles: ProfileSummary[];
+}
+
+export interface ProcessStats {
+  cpuPercent: number;
+  memoryMb: number;
+}

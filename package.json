@@ -1,0 +1,30 @@
+{
+  "name": "poe2-area-overlay",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build .",
+    "check:encoding": "node scripts/check_text_conventions.mjs",
+    "format:text": "node scripts/format_text_conventions.mjs",
+    "format:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml",
+    "format": "npm run format:text && npm run format:rust",
+    "check:format": "npm run check:encoding && cargo fmt --manifest-path src-tauri/Cargo.toml -- --check",
+    "preview": "vite preview",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.5.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5"
+  }
+}

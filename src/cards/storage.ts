@@ -1,0 +1,51 @@
+import { ALL_CARD_PANEL_KEYS, type CardPanelKey } from "./types";
+
+export const CARD_PANEL_EXPAND_TOGGLES_KEY = "poe2-overlay-panel-expand-toggles";
+export const SMART_RESIZE_ENABLED_KEY = "poe2-overlay-smart-resize-enabled";
+
+export function defaultCardPanelExpandToggles(): Record<CardPanelKey, boolean> {
+  return {
+    area: false,
+    equipment: false,
+    transition: false,
+    skills: false,
+    passives: false,
+    collection: false,
+  };
+}
+
+export function loadCardPanelExpandToggles(): Record<CardPanelKey, boolean> {
+  const defaults = defaultCardPanelExpandToggles();
+  try {
+    const raw = window.localStorage.getItem(CARD_PANEL_EXPAND_TOGGLES_KEY);
+    if (!raw) {
+      return defaults;
+    }
+    const parsed = JSON.parse(raw) as Partial<Record<CardPanelKey, boolean>>;
+    return ALL_CARD_PANEL_KEYS.reduce<Record<CardPanelKey, boolean>>((next, panel) => {
+      next[panel] = Boolean(parsed[panel]);
+      return next;
+    }, { ...defaults });
+  } catch {
+    return defaults;
+  }
+}
+
+export function saveCardPanelExpandToggles(toggles: Record<CardPanelKey, boolean>) {
+  window.localStorage.setItem(
+    CARD_PANEL_EXPAND_TOGGLES_KEY,
+    JSON.stringify(toggles),
+  );
+}
+
+export function loadSmartResizeEnabled(): boolean {
+  try {
+    return window.localStorage.getItem(SMART_RESIZE_ENABLED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function saveSmartResizeEnabled(enabled: boolean) {
+  window.localStorage.setItem(SMART_RESIZE_ENABLED_KEY, String(enabled));
+}

@@ -1,0 +1,53 @@
+{
+  "source": {
+    "lifeFlasks": "https://poe2db.tw/tw/Life_Flasks#%E7%94%9F%E5%91%BD%E8%97%A5%E5%8A%91%E7%89%A9%E5%93%81",
+    "manaFlasks": "https://poe2db.tw/tw/Mana_Flasks#%E9%AD%94%E5%8A%9B%E8%97%A5%E5%8A%91%E7%89%A9%E5%93%81"
+  },
+  "reminders": [
+    {
+      "level": 1,
+      "lifeFlask": "低階生命藥劑",
+      "manaFlask": "低階魔力藥劑"
+    },
+    {
+      "level": 4,
+      "lifeFlask": "中型生命藥劑",
+      "manaFlask": "中型魔力藥劑"
+    },
+    {
+      "level": 10,
+      "lifeFlask": "良質生命藥劑",
+      "manaFlask": "良質魔力藥劑"
+    },
+    {
+      "level": 16,
+      "lifeFlask": "優質生命藥劑",
+      "manaFlask": "優質魔力藥劑"
+    },
+    {
+      "level": 23,
+      "lifeFlask": "巨型生命藥劑",
+      "manaFlask": "巨型魔力藥劑"
+    },
+    {
+      "level": 30,
+      "lifeFlask": "高階生命藥劑",
+      "manaFlask": "高階魔力藥劑"
+    },
+    {
+      "level": 40,
+      "lifeFlask": "巨大生命藥劑",
+      "manaFlask": "巨大魔力藥劑"
+    },
+    {
+      "level": 50,
+      "lifeFlask": "卓越生命藥劑",
+      "manaFlask": "卓越魔力藥劑"
+    },
+    {
+      "level": 60,
+      "lifeFlask": "終極生命藥劑",
+      "manaFlask": "終極魔力藥劑"
+    }
+  ]
+}

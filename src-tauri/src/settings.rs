@@ -1,0 +1,108 @@
+use std::fs;
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+use crate::paths;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSettings {
+    #[serde(default)]
+    pub client_txt_path: String,
+    #[serde(default)]
+    pub build_file: String,
+    #[serde(default = "default_true")]
+    pub show_when_no_hint: bool,
+    #[serde(default = "default_opacity")]
+    pub opacity: f64,
+    #[serde(default)]
+    pub dev_mode: bool,
+    #[serde(default)]
+    pub window_state: Option<WindowState>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowState {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_opacity() -> f64 {
+    0.88
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            client_txt_path: detect_client_txt().unwrap_or_default(),
+            build_file: String::new(),
+            show_when_no_hint: true,
+            opacity: default_opacity(),
+            dev_mode: false,
+            window_state: None,
+        }
+    }
+}
+
+fn settings_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
+    let dir = paths::data_dir();
+    fs::create_dir_all(&dir)?;
+    Ok(paths::settings_file())
+}
+
+pub fn load() -> Result<AppSettings, Box<dyn std::error::Error>> {
+    let path = settings_path()?;
+    if !path.is_file() {
+        log::info!(target: "settings", "no settings file, using defaults");
+        return Ok(AppSettings::default());
+    }
+    let raw = fs::read_to_string(path)?;
+    let settings = serde_json::from_str(&raw)?;
+    log::debug!(target: "settings", "loaded settings from disk");
+    Ok(settings)
+}
+
+pub fn save(settings: &AppSettings) -> Result<(), Box<dyn std::error::Error>> {
+    let path = settings_path()?;
+    let raw = format!("{}\n", serde_json::to_string_pretty(settings)?);
+    fs::write(path, raw)?;
+    log::debug!(target: "settings", "saved settings");
+    Ok(())
+}
+
+pub fn save_user_settings(mut settings: AppSettings) -> Result<(), Box<dyn std::error::Error>> {
+    settings.window_state = load().ok().and_then(|existing| existing.window_state);
+    save(&settings)
+}
+
+pub fn save_window_state(window_state: WindowState) -> Result<(), Box<dyn std::error::Error>> {
+    let mut settings = load().unwrap_or_default();
+    settings.window_state = Some(window_state);
+    save(&settings)
+}
+
+pub fn detect_client_txt() -> Option<String> {
+    let candidates = [
+        r"C:\Program Files (x86)\Grinding Gear Games\Path of Exile 2\logs\Client.txt",
+        r"C:\Program Files\Grinding Gear Games\Path of Exile 2\logs\Client.txt",
+        r"D:\SteamLibrary\steamapps\common\Path of Exile 2\logs\Client.txt",
+        r"C:\SteamLibrary\steamapps\common\Path of Exile 2\logs\Client.txt",
+        r"E:\SteamLibrary\steamapps\common\Path of Exile 2\logs\Client.txt",
+    ];
+    for path in candidates {
+        if PathBuf::from(path).is_file() {
+            log::debug!(target: "settings", "detected Client.txt at {path}");
+            return Some(path.to_string());
+        }
+    }
+    log::debug!(target: "settings", "Client.txt not found in default locations");
+    None
+}

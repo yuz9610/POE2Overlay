@@ -1,0 +1,560 @@
+mod app_log;
+mod area_hints;
+mod build_data;
+mod build_watcher;
+mod client_log;
+mod collection_tasks;
+mod flask_reminders;
+mod gem_data;
+mod gem_reminders;
+mod item_mod_data;
+mod log_parser;
+mod log_tail;
+mod paths;
+mod process_stats;
+mod profiles;
+mod settings;
+mod storage;
+mod sync_util;
+mod watcher;
+
+use std::sync::{
+    atomic::{AtomicU64, Ordering},
+    Arc, Mutex,
+};
+use std::time::Duration;
+
+use area_hints::{AreaEvent, AreaHints};
+use build_data::{
+    list_build_files as load_build_files, load_build_info as read_build_info, BuildInfo,
+};
+use build_watcher::BuildWatcher;
+use client_log::CharacterInfo;
+use collection_tasks::{CollectionTaskItem, CollectionTaskTracker};
+use flask_reminders::FlaskReminder;
+use gem_data::GemData;
+use gem_reminders::GemReminder;
+use item_mod_data::EquipmentRecommendation;
+use process_stats::{ProcessStats, SharedProcessMonitor};
+use profiles::{DismissedReminders, ProfilesState, ProfilesStore};
+use settings::{AppSettings, WindowState};
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position, Size, State,
+    WindowEvent,
+};
+use watcher::LogWatcher;
+
+struct AppState {
+    watcher: Mutex<Option<LogWatcher>>,
+    build_watcher: Mutex<Option<BuildWatcher>>,
+    hints: Mutex<AreaHints>,
+    profiles: Arc<Mutex<ProfilesStore>>,
+    collection_tasks: Mutex<CollectionTaskTracker>,
+    process_monitor: SharedProcessMonitor,
+}
+
+#[cfg(windows)]
+fn start_alt_click_gate(window: tauri::WebviewWindow) {
+    use std::thread;
+    use std::time::Duration;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_MENU};
+
+    thread::spawn(move || {
+        let mut last_ignore_cursor_events = None;
+        loop {
+            let alt_down = unsafe { GetAsyncKeyState(VK_MENU as i32) } < 0;
+            let ignore_cursor_events = !alt_down;
+            if last_ignore_cursor_events != Some(ignore_cursor_events) {
+                let _ = window.set_ignore_cursor_events(ignore_cursor_events);
+                last_ignore_cursor_events = Some(ignore_cursor_events);
+            }
+            thread::sleep(Duration::from_millis(40));
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn start_alt_click_gate(window: tauri::WebviewWindow) {
+    let _ = window.set_ignore_cursor_events(false);
+}
+
+fn emit_profile_changed(app: &AppHandle, profiles: &ProfilesStore) {
+    let _ = app.emit("profile-changed", profiles.list_state());
+}
+
+#[tauri::command]
+fn load_settings() -> Result<AppSettings, String> {
+    settings::load().map_err(|e| {
+        log::error!(target: "settings", "load failed: {e}");
+        e.to_string()
+    })
+}
+
+#[tauri::command]
+fn save_settings(settings: AppSettings) -> Result<(), String> {
+    settings::save_user_settings(settings).map_err(|e| {
+        log::error!(target: "settings", "save failed: {e}");
+        e.to_string()
+    })
+}
+
+#[tauri::command]
+fn load_character(state: State<AppState>) -> Result<Option<CharacterInfo>, String> {
+    Ok(state
+        .profiles
+        .lock()
+        .map_err(|e| e.to_string())?
+        .active_character())
+}
+
+#[tauri::command]
+fn list_profiles(state: State<AppState>) -> Result<ProfilesState, String> {
+    Ok(state
+        .profiles
+        .lock()
+        .map_err(|e| e.to_string())?
+        .list_state())
+}
+
+#[tauri::command]
+fn switch_profile(app: AppHandle, state: State<AppState>, name: String) -> Result<(), String> {
+    log::info!(target: "profiles", "switch profile to {name}");
+    {
+        let mut profiles = state.profiles.lock().map_err(|e| e.to_string())?;
+        profiles.switch_profile(&name)?;
+        emit_profile_changed(&app, &profiles);
+    }
+    if let Some(character) = state
+        .profiles
+        .lock()
+        .map_err(|e| e.to_string())?
+        .active_character()
+    {
+        let _ = app.emit("character-changed", character);
+    }
+    let _ = app.emit("collection-tasks-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn detect_client_txt() -> Option<String> {
+    settings::detect_client_txt()
+}
+
+#[tauri::command]
+fn list_build_files() -> Vec<String> {
+    load_build_files()
+}
+
+#[tauri::command]
+fn load_build_info(build_file: String) -> Result<Option<BuildInfo>, String> {
+    read_build_info(&build_file).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn load_flask_reminders() -> Result<Vec<FlaskReminder>, String> {
+    log::debug!(target: "catalog", "command load_flask_reminders");
+    flask_reminders::load().map_err(|e| {
+        log::error!(target: "catalog", "load_flask_reminders failed: {e}");
+        e.to_string()
+    })
+}
+
+#[tauri::command]
+fn load_gem_reminders() -> Result<Vec<GemReminder>, String> {
+    log::debug!(target: "catalog", "command load_gem_reminders");
+    gem_reminders::load().map_err(|e| {
+        log::error!(target: "catalog", "load_gem_reminders failed: {e}");
+        e.to_string()
+    })
+}
+
+#[tauri::command]
+fn load_gem_data() -> Result<GemData, String> {
+    log::info!(target: "gem_data", "command load_gem_data");
+    gem_data::load().map_err(|e| {
+        log::error!(target: "gem_data", "load_gem_data failed: {e}");
+        e.to_string()
+    })
+}
+
+#[tauri::command]
+fn get_equipment_recommendation(
+    gear: serde_json::Value,
+    character_level: u32,
+) -> Result<EquipmentRecommendation, String> {
+    log::debug!(target: "catalog", "command get_equipment_recommendation");
+    item_mod_data::equipment_recommendation(gear, character_level).map_err(|e| {
+        log::error!(target: "catalog", "get_equipment_recommendation failed: {e}");
+        e.to_string()
+    })
+}
+
+#[tauri::command]
+fn reload_area_hints(state: State<AppState>, build_file: String) -> Result<(), String> {
+    log::info!(target: "area_hints", "reload build={build_file}");
+    let hints = state.hints.lock().map_err(|e| e.to_string())?.clone();
+    hints.replace_with_build(&build_file).map_err(|e| {
+        log::error!(target: "area_hints", "reload failed: {e}");
+        e.to_string()
+    })?;
+    state
+        .collection_tasks
+        .lock()
+        .map_err(|e| e.to_string())?
+        .rebuild_definitions(&hints);
+    Ok(())
+}
+
+#[tauri::command]
+fn start_watcher(
+    app: AppHandle,
+    state: State<AppState>,
+    path: String,
+    dev_mode: bool,
+) -> Result<Option<AreaEvent>, String> {
+    let hints = state.hints.lock().map_err(|e| e.to_string())?.clone();
+    let collection_tasks = state
+        .collection_tasks
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone();
+    let profiles = state.profiles.clone();
+    collection_tasks.rebuild_definitions(&hints);
+    let mut slot = state.watcher.lock().map_err(|e| e.to_string())?;
+    if let Some(existing) = slot.take() {
+        log::info!(target: "watcher", "stopping existing watcher before restart");
+        existing.stop();
+    }
+    log::info!(target: "watcher", "starting watcher path={path} dev_mode={dev_mode}");
+    let (watcher, initial_event) = LogWatcher::start(
+        app.clone(),
+        path,
+        hints,
+        collection_tasks,
+        profiles,
+        dev_mode,
+    )?;
+    *slot = Some(watcher);
+    if initial_event.is_some() {
+        log::debug!(target: "watcher", "cold-start area event emitted");
+    }
+    Ok(initial_event)
+}
+
+#[tauri::command]
+fn start_build_watcher(
+    app: AppHandle,
+    state: State<AppState>,
+    build_file: String,
+) -> Result<(), String> {
+    let mut slot = state.build_watcher.lock().map_err(|e| e.to_string())?;
+    if let Some(existing) = slot.take() {
+        log::info!(target: "build_watcher", "stopping existing build watcher");
+        existing.stop();
+    }
+    log::info!(target: "build_watcher", "starting build watcher build={build_file}");
+    let watcher = BuildWatcher::start(app, build_file)?;
+    *slot = Some(watcher);
+    Ok(())
+}
+
+#[tauri::command]
+fn stop_build_watcher(state: State<AppState>) -> Result<(), String> {
+    let mut slot = state.build_watcher.lock().map_err(|e| e.to_string())?;
+    if let Some(existing) = slot.take() {
+        existing.stop();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_active_build_watch(state: State<AppState>, build_file: String) -> Result<(), String> {
+    let slot = state.build_watcher.lock().map_err(|e| e.to_string())?;
+    if let Some(watcher) = slot.as_ref() {
+        watcher.set_active_build_file(&build_file);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn stop_watcher(state: State<AppState>) -> Result<(), String> {
+    let mut slot = state.watcher.lock().map_err(|e| e.to_string())?;
+    if let Some(existing) = slot.take() {
+        log::info!(target: "watcher", "watcher stopped");
+        existing.stop();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn list_collection_tasks(state: State<AppState>) -> Result<Vec<CollectionTaskItem>, String> {
+    let hints = state.hints.lock().map_err(|e| e.to_string())?.clone();
+    let tracker = state.collection_tasks.lock().map_err(|e| e.to_string())?;
+    tracker.rebuild_definitions(&hints);
+    Ok(tracker.list_with_status())
+}
+
+#[tauri::command]
+fn set_collection_task_completed(
+    app: AppHandle,
+    state: State<AppState>,
+    id: String,
+    completed: bool,
+) -> Result<(), String> {
+    state
+        .collection_tasks
+        .lock()
+        .map_err(|e| e.to_string())?
+        .set_completed(&id, completed)?;
+    let _ = app.emit("collection-tasks-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn get_dismissed_reminders(state: State<AppState>) -> Result<DismissedReminders, String> {
+    Ok(state
+        .profiles
+        .lock()
+        .map_err(|e| e.to_string())?
+        .dismissed_reminders())
+}
+
+#[tauri::command]
+fn dismiss_flask_reminder(state: State<AppState>, level: u32) -> Result<(), String> {
+    state
+        .profiles
+        .lock()
+        .map_err(|e| e.to_string())?
+        .dismiss_flask_reminder(level)
+}
+
+#[tauri::command]
+fn dismiss_gem_reminder(state: State<AppState>, skill_level: u32) -> Result<(), String> {
+    state
+        .profiles
+        .lock()
+        .map_err(|e| e.to_string())?
+        .dismiss_gem_reminder(skill_level)
+}
+
+#[tauri::command]
+fn get_process_stats(state: State<AppState>) -> Result<ProcessStats, String> {
+    state
+        .process_monitor
+        .lock()
+        .map_err(|e| e.to_string())
+        .map(|mut monitor| monitor.sample())
+}
+
+fn show_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
+fn valid_window_state(state: &WindowState) -> bool {
+    state.width >= 200 && state.height >= 120
+}
+
+fn current_window_state(window: &tauri::WebviewWindow) -> Option<WindowState> {
+    let position = window.outer_position().ok()?;
+    let size = window.outer_size().ok()?;
+    let state = WindowState {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+    };
+    valid_window_state(&state).then_some(state)
+}
+
+fn apply_window_state(window: &tauri::WebviewWindow) {
+    let Some(state) = settings::load()
+        .ok()
+        .and_then(|settings| settings.window_state)
+    else {
+        return;
+    };
+    if !valid_window_state(&state) {
+        return;
+    }
+
+    let _ = window.set_size(Size::Physical(PhysicalSize {
+        width: state.width,
+        height: state.height,
+    }));
+    let _ = window.set_position(Position::Physical(PhysicalPosition {
+        x: state.x,
+        y: state.y,
+    }));
+}
+
+fn persist_current_window_state(window: &tauri::WebviewWindow) {
+    if let Some(state) = current_window_state(window) {
+        let _ = settings::save_window_state(state);
+    }
+}
+
+fn schedule_window_state_save(window: tauri::WebviewWindow, save_sequence: Arc<AtomicU64>) {
+    let sequence = save_sequence.fetch_add(1, Ordering::Relaxed) + 1;
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(350));
+        if save_sequence.load(Ordering::Relaxed) == sequence {
+            persist_current_window_state(&window);
+        }
+    });
+}
+
+fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    let show_item = MenuItem::with_id(app, "show", "顯示視窗", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+
+    let mut tray_builder = TrayIconBuilder::new()
+        .menu(&menu)
+        .tooltip("PoE2 Area Overlay");
+
+    if let Some(icon) = app.default_window_icon() {
+        tray_builder = tray_builder.icon(icon.clone());
+    }
+
+    let _tray = tray_builder
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "show" => show_main_window(app),
+            "quit" => {
+                log::info!(target: "app", "quit requested from tray");
+                if let Some(window) = app.get_webview_window("main") {
+                    persist_current_window_state(&window);
+                }
+                app.exit(0)
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_main_window(tray.app_handle());
+            }
+        })
+        .build(app)?;
+
+    Ok(())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    if let Err(message) = paths::init_data_dir() {
+        eprintln!("{message}");
+        std::process::exit(1);
+    }
+
+    let dev_mode = settings::load()
+        .map(|settings| settings.dev_mode)
+        .unwrap_or(false);
+    if let Err(error) = app_log::init(dev_mode) {
+        eprintln!("failed to initialize logging: {error}");
+    }
+
+    let hints = AreaHints::load().unwrap_or_else(|error| {
+        log::error!(target: "area_hints", "initial load failed: {error}");
+        AreaHints::default()
+    });
+    let profiles = Arc::new(Mutex::new(ProfilesStore::empty_for_init()));
+
+    tauri::Builder::default()
+        .manage(AppState {
+            watcher: Mutex::new(None),
+            build_watcher: Mutex::new(None),
+            hints: Mutex::new(hints),
+            profiles: profiles.clone(),
+            collection_tasks: Mutex::new(CollectionTaskTracker::new(profiles)),
+            process_monitor: Mutex::new(process_stats::ProcessMonitor::new()),
+        })
+        .invoke_handler(tauri::generate_handler![
+            load_settings,
+            save_settings,
+            load_character,
+            list_profiles,
+            switch_profile,
+            detect_client_txt,
+            list_build_files,
+            load_build_info,
+            load_flask_reminders,
+            load_gem_reminders,
+            load_gem_data,
+            get_equipment_recommendation,
+            reload_area_hints,
+            start_watcher,
+            stop_watcher,
+            start_build_watcher,
+            stop_build_watcher,
+            set_active_build_watch,
+            list_collection_tasks,
+            set_collection_task_completed,
+            get_dismissed_reminders,
+            dismiss_flask_reminder,
+            dismiss_gem_reminder,
+            get_process_stats,
+        ])
+        .setup(|app| {
+            log::info!(target: "app", "setup started");
+            let window = app.get_webview_window("main").expect("main window");
+            apply_window_state(&window);
+            start_alt_click_gate(window.clone());
+            let window_for_close = window.clone();
+            let save_sequence = Arc::new(AtomicU64::new(0));
+            let save_sequence_for_events = save_sequence.clone();
+            window.on_window_event(move |event| match event {
+                WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+                    schedule_window_state_save(
+                        window_for_close.clone(),
+                        save_sequence_for_events.clone(),
+                    );
+                }
+                WindowEvent::CloseRequested { api, .. } => {
+                    persist_current_window_state(&window_for_close);
+                    api.prevent_close();
+                    let _ = window_for_close.hide();
+                }
+                _ => {}
+            });
+            setup_tray(app.handle()).map_err(|error| error.to_string())?;
+            std::thread::spawn(item_mod_data::preload);
+
+            let profile_dir = ProfilesStore::profile_dir();
+            {
+                let state = app.state::<AppState>();
+                let hints = state.hints.lock().map_err(|e| e.to_string())?.clone();
+                *state.profiles.lock().map_err(|e| e.to_string())? =
+                    ProfilesStore::load(profile_dir);
+                state
+                    .collection_tasks
+                    .lock()
+                    .map_err(|e| e.to_string())?
+                    .rebuild_definitions(&hints);
+                let profiles = state.profiles.lock().map_err(|e| e.to_string())?;
+                let profiles_state = profiles.list_state();
+                log::info!(
+                    target: "profiles",
+                    "loaded {} profile(s), active={}",
+                    profiles_state.profiles.len(),
+                    profiles_state.active_profile_name
+                );
+                emit_profile_changed(app.handle(), &profiles);
+            }
+
+            log::info!(target: "app", "setup complete");
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}

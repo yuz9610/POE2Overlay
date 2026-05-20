@@ -1,0 +1,111 @@
+# 文檔索引
+
+依你的角色選擇入口，不必從頭讀完所有文件。
+
+## 我是玩家／使用者
+
+只想知道 overlay 怎麼用、畫面上各區塊代表什麼：
+
+→ **[USER_GUIDE.md](./USER_GUIDE.md)**
+
+想改區域提示、獎勵文字：
+
+→ 根目錄 [README.md](../README.md) 的「區域提示配置」→ 編輯 `data/areas.json`
+
+想編輯或新增 BD（裝備、技能階段）：
+
+→ Schema 與欄位說明：**[BUILD_JSON.md](./BUILD_JSON.md)**  
+→ 從 Mobalytics／攻略用 AI 生成：**[CREATE_BUILD.md](./CREATE_BUILD.md)**
+
+---
+
+## 我是開發者（想改程式）
+
+第一次參與本專案，或要理解 Rust / React 怎麼協作：
+
+→ **[ARCHITECTURE.md](./ARCHITECTURE.md)**（技術架構、目錄、資料流、IPC、常見修改入口）
+
+建議閱讀順序：
+
+1. **ARCHITECTURE.md** — 整體地圖（約 10–15 分鐘）
+2. **ENCODING.md** — 改含中文的檔案前必讀
+3. 依任務深入 **BUILD_JSON.md** 或原始碼  
+4. Catalog DB：**[CATALOG_SQLITE.md](./CATALOG_SQLITE.md)**（啟用與驗證）、**[CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)**（schema）
+
+本地跑起來：根目錄 [README.md](../README.md) 的「前置需求」「本地執行」。
+
+---
+
+## 我是資料維護者（很少碰程式）
+
+| 要做的事 | 文件 | 檔案 |
+|----------|------|------|
+| 區域提示、收集任務 | README | `data/areas.json` |
+| BD 裝備／技能卡片 | BUILD_JSON.md | `data/build/*.json` |
+| 用 AI 從攻略產 build.json | CREATE_BUILD.md | `data/build/*.json` |
+| 藥劑／寶石提醒門檻 | ARCHITECTURE.md § 資料檔 | `data/flask_reminders.json`、`data/gem_reminders.json` |
+| 編碼與換行 | ENCODING.md | 全部文字檔 |
+
+改 JSON 後存檔即可；overlay 執行中會熱重載（build 與 areas 依模組而定，見 ARCHITECTURE）。
+
+---
+
+## 我要開下一個 AI 協作專案
+
+從本 repo 提煉的 best practice、審計反思與可複製 SOP：
+
+→ **[AI_ASSISTED_PROJECT_SOP.md](./AI_ASSISTED_PROJECT_SOP.md)**
+
+---
+
+## Brainstorm 與 Idea Review
+
+初步 idea、review 結果、是否 above the line 以及決策理由：
+
+→ **[BRAINSTORM.md](./BRAINSTORM.md)**
+
+已通過 review 的 Above the line items、sprint 安排與 progress：
+
+→ **[SPRINTS.md](./SPRINTS.md)**
+
+已排入 sprint 的 task 詳細設計、決策記錄與驗收脈絡：
+
+→ **[sprints/](./sprints/)**
+
+---
+
+## 文檔一覽
+
+| 文件 | 主要讀者 | 內容 |
+|------|----------|------|
+| [AI_ASSISTED_PROJECT_SOP.md](./AI_ASSISTED_PROJECT_SOP.md) | 維護者 | AI 協作專案 SOP、審計反思、可複製模板 |
+| [BRAINSTORM.md](./BRAINSTORM.md) | 維護者 | 初步 idea、review 結果、above/below the line 理由 |
+| [SPRINTS.md](./SPRINTS.md) | 維護者 | Above the line items、sprint planning、progress |
+| [sprints/](./sprints/) | 維護者、開發者 | 各 sprint task 的詳細需求、設計、決策與成果 |
+| [USER_GUIDE.md](./USER_GUIDE.md) | 玩家 | 界面、快捷鍵、卡片含義 |
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | **開發者** | 技術棧、架構、IPC、工作流 |
+| [BUILD_JSON.md](./BUILD_JSON.md) | 開發者、BD 編輯 | Build JSON schema |
+| [CREATE_BUILD.md](./CREATE_BUILD.md) | BD 編輯、AI 使用者 | 自建 BD 流程與 AI Prompt 模板 |
+| [ENCODING.md](./ENCODING.md) | 所有人（改檔前） | UTF-8、LF、工具支援 |
+| [CATALOG_SQLITE.md](./CATALOG_SQLITE.md) | 開發者 | Catalog SQLite 啟用、匯入、驗證 |
+| [CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md) | 開發者 | **`catalog.db` 表結構（schema 文件）** |
+| [../README.md](../README.md) | 所有人 | 安裝、執行、打包、areas 示例 |
+| [../AGENTS.md](../AGENTS.md) | AI 工具 | Agent 精簡入口（人類可略讀） |
+
+---
+
+## 和 AI agent 文檔的關係
+
+**同一份 ARCHITECTURE.md，人和 agent 都讀。** 差別只在入口：
+
+- **人類**：從本頁或 README 的「文檔導航」進入，按角色選章節
+- **Cursor**：`.cursor/rules/architecture.mdc` 自動注入摘要
+- **Codex**：根目錄 `AGENTS.md` 自動載入後指向 ARCHITECTURE
+
+你不需要為了「給 agent 看」而避開 ARCHITECTURE；表格與 IPC 清單對排查問題同樣有用。
+
+---
+
+## 貢獻與改程式時
+
+新增功能或修改行為時，請依 **[ARCHITECTURE.md § 文檔同步](./ARCHITECTURE.md#文檔同步)** 更新對應文檔（同一 PR）。使用 Cursor / Codex 時，工具也會依 `.cursor/rules/docs-sync.mdc` 與 `AGENTS.md` 提醒保持文檔一致。

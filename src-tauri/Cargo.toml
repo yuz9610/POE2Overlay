@@ -1,0 +1,31 @@
+[package]
+name = "poe2-area-overlay"
+version = "0.1.0"
+description = "PoE2 area hint overlay from Client.txt"
+authors = ["Yu Z."]
+edition = "2021"
+
+[lib]
+name = "poe2_area_overlay_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+chrono = "0.4"
+sysinfo = "0.33"
+notify = "6.1"
+log = "0.4"
+rusqlite = { version = "0.32", features = ["bundled"], optional = true }
+
+[features]
+default = []
+catalog-sqlite = ["rusqlite"]
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_UI_Input_KeyboardAndMouse"] }

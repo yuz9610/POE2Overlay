@@ -1,0 +1,22 @@
+# https://editorconfig.org
+# PoE2Overlay text encoding and line endings (see docs/ENCODING.md)
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.ps1]
+end_of_line = lf
+
+[*.{bat,cmd}]
+end_of_line = crlf
+
+[*.md]
+trim_trailing_whitespace = false
+
+[{package-lock.json,*.min.json}]
+insert_final_newline = false

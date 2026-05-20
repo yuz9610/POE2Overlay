@@ -1,0 +1,27 @@
+{
+  "source": {
+    "uncutSkillGem": "https://poe2db.tw/tw/Uncut_Skill_Gem#TierLevel"
+  },
+  "reminders": [
+    { "reqLevel": 1, "skillLevel": 1, "message": "使用 1 級技能寶石" },
+    { "reqLevel": 3, "skillLevel": 2, "message": "使用 2 級技能寶石" },
+    { "reqLevel": 6, "skillLevel": 3, "message": "使用 3 級技能寶石" },
+    { "reqLevel": 10, "skillLevel": 4, "message": "使用 4 級技能寶石" },
+    { "reqLevel": 14, "skillLevel": 5, "message": "使用 5 級技能寶石" },
+    { "reqLevel": 18, "skillLevel": 6, "message": "使用 6 級技能寶石" },
+    { "reqLevel": 22, "skillLevel": 7, "message": "使用 7 級技能寶石" },
+    { "reqLevel": 26, "skillLevel": 8, "message": "使用 8 級技能寶石" },
+    { "reqLevel": 31, "skillLevel": 9, "message": "使用 9 級技能寶石" },
+    { "reqLevel": 36, "skillLevel": 10, "message": "使用 10 級技能寶石" },
+    { "reqLevel": 41, "skillLevel": 11, "message": "使用 11 級技能寶石" },
+    { "reqLevel": 46, "skillLevel": 12, "message": "使用 12 級技能寶石" },
+    { "reqLevel": 52, "skillLevel": 13, "message": "使用 13 級技能寶石" },
+    { "reqLevel": 58, "skillLevel": 14, "message": "使用 14 級技能寶石" },
+    { "reqLevel": 64, "skillLevel": 15, "message": "使用 15 級技能寶石" },
+    { "reqLevel": 66, "skillLevel": 16, "message": "使用 16 級技能寶石" },
+    { "reqLevel": 72, "skillLevel": 17, "message": "使用 17 級技能寶石" },
+    { "reqLevel": 78, "skillLevel": 18, "message": "使用 18 級技能寶石" },
+    { "reqLevel": 84, "skillLevel": 19, "message": "使用 19 級技能寶石" },
+    { "reqLevel": 90, "skillLevel": 20, "message": "使用 20 級技能寶石" }
+  ]
+}

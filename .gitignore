@@ -1,0 +1,24 @@
+node_modules
+dist
+dist-ssr
+release
+*.local
+.DS_Store
+
+src-tauri/target
+
+# Tauri build output (tauri_build::build(); regenerated on cargo build)
+src-tauri/gen/schemas/
+
+# Local user settings (see data/settings.example.json)
+data/settings.json
+
+# Per-character local state (Client.txt profiles; see src-tauri/src/profiles.rs)
+data/profile/*
+!data/profile/.gitkeep
+
+# Generated from catalog JSON (catalog-sqlite): areas, skills, item bases, modifiers
+data/catalog.db
+
+# Runtime application logs (see src-tauri/src/app_log.rs)
+logs/*.log
