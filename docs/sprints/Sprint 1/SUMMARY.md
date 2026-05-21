@@ -87,11 +87,10 @@ Sprint 1 完成的是 foundation，後續應由以下 task 承接：
 - I001-06 Client.txt 健康狀態文檔同步
 - I002-02 BD Manager 雙 binary 與 dev 同啟
 - I008-02 Profile build schema 與型別
-- I008-03 Profile 切換自動切 build
-- I008-04 Profile 綁 BD 設定 UI
+- I008-02 Profile build schema、切換與設定 UI
 
 ## 驗收注意事項
 
 - I001-02 是第一版設定頁狀態 UI。後續不應 rollback 現有狀態推導，而應在 presentation layer 上簡化玩家可見 UI。
-- I008-01 尚未實作 schema migration；目前程式仍使用 `settings.buildFile` 屬於預期狀態，後續由 I008-02 / I008-03 承接。
+- I008-01 尚未實作 schema migration；目前程式仍使用 `settings.buildFile` 屬於預期狀態，後續由 I008-02 承接。
 - I002-01 只定案 IA 與資料邊界，不包含第二 binary 或 BD Manager UI 實作。

@@ -1,5 +1,7 @@
 # Ixxx-yy Task Name
 
+> 寫入 `docs/sprints/Sprint X/` 時，請改用與 Sprint 1 相同的章節命名：`需求`、`驗證方式`、`成功標準`、`需要同步哪些文檔` 等。見 [sprints/README.md](./README.md#task-doc-章節)。下方欄位供規劃與執行時參考，不必全部原樣貼入 task doc。
+
 ## Metadata
 
 | 欄位 | 內容 |
@@ -8,7 +10,7 @@
 | Sprint | Sprint X |
 | Status | Planned |
 | Type | Implementation / Design |
-| Dependencies | 無 / Ixxx-yy |
+| Dependencies | 無 / Ixxx-yy（只列硬依賴） |
 
 ## Pre-flight
 
@@ -35,7 +37,9 @@
 |------|--------|---------|
 | 無 | - | - |
 
-若有 dependency，列出 dependency task 的目前狀態與一句話摘要；若 dependency 尚未完成，說明本 task 是否只能先做設計、是否 blocked，或需要等 dependency 完成後才能實作。
+若有 dependency，列出硬 dependency task 的目前狀態與一句話摘要；若 dependency 尚未完成，說明本 task 是否只能先做設計、是否 blocked，或需要等 dependency 完成後才能實作。
+
+Dependency 只列「沒有完成就不能開始或不能驗收」的 task。不要在 dependency 欄寫「建議先完成」「可選」「最好先做」。若不確定是否為 dependency，先放在 confirmation questions，不寫入正式 dependency。
 
 ## Scope
 
@@ -46,6 +50,8 @@
 本 task 不做：
 
 - ...
+
+若 scope / non-goals 尚未確定，先停在 execution plan proposal，等人類確認後再寫回本文件。
 
 ## 可能修改的檔案
 
@@ -108,6 +114,7 @@ Acceptance 通過後確認：
 
 - `SPRINTS.md` 的 Task List 狀態已更新為 `Done`。
 - 本文件 `Status` 已更新為 `Done`。
+- 若建立 commit，commit first line 使用 [PROJECT_WORKFLOW.md § Commit Message](../PROJECT_WORKFLOW.md#commit-message) 的 Step 5 pattern：`Ixxx Item Name Ixxx-yy Accept task`。
 
 ## 決策記錄
 

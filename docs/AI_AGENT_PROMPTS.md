@@ -19,6 +19,19 @@
 | `驗收 task Ixxx-yy` | `5. Accept task` |
 | `做 Sprint X summary` | `6. Sprint summary` |
 
+## Commit pattern quick reference
+
+每個 step 確認寫回後，建議使用以下 commit 第一行；詳細規則見 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md#commit-message)。
+
+| Workflow step | Commit first line |
+|---------------|-------------------|
+| Step 1 Brainstorm ideas | `Workflow Step 1 Brainstorm ideas` |
+| Step 2 Review brainstorm ideas | `Workflow Step 2 Review brainstorm ideas` |
+| Step 3 Sprint planning | `Workflow Step 3 Plan Sprint X` |
+| Step 4 Execute task | `Ixxx Item Name Ixxx-yy Task Name` |
+| Step 5 Accept task | `Ixxx Item Name Ixxx-yy Accept task` |
+| Step 6 Sprint summary | `Workflow Step 6 Sprint X summary` |
+
 若使用的 AI 工具不會讀取 repo 文件，請手動複製下方對應 prompt。
 
 ---
@@ -63,6 +76,7 @@
 
 最後補一段：
 - Recommended writeback after confirmation
+- Suggested commit first line after confirmed writeback: `Workflow Step 1 Brainstorm ideas`
 - Questions for human confirmation
 ```
 
@@ -95,8 +109,11 @@
   - non-goals
   - 初步驗收方式
   - 文檔同步預期
-- 若 item 很小，可以提出單一 task；不要為了形式拆分。
-- 若 item 大或有 schema / IPC / IA / migration / ownership / data validation 邊界，要拆成多個可驗收 tasks。
+- 若 item 已經具體到「做什麼、改哪裡、怎麼驗收」都清楚，預設提出單一 task；不要為了形式拆成 design / implementation / docs。
+- 若 idea 很大、很虛、尚未具體到可直接排 sprint，或有 schema / IPC / IA / migration / ownership / data validation 邊界需要先定案，才拆成多個可驗收 tasks。
+- 單一 task 也可以包含必要的小型設計決定、實作、文檔同步與驗證；只有需要獨立 decision gate 或交付順序時才拆。
+- Dependencies 只列硬依賴 task ID 或 `無`：沒有完成就不能開始或不能驗收。不要寫「建議先完成」「可選」「最好先做」；若一個 task 真的很需要另一個 task 先完成，就把它列為 dependency，否則不要作為排程前置。若不確定是否為 dependency，放到 Decisions needing human confirmation，不要自行模糊處理。
+- Proposed writeback 必須是確定內容：scope、non-goals、dependencies、acceptance notes 都不能含模糊選項；未決事項只放在 Decisions needing human confirmation，等確認後才寫回正式文件。
 - 不要決定哪些 task 進下一個 sprint；Sprint Planning 才做這件事。
 - 不要修改文件，先輸出 review proposal 等我確認。
 
@@ -122,7 +139,7 @@
    - Task ID suggestion
    - Task name
    - Type: Design / Implementation / Data / Docs / Validation
-   - Dependencies
+   - Dependencies: hard task IDs only, or 無
    - Scope
    - Non-goals
    - Acceptance notes
@@ -135,6 +152,7 @@
 - Decisions needing human confirmation
 - Proposed BRAINSTORM.md writeback
 - Proposed SPRINTS.md writeback
+- Suggested commit first line after confirmed writeback: `Workflow Step 2 Review brainstorm ideas`
 ```
 
 ---
@@ -153,12 +171,17 @@
 - 不新增 idea。
 - 不重新發明 task；只從 `SPRINTS.md` Task List 選。
 - 不在這一步拆 task；若發現 task 拆分不清楚，標記為「needs Step 2 rework」，不要硬排進 sprint。
-- 根據 priority、dependency、scope、驗收清晰度與 sprint 目標，建議下一個 sprint 包含哪些 tasks。
+- 根據 priority、dependency、scope、驗收清晰度與 sprint 目標，建議本輪 sprint 包含哪些 tasks。
+- 檢查 Task List 的 dependency 欄是否只包含硬依賴 task ID 或 `無`；若看到「建議先完成」「可選」「最好」等模糊依賴，先標記為 needs Step 2 cleanup，要求改成明確 dependency 或移除前置。
+- 排程優先序：先完成之前已開始、已排期但未收尾、或從上一個 sprint 承接的 tasks；再推進大型 item 的下一個可驗收 task；若仍有 capacity，才加入小型、獨立、低依賴且驗收清楚的 task。
 - 優先選 dependency 已滿足、可並行、能形成清楚 sprint outcome 的 tasks。
 - 若 task 彼此有順序依賴，除非前置很小且可在同 sprint 完成，否則通常只排前置 task。
 - 明確列出 not included tasks 與原因，例如 dependency 不滿足、scope 過大、驗收不清楚、priority 較低。
-- 若 task doc 不存在，只建議建立 skeleton；詳細 execution plan 留到 Step 4。
-- 不要把 task 標為 In progress；只有 Step 4 開始執行 task 時才標。
+- 若 `SPRINTS.md` 已有 Current Sprint 且仍有未完成 task，在 proposal 中說明是否需先 Step 6 收尾、延後移出，或覆蓋排新 sprint。
+- 若 task doc 不存在，只建議建立 skeleton；章節用 `需求`、`Scope`、`驗證方式`、`成功標準` 等（見 `docs/sprints/README.md`）；詳細 execution plan 留到 Step 4。
+- **確認寫回後，新 sprint 直接成為 `SPRINTS.md` 的 Current Sprint**；不要使用 `Next Sprint`。
+- 寫回時 task / 進度表狀態為 `Planned`；不要把 task 標為 `In progress`（只有 Step 4 才改）。
+- 寫回的 Current Sprint 必須符合 `docs/SPRINTS.md` § Sprint 區塊格式（`Sprint X 目標`、`並行方式`、進度表、`本 sprint 刻意不包含`）。
 - 不要修改文件，先輸出 planning proposal 等我確認。
 
 輸出格式：
@@ -170,6 +193,7 @@
    - Task ID
    - Name
    - Why now
+   - Planning role: carry-over / large-item progress / capacity filler
    - Dependency status
    - Expected outcome
    - Existing task doc? yes/no
@@ -180,11 +204,16 @@
    - Task ID
    - Reason
    - What would make it eligible later
-5. Required writeback after confirmation
-   - SPRINTS.md Next/Current Sprint changes
-   - Task List Sprint / Status changes
-   - Task doc skeletons to create
-6. Questions for human confirmation
+5. Proposed Current Sprint block（Markdown）
+   - 依 `SPRINTS.md` Sprint 區塊格式產出完整 `#### Sprint X` 區段（含進度表與「本 sprint 刻意不包含」）
+6. Required writeback after confirmation
+   - `SPRINTS.md`：寫入 **Current Sprint**（貼上第 5 節區塊）；**不**建立 `Next Sprint`
+   - Task List：`Sprint` 欄與 `Status` = `Planned`
+   - `docs/sprints/Sprint X/*.md` task doc skeletons（`Metadata.Status` = `Planned`）
+   - 必要時 `docs/sprints/README.md` Sprint 目錄表
+7. Suggested commit first line after confirmed writeback
+   - `Workflow Step 3 Plan Sprint X`
+8. Questions for human confirmation
 ```
 
 ---
@@ -240,7 +269,9 @@
 6. Docs sync expected
 7. Verification plan
 8. Open questions
-9. Confirmation needed before edits
+9. Suggested commit first line after execution writeback
+   - `Ixxx Item Name Ixxx-yy Task Name`
+10. Confirmation needed before edits
 ```
 
 ---
@@ -297,6 +328,8 @@
    - task doc status/result changes
    - SPRINTS.md status changes
    - follow-up notes if not accepted
+11. Suggested commit first line after confirmed writeback
+   - `Ixxx Item Name Ixxx-yy Accept task`
 ```
 
 ---
@@ -349,6 +382,8 @@
    - Suggested workflow/prompt/template improvements
 10. Proposed writeback after human confirmation
    - SUMMARY.md content
-   - SPRINTS.md Current/Previous/Next changes
+   - SPRINTS.md：該 sprint 移入 Previous Sprints（保留 Sprint 區塊格式 + `驗收報告` 連結）；Current Sprint 改為「無」
    - Any proposed workflow docs changes, listed separately
+11. Suggested commit first line after confirmed writeback
+   - `Workflow Step 6 Sprint X summary`
 ```

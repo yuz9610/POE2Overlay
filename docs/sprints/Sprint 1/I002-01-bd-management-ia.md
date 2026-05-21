@@ -22,7 +22,7 @@
 - 定義 **PoE2 BD Manager** 為第二 exe、獨立一般視窗（非 overlay 穿透）。
 - 定義 **列表** 與 **詳情／編輯** 兩個界面與導航。
 - 定義 build 縮略、詳情、錯誤與空狀態；**不含** active build 選擇。
-- 定義 **區域查看** 在 BD 編輯流程中的位置（I003 對接）。
+- 定義 **區域查看** 在 BD 編輯流程中的位置；最新 planning review 後不另設 I003 獨立 item，併入 I002 詳情／編輯 task。
 - 定義與 Overlay **共用 `data/` 路徑**、共用 catalog／build 讀取；Overlay **只讀** build。
 - 定義 **`cargo tauri dev` 同時啟動 Overlay 與 BD Manager** 的開發體驗目標。
 - 與 [I008-01](./I008-01-profile-build-migration-semantics.md) 對齊邊界，並修正 sprint 中錯誤的 task 拆分。
@@ -31,12 +31,12 @@
 
 - 不實作 BD Manager UI 或第二 binary。
 - 不改 build 持久化或 Profile schema。
-- 不新增 area query IPC（留 I003-02）。
+- 不新增獨立 area query IPC；若 BD 詳情／編輯需要區域 catalog，留給 I002-04 在該編輯脈絡內定義。
 
 ## 驗證方式
 
 - 對照現有讀取 IPC：`list_build_files`、`load_build_info`、`reload_area_hints`；規劃寫入 IPC（如 `save_build_info`）留給 I002-04。
-- 確認 I002-02～I002-05、I003-01～I003-04 可依此拆工。
+- 確認 I002-02～I002-05 可依此拆工；區域查看不再獨立拆為 I003。
 - 確認已移除「在 BD 管理選 active build」的錯誤 task（原 I002-03a／I002-03b）。
 - Review 與 I008 Profile build 無持久化衝突。
 
@@ -45,7 +45,7 @@
 - I002-02 能實作雙 binary shell 與 dev 同啟。
 - I002-03 能實作列表界面。
 - I002-04 能實作詳情與就地編輯。
-- I003-01 能定義 **編輯中 BD** 上下文下的區域 query payload。
+- I002-04 能在 **編輯中 BD** 上下文下提供必要區域 catalog 與 `extraHints` 脈絡。
 - ARCHITECTURE 已描述雙應用與資料邊界。
 
 ## 需要同步哪些文檔
@@ -53,9 +53,9 @@
 - 本 task 文檔（決策與成果）。
 - `docs/SPRINTS.md`（task 拆分修正）。
 - `docs/ARCHITECTURE.md`（雙應用、共用 `data/`、Overlay 只讀 build）。
-- `docs/BRAINSTORM.md`（I002／I003 描述）。
+- `docs/BRAINSTORM.md`（I002 描述；I003 已於 re-review 後取消獨立 item）。
 - [I008-01](./I008-01-profile-build-migration-semantics.md)（邊界對齊）。
-- 玩家 `USER_GUIDE.md` **留待** I008-04（Profile 選 BD）與 I002-04（BD Manager 可用）實作後更新。
+- 玩家 `USER_GUIDE.md` **留待** I008-02（Profile 選 BD）與 I002-04（BD Manager 可用）實作後更新。
 
 ## Dependencies
 
@@ -88,7 +88,7 @@ poe2-bd-manager.exe   ──┘
 | Client.txt / 監聽（Overlay 設定） | 日誌路徑、watcher | 否 |
 | Overlay 主界面 | 區域卡、Build 卡（依 `profile.buildFile`） | **否（只讀）** |
 | **BD Manager** | BD 列表、詳情、編輯、區域輔助面板 | **是** |
-| Profile build 選擇（I008-04） | 設定頁：目前角色綁哪份 BD | 否（寫 `profile.buildFile`） |
+| Profile build 選擇（I008-02） | 設定頁：目前角色綁哪份 BD | 否（寫 `profile.buildFile`） |
 
 BD Manager **沒有**「設為當前角色 BD」「切換 active build」；**不需要** overlay 內入口（兩個 exe 獨立啟動）。
 
@@ -107,7 +107,7 @@ PoE2 BD Manager（一般窗口）
 └─ [2] 詳情／編輯（Detail + Edit in place）
       完整 BuildInfo 展示 + 同頁編輯欄位（或結構化表單／JSON 編輯器，I002-04 定第一版）
       儲存 → 寫回 data/build/<file>.json
-      └─ 區域面板（I003，嵌在詳情頁）
+      └─ 區域資訊（嵌在詳情頁，屬 I002-04 編輯脈絡）
             選區域 → catalog：hint、townHint、rewards…
             顯示 **此 BD** 是否已有 extraHints override
             使用者決定是否新增／修改 override
@@ -156,13 +156,13 @@ PoE2 BD Manager（一般窗口）
 
 BD Manager **不需要** `start_build_watcher` 才能工作；可訂閱 `build-files-changed` 刷新列表。Overlay 保留 build watcher 供遊戲中使用。
 
-### 區域查看（I003 對接）
+### 區域查看（併入 I002 編輯脈絡）
 
 | 項目 | 決策 |
 |------|------|
 | 入口 | **僅** BD 詳情／編輯頁內的區域面板 |
 | 上下文 | **正在編輯的 build 檔**，不是 profile 的 active build |
-| Payload（I003-01） | base hint、town hint、rewards、**該 BD** 的 `extraHints`、可選 collection 狀態（若需對照 Must） |
+| Payload / UI 脈絡 | base hint、town hint、rewards、**該 BD** 的 `extraHints`、可選 collection 狀態（若需對照 Must）；由 I002-04 實作時決定是否需要新增 IPC |
 | 不做 | 獨立頂層「區域搜尋」模組 |
 
 ### 共用讀取、狀態隔離
@@ -223,7 +223,7 @@ npm.cmd run tauri -- build
 
 ### 與 I008 的邊界（已定）
 
-- **Active build** = `profile.buildFile`，只在 Overlay／設定 Profile 區（I008-04）。
+- **Active build** = `profile.buildFile`，只在 Overlay／設定 Profile 區（I008-02）。
 - BD Manager **不讀寫** `profile.buildFile`、`settings.buildFile`。
 - Overlay **只讀** build；缺失檔 warning 見 I008-01。
 
@@ -234,7 +234,7 @@ npm.cmd run tauri -- build
 | 列表 | `list_build_files` | ✓ |
 | 讀取 | `load_build_info` | ✓ |
 | 寫回 | — | I002-04 新增 `save_build_info`（或等價） |
-| Catalog／區域 | 間接 via `area_hints` / 未來 I003-02 | Manager 不跑 overlay hints 管線 |
+| Catalog／區域 | I002-04 若需要則在 BD 編輯脈絡內提供 | Manager 不跑 overlay hints 管線 |
 | Overlay 重載 hints | `reload_area_hints` | 僅 Overlay |
 | 檔案變更 | `build-changed`、`build-files-changed` | Overlay 訂閱；Manager 可訂閱列表刷新 |
 
@@ -244,18 +244,14 @@ npm.cmd run tauri -- build
 |------|------|------|
 | **I002-02** | 第二 binary、BD Manager 窗口配置、Vite 入口、**dev 同啟 overlay + manager**、打包雙 exe | I002-01 |
 | **I002-03** | BD 列表界面（縮略、錯誤標記、進入詳情） | I002-02 |
-| **I002-04** | 詳情 + 就地編輯 + 寫回 IPC + 儲存 | I002-03 |
+| **I002-04** | 詳情 + 就地編輯 + 寫回 IPC + 儲存；編輯時查看區域 catalog / `extraHints` 脈絡 | I002-03 |
 | **I002-05** | 空目錄、載入／儲存失敗等狀態與文案 | I002-03, I002-04 |
-| **I003-01** | 區域 query payload（**編輯中 BD** 上下文） | I002-01 |
-| **I003-02** | Area query IPC | I003-01 |
-| **I003-03** | 詳情頁區域面板 UI | I003-02, I002-04 |
-| **I003-04** | 面板內 override + collection 整合 | I003-03 |
-| **I008-04** | 設定頁 Profile 綁 BD（**唯一**選 BD 入口） | I008-03 |
+| **I008-02** | Profile build schema、切換與設定 UI（**唯一**選 BD 入口） | I008-01 |
 
 **已取消**（自 Task List 移除）：
 
-- ~~I002-03a Build selection persistence~~ → 併入 I008-01 / I008-04
-- ~~I002-03b Build 切換與重載~~ → 併入 I008-03（profile 切換載入 build）
+- ~~I002-03a Build selection persistence~~ → 併入 I008-01 / I008-02
+- ~~I002-03b Build 切換與重載~~ → 併入 I008-02（profile 切換載入 build）
 
 ---
 
@@ -268,13 +264,14 @@ npm.cmd run tauri -- build
 | 2026-05-21 | **Overlay 對 build JSON 只讀**；BD Manager 負責寫 `data/build/`。 | 職責清晰；避免遊戲 overlay 誤改資料。 |
 | 2026-05-21 | 雙 exe **共用同一 `data/` 路徑**（`paths.rs`）。 | 編輯即時反映到 overlay 使用的檔案。 |
 | 2026-05-21 | **`npm run tauri -- dev` 同時啟動 Overlay 與 BD Manager**。 | 開發時驗證跨進程同步。 |
-| 2026-05-21 | **無 active build 選擇**；Profile 綁 BD 僅在 I008-04。 | I008-01 已定 ownership；BD Manager 是資料工作台。 |
+| 2026-05-21 | **無 active build 選擇**；Profile 綁 BD 僅在 I008-02。 | I008-01 已定 ownership；BD Manager 是資料工作台。 |
 | 2026-05-21 | **無「設為當前角色 BD」**；兩 exe 獨立入口。 | 使用者明確要求。 |
 | 2026-05-21 | 區域查看 **嵌在 BD 詳情編輯頁**（I003），非獨立大模組。 | 服務 override 決策工作流。 |
+| 2026-05-21 | Re-review 後取消 I003 獨立 item；區域查看併入 I002-04 BD 詳情／就地編輯。 | 使用者目前不計劃設立獨立區域查詢功能，BD 編輯時能看到必要區域資訊即可。 |
 | 2026-05-21 | 取消 I002-03a／I002-03b，改 I002-02～I002-05 拆分。 | 修正先前錯誤 sprint 規劃。 |
 
 ## 成果
 
-- 最終 IA：雙 exe、BD Manager 列表／詳情編輯、Overlay 只讀、I003 區域面板嵌編輯頁、dev 同啟。
+- 最終 IA：雙 exe、BD Manager 列表／詳情編輯、Overlay 只讀、區域資訊併入 BD 詳情編輯、dev 同啟。
 - ARCHITECTURE、SPRINTS、BRAINSTORM、I008-01 已同步。
 - 後續實作入口：**I002-02**（shell + dev 同啟）。

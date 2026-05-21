@@ -39,7 +39,7 @@ Review 只看兩件事：
 |----|------|------|------|--------------------|----------|
 | I001 | 監聽狀態 | 首次啟動與日常使用時，清楚顯示 `Client.txt` 是否已設定、路徑是否有效、是否正在監聽、最後讀到什麼事件。 | Above the line | 價值高：新用戶最容易卡在 `Client.txt`、遊戲未寫日誌、overlay 沒反應。可行：已有 watcher 狀態與設定頁，可在現有基礎上補顯示與引導。 | 已可移交 sprint planning |
 | I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；與 Overlay 共用 `data/`；Overlay 對 build 只讀。 | Above the line | 價值高：維護 BD 需專用工作台，不宜塞進穿透 overlay 或設定頁。可行：已有 build 讀取 IPC；I002-01 已定 IA。 | 已移交 sprint planning |
-| I003 | 區域查詢 | BD **編輯時**查看區域 catalog 與該 BD 的 override，輔助填 `extraHints`；UI 嵌在 BD Manager 詳情頁。 | Above the line | 價值中高：編輯 override 需對照 areas 資料。可行：catalog 已在本機；不做獨立搜尋大模組。 | 已移交 sprint planning，依 I002-01 嵌編輯頁 |
+| I003 | 區域查詢 | 原規劃為 BD 編輯時查看區域 catalog 與該 BD 的 override，輔助填 `extraHints`。最新 review 後不設獨立區域查詢 item；BD 編輯時需要的區域資訊併入 I002 BD 詳情／就地編輯。 | Rejected | 取消獨立 item：目前不計劃設立獨立區域查詢功能；BD 編輯時可在 I002 的詳情／編輯脈絡中查看必要區域資訊，避免多一條產品與 task 線。 | 若未來需要非 BD 編輯脈絡的獨立區域 catalog / search，再重新 review |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦（`passivePoints` 摘要已有；`passives[]` 未用）：第一版定案為文字步驟／關鍵節點名／等級段之一或組合，Passives 卡與 [BUILD_JSON.md](./BUILD_JSON.md) 同步更新；不做完整互動天賦樹。 | Above the line | 價值高：天賦是 BD 最大缺口。可行：第一版文字 + 等級段即可。 | 已可移交 sprint planning，需先定 schema（原 B05/06） |
 | I005 | 遺漏總覽 | 嘗試總覽當前角色還漏了哪些永久獎勵、支線或重要收集項。 | Below the line | 價值有限：現階段可靠缺漏只有 collections。可行性不足：若做成大型總覽會暗示能追蹤所有任務，但資料不支持。 | 若未來有可靠任務/獎勵資料來源，再重開 |
 | I006 | Act 清單 | 將劇情流程整理成 checklist，顯示每章進度與下一步。 | Rejected | 價值低：劇情流程本身線性，額外 checklist 收益不高。可行但不值得做。 | 除非遊戲流程變得非線性或玩家反饋強烈需要 |
@@ -101,3 +101,4 @@ Review 只看兩件事：
 | 2026-05-21 | 建立 brainstorm 流程：Brainstorm 僅保留 idea、review 結果與理由；sprint 排期移出本文件 |
 | 2026-05-21 | 四個主方向判定為 Above the line：監聽狀態與首次設定優化、BD 管理 UI、區域搜尋整合進 BD 管理、天賦支持 |
 | 2026-05-21 | 對照 review 會議待辦：補 I026（S01）、強化 I008/I009/I011/I004 描述；新增「Review 會議確認項對照」 |
+| 2026-05-21 | 重新 review SPRINTS task split：I003 取消獨立 item，併入 I002 的 BD 編輯脈絡；I001、I008、I009、I010、I013、I026 收斂為單 task size；I004 保持大 scope 拆分 |

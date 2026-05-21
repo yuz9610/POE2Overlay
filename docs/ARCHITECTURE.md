@@ -48,7 +48,7 @@
 
 | 應用 | 可執行檔（目標） | 視窗 | 寫 `data/build/` | 選「目前角色用哪份 BD」 |
 |------|------------------|------|------------------|-------------------------|
-| **PoE2 Area Overlay** | 現有 overlay exe | 透明、穿透、可置頂 | **否（只讀）** | **否** → `profile.buildFile`（I008-04 設定頁） |
+| **PoE2 Area Overlay** | 現有 overlay exe | 透明、穿透、可置頂 | **否（只讀）** | **否** → `profile.buildFile`（I008-02 設定頁） |
 | **PoE2 BD Manager** | `poe2-bd-manager.exe`（I002-02） | 一般桌面視窗 | **是** | **否** |
 
 - **共用 `data/`**：兩進程皆透過 `paths.rs` 解析同一目錄（exe 同級或 dev 時 `./data`）。
@@ -59,7 +59,7 @@
 ### BD Manager 界面（IA 摘要）
 
 1. **列表**：所有 build 縮略（name、檔名、職業、tags、來源）。
-2. **詳情／編輯**：點列表進入；同頁編輯並寫回 JSON；內嵌 **區域面板**（I003）供編輯 `extraHints`。
+2. **詳情／編輯**：點列表進入；同頁編輯並寫回 JSON；在編輯脈絡中查看區域 catalog，輔助編輯 `extraHints`。
 
 ### 開發同啟（I002-02 實作後）
 

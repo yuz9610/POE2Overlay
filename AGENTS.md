@@ -33,6 +33,8 @@ Tauri 2 桌面：**PoE2 Area Overlay**（Rust 讀 `Client.txt` → 區域／BD �
 
 當使用者要求以下 workflow 動作時，先讀 `docs/PROJECT_WORKFLOW.md` 與 `docs/AI_AGENT_PROMPTS.md`，並使用對應 step 的 prompt 行為。除非使用者明確要求直接修改或跳過確認，先輸出 proposal / plan / review，等待確認後再寫回文件。
 
+**Sprint planning（Step 3）**：確認後將新 sprint 寫入 `SPRINTS.md` 的 **Current Sprint**（不用 `Next Sprint`）；task 狀態 `Planned`；區塊格式見 `docs/SPRINTS.md` § Sprint 區塊格式、task doc 章節見 `docs/sprints/README.md`。
+
 | 使用者短命令 | 使用 prompt |
 |--------------|-------------|
 | `brainstorm ... idea` / `brain storm ... idea` | Step 1 — Brainstorm ideas |

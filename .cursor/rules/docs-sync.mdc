@@ -19,7 +19,7 @@ Canonical matrix: [`docs/ARCHITECTURE.md` § 文檔同步](docs/ARCHITECTURE.md#
 | Build JSON AI workflow or prompt template | **CREATE_BUILD.md**; **BUILD_JSON.md** if schema changes |
 | New Rust module or major frontend folder | **ARCHITECTURE.md** directory / module tables |
 | Dev workflow (scripts, npm/cargo commands) | **ARCHITECTURE.md**, **README.md**, **PROJECT_WORKFLOW.md**, **AGENTS.md** if agent-facing |
-| Task / sprint / commit workflow | **PROJECT_WORKFLOW.md**, **AI_AGENT_PROMPTS.md**, **SPRINTS.md**, task docs or `docs/sprints/TASK_TEMPLATE.md` as needed |
+| Task / sprint / commit workflow | **PROJECT_WORKFLOW.md**, **AI_AGENT_PROMPTS.md**, **SPRINTS.md**, **sprints/README.md**, task docs or `docs/sprints/TASK_TEMPLATE.md` as needed |
 | Encoding / tooling policy | **ENCODING.md**, `.cursor/rules/encoding.mdc` |
 | New doc file under `docs/` | **docs/README.md** index |
 

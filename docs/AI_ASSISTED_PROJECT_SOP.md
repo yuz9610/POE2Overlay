@@ -301,7 +301,8 @@ Sprint 1 已收尾（[SUMMARY.md](./sprints/Sprint%201/SUMMARY.md)）；四個 t
 
 - Review 階段拆 task、Planning 只選已確認 task——Sprint 1 scope 可控。
 - Execute / Accept 分開——`Done` 只在 acceptance 後標記。
-- Sprint summary 寫入 `SUMMARY.md`，`SPRINTS.md` 移入 Previous Sprints、Current Sprint 清空。
+- Sprint planning（Step 3）確認後，新 sprint 直接寫入 `SPRINTS.md` **Current Sprint**（`Planned`），不使用 `Next Sprint`；格式見 `SPRINTS.md` § Sprint 區塊格式。
+- Sprint summary（Step 6）寫入 `SUMMARY.md`，該 sprint 移入 Previous Sprints、Current Sprint 清空。
 - 流程規則從 `SPRINTS.md` 抽到 `PROJECT_WORKFLOW.md`，減少狀態文件膨脹。
 
 **仍待後續 sprint**：I002-02 雙 binary、I008-02 schema 實作、I001-03 header 指示器、I013 資料驗證腳本。

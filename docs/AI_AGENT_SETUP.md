@@ -89,7 +89,7 @@ review 新的 brainstorm items。使用預設 Step 2 prompt，先給 review prop
 Sprint planning：
 
 ```text
-進行 Sprint 2 planning。使用預設 Step 3 prompt，只從 SPRINTS.md Task List 選 task，不新增 idea。
+進行 Sprint 3 planning。使用預設 Step 3 prompt，只從 SPRINTS.md Task List 選 task，不新增 idea。確認後寫入 Current Sprint（Planned），格式依 SPRINTS.md § Sprint 區塊格式。
 ```
 
 Execute task：
