@@ -7,26 +7,24 @@
 
 | 文件 | 職責 |
 |------|------|
+| [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) | 定義 idea → sprint → task → commit → 驗收的流程規則 |
 | [BRAINSTORM.md](./BRAINSTORM.md) | 記錄初步 idea、review 結果與決策理由 |
 | 本文件 | 追蹤 Above the line items、安排 sprint、記錄 progress |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | 技術單一真相來源，包含 IPC、模組與資料流 |
 | [USER_GUIDE.md](./USER_GUIDE.md) | 玩家可見功能的使用說明 |
 | [BUILD_JSON.md](./BUILD_JSON.md) | Build JSON schema 單一真相來源 |
 
-## Planning Principles
+## Planning Rules
 
-1. **只規劃已通過 review 的 items**：本文件只收 `Above the line` items；`New` / `Needs evidence` / `Below the line` / `Rejected` 留在 brainstorm。
-2. **Sprint 只收目前可以完成的 items**：若需求、資料來源、schema、技術邊界或驗證方式仍不清楚，先保持 `Unscheduled` 或 `Blocked`。
-3. **大 item 先拆成可完成的 sub-items**：若 parent item 太大，使用 `Ixxx-01`、`Ixxx-02` 這類 ID 拆分；sprint 優先安排 sub-item，而不是籠統 parent item。
-4. **同一個 sprint 內 items 應盡量互相獨立**：如果 B 必須等 A 完成才能開始，通常不要把 A 與 B 放進同一個 sprint。
-5. **允許小型前置與主工作同 sprint**：若前置工作只是局部決策、schema 小調整或文檔定案，可以和主工作放一起，但必須在 Notes 說明。
-6. **排進 sprint 前要明確 planning input**：每個 item 應知道需求、scope、驗證方式、成功標準，以及需要同步哪些文檔。
-7. **資料擴張前先考慮驗證能力**：當 item 會增加大量 JSON、區域、BD 或 schema 複雜度時，優先確認是否需要驗證腳本或抽樣規則。
-8. **UI 工作不早於資料語意**：若 UI 顯示依賴 build schema、settings schema、profile schema 或 IPC payload，先定清楚資料語意。
-9. **文檔同步屬於完成條件**：玩家可見功能同步 `USER_GUIDE.md`；IPC、模組、資料流或設定變更同步 `ARCHITECTURE.md`；Build JSON schema 變更同步 `BUILD_JSON.md` 與必要時 `CREATE_BUILD.md`。
-10. **已排 sprint 的 item 可以移回未安排**：若 scope 變大、依賴浮現或驗證方式不清楚，可以改回 `Unscheduled`，但要留下原因。
-11. **每個排入 sprint 的 task 必須有 task 文檔**：在 `docs/sprints/Sprint X/` 下建立一個獨立 `.md`，並在 Task List / Sprint 表格連結。task 文檔本身是驗收條件之一。
-12. **Task 文檔保留決策與成果脈絡**：task 文檔需包含需求、scope、驗證方式、成功標準、需同步文檔、dependency task 文檔連結、設計或設計文檔連結、決策記錄與最後成果。
+完整流程規則見 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)。本文件只追蹤狀態。
+
+重點摘要：
+
+1. 本文件只收 `BRAINSTORM.md` 中 `Above the line` 的 items。
+2. Sprint 只收目前可以完成、scope 與驗收方式明確的 task。
+3. 不要為了形式拆分小 item；只有大 item、獨立設計風險、schema / IPC / IA / migration 邊界或可獨立驗收的前置決策才拆 task。
+4. 每個排入 sprint 的 task 都需要 task doc；模板見 [sprints/TASK_TEMPLATE.md](./sprints/TASK_TEMPLATE.md)。
+5. 文檔同步、驗證命令與 task doc 成果回填都是完成條件。
 
 ## Item Status
 
@@ -128,29 +126,33 @@
 Sprint 列表採倒敘維護：下一個 sprint 在最上方，其次是當前 sprint，最後才是之前的 sprint。  
 從 Task List 中挑選可並行、可完成的一組 task 排入 sprint。
 
-## Sprint Documentation Workflow
+## Sprint Documentation
 
-每一個 sprint 都在 `docs/sprints/` 下建立一個資料夾，命名為 `Sprint X`。每個排入該 sprint 的 task 都必須在該 sprint 資料夾下有一份獨立 task 文檔；該文檔是 task 完成與驗收的一部分。
+每一個 sprint 都在 `docs/sprints/` 下建立一個資料夾，命名為 `Sprint X`。每個排入該 sprint 的 task 都必須在該 sprint 資料夾下有一份獨立 task doc；新 task 使用 [sprints/TASK_TEMPLATE.md](./sprints/TASK_TEMPLATE.md)。
 
-Task 文檔至少包含：
-
-| Section | 內容 |
-|---------|------|
-| `需求` | 使用者或維護者需要解決的問題，以及此 task 為何存在 |
-| `Scope` | 本 task 做什麼、不做什麼 |
-| `驗證方式` | 如何確認功能、資料或文檔符合預期 |
-| `成功標準` | task 可標為 `Done` 的條件 |
-| `需要同步哪些文檔` | 需要同步的 `USER_GUIDE.md`、`ARCHITECTURE.md`、`BUILD_JSON.md`、`CREATE_BUILD.md` 或其他文檔 |
-| `Dependencies` | 已完成 dependency task 的文檔連結；若 dependency 尚未完成，task 不應進入可開工狀態 |
-| `設計` | 簡要設計、資料語意或 UI/流程草圖；大型設計可連到專門設計文檔 |
-| `決策記錄` | 實作時遇到的決策、選項、最後決定與理由 |
-| `成果` | 完成後列出主要檔案、行為變更、驗證結果與未來注意事項 |
+Sprint 結束時，在該 sprint 資料夾中新增或更新 `SUMMARY.md`，作為驗收報告。
 
 ### Next Sprint
 
 Sprint 2
 
+| 欄位 | 內容 |
+|------|------|
+| Goal | 待 planning 時填寫本 sprint 的主要交付目標 |
+| Candidate tasks | 從 Task List 選出 scope 清楚、依賴滿足、可在 sprint 內完成的 task |
+| Why now | 說明為什麼這些 task 現在做，包含是否解鎖後續工作 |
+| Dependencies | 列出必須先完成或同 sprint 小型前置的 task |
+| Not included | 明確列出暫不排入的相關 task 與原因 |
+
+排入 Sprint 2 前，請為每個 task 建立 `docs/sprints/Sprint 2/` 下的 task doc，並更新 Task List 的 `Sprint` 與 `Status`。
+
 ### Current Sprint
+
+無。下一個 sprint 見 [Next Sprint](#next-sprint)。
+
+### Previous Sprints
+
+#### Sprint 1
 
 Sprint 1 目標：優先推進 I001 監聽狀態與 I002 BD 管理的 foundation。交付監聽狀態 taxonomy／UI 規劃，並定案 **獨立 BD Manager exe** IA 與 Profile build ownership，避免後續雙 app 返工。
 
@@ -163,9 +165,9 @@ Sprint 1 目標：優先推進 I001 監聽狀態與 I002 BD 管理的 foundation
 | I002-01 | BD 管理資訊架構 | Done | [Task doc](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
 | I008-01 | Profile build 遷移語意 | Done | [Task doc](./sprints/Sprint%201/I008-01-profile-build-migration-semantics.md) |
 
-### Previous Sprints
+驗收報告：[Sprint 1 SUMMARY.md](./sprints/Sprint%201/SUMMARY.md)
 
-Sprint 0
+#### Sprint 0
 
 | Sprint | Items | Outcome |
 |--------|-------|---------|

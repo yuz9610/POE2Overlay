@@ -285,6 +285,8 @@ Push 至 GitHub 時，`.github/workflows/ci.yml` 會在 Windows runner 上執行
 3. `cargo clippy -- -D warnings`（有改 Rust 時）
 4. 含中文的 JSON／字串勿改編碼（見 ENCODING.md）
 
+Idea、sprint、task 與驗收流程見 **[PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)**；AI prompt 模板見 **[AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md)**。
+
 ---
 
 ## 常見修改入口
@@ -321,7 +323,9 @@ Push 至 GitHub 時，`.github/workflows/ci.yml` 會在 Windows runner 上執行
 | 新靜態資料檔（`*_reminders.json`、skills 等） | 本文件資料表、**README.md** 資料檔小節、必要時 USER_GUIDE |
 | 新 Rust 模組或前端頂層目錄 | 本文件「目錄地圖」「Rust 模組對照」 |
 | 前端狀態／事件訂閱慣例 | 本文件「前端狀態」、必要時 **AGENTS.md** |
-| npm / cargo / 腳本工作流 | 本文件「開發工作流」、**README.md**、**AGENTS.md**、必要時 `package.json` |
+| npm / cargo / 腳本工作流 | 本文件「開發工作流」、**README.md**、**PROJECT_WORKFLOW.md**、**AGENTS.md**、必要時 `package.json` |
+| task / sprint / commit / 驗收流程 | **PROJECT_WORKFLOW.md**、**AI_AGENT_PROMPTS.md**、**SPRINTS.md**、task docs 或 **sprints/TASK_TEMPLATE.md** |
+| AI agent 規則入口維護 | **AI_AGENT_SETUP.md**、**AGENTS.md**、`.cursor/rules/` |
 | 編碼或換行政策 | **ENCODING.md**、`.cursor/rules/encoding.mdc` |
 | 新增 `docs/*.md` | **docs/README.md** 索引 |
 | 雙 exe / BD Manager 行為 | 本文件「雙應用架構」、**SPRINTS I002-\***、I002-01 task doc |

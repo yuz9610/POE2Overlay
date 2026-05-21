@@ -8,6 +8,8 @@
 
 1. **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — 技術棧、目錄、資料流、IPC 表、常見修改入口
 2. **[docs/ENCODING.md](docs/ENCODING.md)** — UTF-8 無 BOM、LF、pwsh 7+；含中文 JSON 勿改編碼
+3. **[docs/PROJECT_WORKFLOW.md](docs/PROJECT_WORKFLOW.md)** — idea → sprint → task → commit → 驗收流程；改 task / sprint 狀態前必讀
+4. **[docs/AI_AGENT_PROMPTS.md](docs/AI_AGENT_PROMPTS.md)** — 六步 workflow 的 prompt 模板；使用前仍以 PROJECT_WORKFLOW 規則為準
 
 ## 專案一句話
 
@@ -24,7 +26,21 @@ Tauri 2 桌面：**PoE2 Area Overlay**（Rust 讀 `Client.txt` → 區域／BD �
 | 區域提示 | `src-tauri/src/area_hints.rs`、`data/areas.json` |
 | BD 資料（Overlay 只讀） | `docs/BUILD_JSON.md`、`data/build/` |
 | BD Manager IA | `docs/sprints/Sprint 1/I002-01-bd-management-ia.md` |
+| Project workflow | `docs/PROJECT_WORKFLOW.md`、`docs/AI_AGENT_PROMPTS.md`、`docs/SPRINTS.md`、`docs/sprints/` |
 | 型別 | `src/types.ts` |
+
+## Workflow 短命令
+
+當使用者要求以下 workflow 動作時，先讀 `docs/PROJECT_WORKFLOW.md` 與 `docs/AI_AGENT_PROMPTS.md`，並使用對應 step 的 prompt 行為。除非使用者明確要求直接修改或跳過確認，先輸出 proposal / plan / review，等待確認後再寫回文件。
+
+| 使用者短命令 | 使用 prompt |
+|--------------|-------------|
+| `brainstorm ... idea` / `brain storm ... idea` | Step 1 — Brainstorm ideas |
+| `review brainstorm` / `review 新的 brainstorm items` | Step 2 — Review brainstorm ideas |
+| `sprint planning` / `進行 sprint planning` | Step 3 — Sprint planning |
+| `執行 task Ixxx-yy` | Step 4 — Execute task |
+| `驗收 task Ixxx-yy` | Step 5 — Accept task |
+| `Sprint X summary` / `做 Sprint X summary` | Step 6 — Sprint summary |
 
 ## 開發命令
 
@@ -55,13 +71,16 @@ Codex 在 Windows 執行 shell 命令時，優先使用 PowerShell 7：
 
 新增功能、變更行為、或移除對外介面時，**同一個改動內**更新對應文檔，勿讓程式與文檔脫節。完整對照表見 **[docs/ARCHITECTURE.md § 文檔同步](docs/ARCHITECTURE.md#文檔同步)**。
 
+若變更 idea、task、sprint、驗收或 commit 流程，先讀 **[docs/PROJECT_WORKFLOW.md](docs/PROJECT_WORKFLOW.md)**，並依其「狀態轉移」表同步 `BRAINSTORM.md`、`SPRINTS.md`、task doc 或 sprint summary。
+
 | 變更類型 | 至少更新 |
 |----------|----------|
 | 新/改 Tauri command 或 event | `lib.rs`、`tauri.ts`、`types.ts`（若需要）、**ARCHITECTURE.md IPC 表** |
 | 新 UI、快捷鍵、設定項 | **USER_GUIDE.md**、**ARCHITECTURE.md** |
 | 新/改 `data/build/*.json` schema 或 AI 生成流程 | **BUILD_JSON.md**、必要時 **CREATE_BUILD.md**、ARCHITECTURE 資料表 |
 | 新模組或目錄 | **ARCHITECTURE.md** 目錄／模組表 |
-| 開發流程（npm/cargo 命令） | **ARCHITECTURE.md**、**README.md**、必要時本檔 |
+| 開發流程（npm/cargo 命令） | **ARCHITECTURE.md**、**README.md**、**PROJECT_WORKFLOW.md**、必要時本檔 |
+| task / sprint / commit 流程 | **PROJECT_WORKFLOW.md**、**AI_AGENT_PROMPTS.md**、**SPRINTS.md**、必要時 `docs/sprints/TASK_TEMPLATE.md` |
 | 新增 `docs/` 文件 | **docs/README.md** 索引 |
 
 原則：

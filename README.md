@@ -8,6 +8,7 @@
 |--------|------------|
 | 玩家／使用者 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) |
 | 開發者（改程式、看架構） | **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** |
+| 維護者（sprint / task / AI 協作） | [docs/PROJECT_WORKFLOW.md](docs/PROJECT_WORKFLOW.md)、[docs/AI_AGENT_SETUP.md](docs/AI_AGENT_SETUP.md) |
 | 編輯 BD 或區域 JSON | [docs/BUILD_JSON.md](docs/BUILD_JSON.md)、[docs/CREATE_BUILD.md](docs/CREATE_BUILD.md)（AI 生成）、下方「區域提示配置」 |
 | 不確定讀哪份 | [docs/README.md](docs/README.md)（完整索引） |
 

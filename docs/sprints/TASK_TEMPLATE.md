@@ -1,0 +1,124 @@
+# Ixxx-yy Task Name
+
+## Metadata
+
+| 欄位 | 內容 |
+|------|------|
+| Parent item | Ixxx Item Name |
+| Sprint | Sprint X |
+| Status | Planned |
+| Type | Implementation / Design |
+| Dependencies | 無 / Ixxx-yy |
+
+## Pre-flight
+
+開始前確認：
+
+- 已閱讀本 task 的 parent item 與 dependency task 摘要。
+- 已確認 [PROJECT_WORKFLOW.md](../PROJECT_WORKFLOW.md) 的狀態轉移規則。
+- 涉及架構、IPC、資料流或文檔同步時，已對照 [ARCHITECTURE.md](../ARCHITECTURE.md)。
+- 涉及中文 JSON、PowerShell 或大量文字檔時，已對照 [ENCODING.md](../ENCODING.md)。
+
+## 目標
+
+### Parent Item 目標
+
+說明這個大的 item 想達成什麼產品或工程目標。這裡描述的是 `Ixxx` 的整體方向，不只限本 task。
+
+### 本 Task 目標
+
+說明這個 task 在 parent item 中負責完成哪一段、為什麼現在需要做、完成後會解鎖什麼後續工作。
+
+## Dependencies
+
+| Task | Status | Summary |
+|------|--------|---------|
+| 無 | - | - |
+
+若有 dependency，列出 dependency task 的目前狀態與一句話摘要；若 dependency 尚未完成，說明本 task 是否只能先做設計、是否 blocked，或需要等 dependency 完成後才能實作。
+
+## Scope
+
+本 task 要做：
+
+- ...
+
+本 task 不做：
+
+- ...
+
+## 可能修改的檔案
+
+| 類型 | 檔案 |
+|------|------|
+| Rust / Tauri | ... |
+| Frontend | ... |
+| Data | ... |
+| Docs | ... |
+
+## 驗收標準
+
+- ...
+- ...
+- ...
+
+## 實作 / 設計要點
+
+Implementation task：寫主要檔案、資料流、UI 行為、IPC 或資料更新方式。
+
+Design task：寫候選方案、最後決策、邊界、後續 task 如何承接。
+
+## Execution plan
+
+開始執行前，agent 先提出 plan，經人類確認後回填：
+
+- Plan confirmed by: 人類 / 其他說明
+- Scope:
+- Non-goals:
+- 可能修改的檔案:
+- 文檔同步:
+- 驗證方式:
+
+## 文檔同步
+
+依 [ARCHITECTURE.md § 文檔同步](../ARCHITECTURE.md#文檔同步) 判斷：
+
+- 需要同步：
+  - ...
+- 無需同步，原因：
+  - ...
+
+## 驗證
+
+- `npm.cmd run check:encoding`
+- 依變更範圍補充 `npm.cmd run build`、`npm.cmd run check:format`、`cargo check`、`cargo clippy` 或手動驗證案例。
+
+## Completion checklist
+
+Execution 完成前確認：
+
+- Scope 內項目已完成。
+- Non-goals 沒有被偷偷實作。
+- 文檔同步已完成，或已寫明無需同步原因。
+- 驗證命令與手動驗證結果已記錄。
+- 本文件「成果」已回填。
+- Task 尚未標為 `Done`，等待 Step 5 驗收。
+
+Acceptance 通過後確認：
+
+- `SPRINTS.md` 的 Task List 狀態已更新為 `Done`。
+- 本文件 `Status` 已更新為 `Done`。
+
+## 決策記錄
+
+| 日期 | 決策 | 理由 |
+|------|------|------|
+| YYYY-MM-DD | ... | ... |
+
+## 成果
+
+完成後回填：
+
+- 主要改動
+- 驗證結果
+- 後續注意事項

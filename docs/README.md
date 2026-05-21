@@ -29,8 +29,9 @@
 
 1. **ARCHITECTURE.md** — 整體地圖（約 10–15 分鐘）
 2. **ENCODING.md** — 改含中文的檔案前必讀
-3. 依任務深入 **BUILD_JSON.md** 或原始碼  
-4. Catalog DB：**[CATALOG_SQLITE.md](./CATALOG_SQLITE.md)**（啟用與驗證）、**[CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)**（schema）
+3. 依任務深入 **BUILD_JSON.md** 或原始碼
+4. 改 task / sprint 狀態前：**[PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)**
+5. Catalog DB：**[CATALOG_SQLITE.md](./CATALOG_SQLITE.md)**（啟用與驗證）、**[CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)**（schema）
 
 本地跑起來：根目錄 [README.md](../README.md) 的「前置需求」「本地執行」。
 
@@ -56,9 +57,21 @@
 
 → **[AI_ASSISTED_PROJECT_SOP.md](./AI_ASSISTED_PROJECT_SOP.md)**
 
+想了解本專案的 Codex / Cursor agent 規則入口、如何新增或修改：
+
+→ **[AI_AGENT_SETUP.md](./AI_AGENT_SETUP.md)**
+
 ---
 
 ## Brainstorm 與 Idea Review
+
+完整項目流程，包括 idea review、item/task 拆分、task doc、commit message 與 sprint 驗收：
+
+→ **[PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)**
+
+六步 workflow 的 AI agent prompt 模板：
+
+→ **[AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md)**
 
 初步 idea、review 結果、是否 above the line 以及決策理由：
 
@@ -78,10 +91,13 @@
 
 | 文件 | 主要讀者 | 內容 |
 |------|----------|------|
-| [AI_ASSISTED_PROJECT_SOP.md](./AI_ASSISTED_PROJECT_SOP.md) | 維護者 | AI 協作專案 SOP、審計反思、可複製模板 |
+| [AI_AGENT_SETUP.md](./AI_AGENT_SETUP.md) | 維護者 | 本專案 AI agent 規則入口、同步原則、修改位置 |
+| [AI_ASSISTED_PROJECT_SOP.md](./AI_ASSISTED_PROJECT_SOP.md) | 維護者 | AI 協作 SOP、Sprint 1 複審、六步 workflow 與可複製模板 |
+| [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) | 維護者、開發者 | 本專案 idea → sprint → task → commit → 驗收流程 |
+| [AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md) | 維護者、AI 使用者 | 六步 workflow 的 AI agent prompt 模板 |
 | [BRAINSTORM.md](./BRAINSTORM.md) | 維護者 | 初步 idea、review 結果、above/below the line 理由 |
 | [SPRINTS.md](./SPRINTS.md) | 維護者 | Above the line items、sprint planning、progress |
-| [sprints/](./sprints/) | 維護者、開發者 | 各 sprint task 的詳細需求、設計、決策與成果 |
+| [sprints/](./sprints/) | 維護者、開發者 | Task template、各 sprint task 的詳細需求、設計、決策、summary 與成果 |
 | [USER_GUIDE.md](./USER_GUIDE.md) | 玩家 | 界面、快捷鍵、卡片含義 |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | **開發者** | 技術棧、架構、IPC、工作流 |
 | [BUILD_JSON.md](./BUILD_JSON.md) | 開發者、BD 編輯 | Build JSON schema |
@@ -103,6 +119,8 @@
 - **Codex**：根目錄 `AGENTS.md` 自動載入後指向 ARCHITECTURE
 
 你不需要為了「給 agent 看」而避開 ARCHITECTURE；表格與 IPC 清單對排查問題同樣有用。
+
+若要維護 agent 規則本身，請讀 **[AI_AGENT_SETUP.md](./AI_AGENT_SETUP.md)**。
 
 ---
 

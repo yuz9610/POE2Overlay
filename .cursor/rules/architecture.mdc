@@ -7,6 +7,8 @@ alwaysApply: true
 
 **Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) first** for full context. Summary:
 
+For idea → sprint → task → commit → verification flow, read [`docs/PROJECT_WORKFLOW.md`](docs/PROJECT_WORKFLOW.md). Prompt templates live in [`docs/AI_AGENT_PROMPTS.md`](docs/AI_AGENT_PROMPTS.md). When the user asks for workflow actions such as `brainstorm ... idea`, `review brainstorm`, `sprint planning`, `執行 task Ixxx-yy`, `驗收 task Ixxx-yy`, or `Sprint X summary`, use the matching prompt step from `AI_AGENT_PROMPTS.md`. Unless the user explicitly says to edit directly or skip confirmation, propose first and wait for confirmation before writing files. When changing task or sprint status, follow the workflow state transition table and update `BRAINSTORM.md`, `SPRINTS.md`, task docs, or sprint summaries as needed.
+
 ## Stack
 
 Tauri 2 + Rust (`src-tauri/`) · React 19 + TS + Vite 6 (`src/`) · JSON data (`data/`). Local-only; no HTTP/shell in Rust.
@@ -19,6 +21,7 @@ Tauri 2 + Rust (`src-tauri/`) · React 19 + TS + Vite 6 (`src/`) · JSON data (`
 - Hints: `area_hints.rs` + `data/areas.json` (+ optional `data/build/` override)
 - Types: `src/types.ts`
 - Build JSON: `docs/BUILD_JSON.md`（schema）、`docs/CREATE_BUILD.md`（AI 生成 BD）
+- Project workflow: `docs/PROJECT_WORKFLOW.md`, `docs/AI_AGENT_PROMPTS.md`, `docs/SPRINTS.md`, `docs/sprints/`
 
 ## Agent rules
 
@@ -28,6 +31,7 @@ Tauri 2 + Rust (`src-tauri/`) · React 19 + TS + Vite 6 (`src/`) · JSON data (`
 4. Background locks: use `sync_util::{mutex_lock,rw_read,rw_write}` in Rust worker threads
 5. Chinese area names in JSON must match `Client.txt` bytes exactly
 6. **Docs sync**: feature/behavior changes must update matching docs — see `docs-sync.mdc` and ARCHITECTURE § 文檔同步
+7. **Workflow sync**: task/sprint/commit flow changes must follow `docs/PROJECT_WORKFLOW.md`
 
 ## Verify after changes
 
