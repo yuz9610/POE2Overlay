@@ -99,6 +99,20 @@ Design task：寫候選方案、最後決策、邊界、後續 task 如何承接
 - `npm.cmd run check:encoding`
 - 依變更範圍補充 `npm.cmd run build`、`npm.cmd run check:format`、`cargo check`、`cargo clippy` 或手動驗證案例。
 
+## Diagnostic logging（execute → accept）
+
+Step 4 實作時盡量加入可協助驗收的暫時性 log；Step 5 `Accept` 確認後再適當清理並與程式一併 commit。規則見 [PROJECT_WORKFLOW.md § Diagnostic logging](../PROJECT_WORKFLOW.md#diagnostic-loggingtask-execute--accept)。
+
+Execute 完成後在此記錄：
+
+- 觀察方式（例如 `RUST_LOG=module=debug`、log target、關鍵字）
+- 手動驗收時預期看到的 log 片段或狀態
+
+Accept 通過後：
+
+- 已移除／降級哪些暫時性 log
+- 保留哪些長期 `info` / `warn` / `error`
+
 ## Completion checklist
 
 Execution 完成前確認：
@@ -107,14 +121,17 @@ Execution 完成前確認：
 - Non-goals 沒有被偷偷實作。
 - 文檔同步已完成，或已寫明無需同步原因。
 - 驗證命令與手動驗證結果已記錄。
+- Diagnostic logging 觀察方式已記錄（見上方小節）。
 - 本文件「成果」已回填。
 - Task 尚未標為 `Done`，等待 Step 5 驗收。
+- **尚未** git commit（Step 4 不 commit）。
 
 Acceptance 通過後確認：
 
+- 暫時性 diagnostic log 已適當清理。
 - `SPRINTS.md` 的 Task List 狀態已更新為 `Done`。
 - 本文件 `Status` 已更新為 `Done`。
-- 若建立 commit，commit first line 使用 [PROJECT_WORKFLOW.md § Commit Message](../PROJECT_WORKFLOW.md#commit-message) 的 Step 5 pattern：`Ixxx Item Name Ixxx-yy Accept task`。
+- 已建立 git commit；first line 使用 [PROJECT_WORKFLOW.md § Commit Message](../PROJECT_WORKFLOW.md#commit-message) 的 Step 5 pattern：`Ixxx Item Name Ixxx-yy Accept task`。
 
 ## 決策記錄
 

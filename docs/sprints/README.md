@@ -23,6 +23,8 @@ docs/sprints/
 
 執行 task 時若需記錄計劃，在 task doc 內以 `## 執行計劃` 小節補充，不必在規劃階段預留空殼。`TASK_TEMPLATE.md` 中的 Pre-flight、Execution plan、Completion checklist 為 agent 輔助欄位，寫入正式 task doc 時應折疊為上述章節。
 
+**Commit 時機**：Step 4 執行完成不 commit；Step 5 驗收 `Accept` 確認後才 commit（含 log 清理）。見 [PROJECT_WORKFLOW.md § Commit Message](../PROJECT_WORKFLOW.md#commit-message) 與 [§ Diagnostic logging](../PROJECT_WORKFLOW.md#diagnostic-loggingtask-execute--accept)。
+
 ## Sprint 區塊格式（`SPRINTS.md`）
 
 Step 3 sprint planning 確認後，新 sprint **直接寫入** [`docs/SPRINTS.md`](../SPRINTS.md) 的 `### Current Sprint`（**不使用 `Next Sprint`**）。格式與範例見 [SPRINTS.md § Sprint 區塊格式](../SPRINTS.md#sprint-區塊格式)。

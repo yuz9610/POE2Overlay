@@ -7,7 +7,9 @@ alwaysApply: true
 
 **Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) first** for full context. Summary:
 
-For idea → sprint → task → commit → verification flow, read [`docs/PROJECT_WORKFLOW.md`](docs/PROJECT_WORKFLOW.md). Prompt templates live in [`docs/AI_AGENT_PROMPTS.md`](docs/AI_AGENT_PROMPTS.md). When the user asks for workflow actions such as `brainstorm ... idea`, `review brainstorm`, `sprint planning`, `執行 task Ixxx-yy`, `驗收 task Ixxx-yy`, or `Sprint X summary`, use the matching prompt step from `AI_AGENT_PROMPTS.md`. Unless the user explicitly says to edit directly or skip confirmation, propose first and wait for confirmation before writing files. Sprint planning (Step 3) writes the new sprint to `SPRINTS.md` **Current Sprint** (`Planned`, no `Next Sprint`); format in [`docs/SPRINTS.md`](docs/SPRINTS.md) § Sprint 區塊格式. When changing task or sprint status, follow the workflow state transition table and update `BRAINSTORM.md`, `SPRINTS.md`, task docs, or sprint summaries as needed.
+For idea → sprint → task → verification → commit flow, read [`docs/PROJECT_WORKFLOW.md`](docs/PROJECT_WORKFLOW.md) and **always apply** [`.cursor/rules/workflow.mdc`](workflow.mdc). Prompt templates: [`docs/AI_AGENT_PROMPTS.md`](docs/AI_AGENT_PROMPTS.md).
+
+When the user uses workflow short commands (`brainstorm`, `review brainstorm`, `sprint planning`, `執行 task Ixxx-yy`, `驗收 task Ixxx-yy`, `Sprint X summary`), follow the matching step in `AI_AGENT_PROMPTS.md`. **First response = proposal only** unless the user explicitly skips confirmation (see `workflow.mdc`). Step 4: Phase A plan → human confirm → Phase B implement; **no commit**. Step 5: review first → human `Accept` → then Done + commit + log cleanup.
 
 ## Stack
 
@@ -31,7 +33,7 @@ Tauri 2 + Rust (`src-tauri/`) · React 19 + TS + Vite 6 (`src/`) · JSON data (`
 4. Background locks: use `sync_util::{mutex_lock,rw_read,rw_write}` in Rust worker threads
 5. Chinese area names in JSON must match `Client.txt` bytes exactly
 6. **Docs sync**: feature/behavior changes must update matching docs — see `docs-sync.mdc` and ARCHITECTURE § 文檔同步
-7. **Workflow sync**: task/sprint/commit flow changes must follow `docs/PROJECT_WORKFLOW.md`
+7. **Workflow sync**: task/sprint/commit flow — follow `docs/PROJECT_WORKFLOW.md` and **`.cursor/rules/workflow.mdc`** (proposal before writeback; Step 4 two phases)
 
 ## Verify after changes
 

@@ -93,7 +93,7 @@
 |------|----------|------|
 | [AI_AGENT_SETUP.md](./AI_AGENT_SETUP.md) | 維護者 | 本專案 AI agent 規則入口、同步原則、修改位置 |
 | [AI_ASSISTED_PROJECT_SOP.md](./AI_ASSISTED_PROJECT_SOP.md) | 維護者 | AI 協作 SOP、Sprint 1 複審、六步 workflow 與可複製模板 |
-| [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) | 維護者、開發者 | 本專案 idea → sprint → task → commit → 驗收流程 |
+| [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) | 維護者、開發者 | 本專案 idea → sprint → task → 驗收 → commit 流程（含 diagnostic logging） |
 | [AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md) | 維護者、AI 使用者 | 六步 workflow 的 AI agent prompt 模板 |
 | [BRAINSTORM.md](./BRAINSTORM.md) | 維護者 | 初步 idea、review 結果、above/below the line 理由 |
 | [SPRINTS.md](./SPRINTS.md) | 維護者 | Above the line items、sprint planning、progress |

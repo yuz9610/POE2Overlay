@@ -1,12 +1,22 @@
 # AI Agent Prompt 模板
 
-本文件保存本專案六步 workflow 的可複製 prompt。流程規則以 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) 為準；本文件只保存對 agent 下指令時可直接使用的模板。
+本文件保存本專案六步 workflow 的可複製 prompt。流程規則以 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) 為準；**強制 gate** 以 [PROJECT_WORKFLOW.md § Agent 強制規則](./PROJECT_WORKFLOW.md#agent-強制規則) 與 Cursor [`.cursor/rules/workflow.mdc`](../.cursor/rules/workflow.mdc) 為準。本文件保存對 agent 下指令時可直接使用的模板。
+
+## Agent 強制規則（所有 step 適用）
+
+**違反以下規則視為未依 workflow 執行，即使 task scope 已很清楚也一樣。**
+
+1. **預設：先 proposal，後寫回** — 第一次回覆只輸出 proposal / plan / review；**不得**修改 repo 內任何文件、**不得** git commit。
+2. **僅當使用者明確跳過確認時可直寫** — 需出現例如：`直接修改`、`直接写回`、`直接执行`、`跳过确认`、`跳過確認`、`skip confirmation`、`不用等确认`。**不得**因 task 已是 `In progress`、`Planned`、或 scope 已寫在 task doc 而自行跳過。
+3. **Step 4 必須兩階段** — `執行 task Ixxx-yy` 的**第一次回覆只能是階段 A（execution plan）**；收到人類確認後才能進階段 B（寫入 task doc、改 `In progress`、實作）。**Step 4 不 commit。**
+4. **Step 5 先 review** — `驗收 task` 第一次回覆只能是 acceptance review；**Accept** 且人類確認後才能標 `Done`、清理 log、commit。
+5. **探索 vs 寫入** — proposal 階段可讀取文件與程式碼；**不可**用編輯工具改動 repo。
 
 使用方式：
 
 1. 選擇對應 step 的 prompt。
 2. 替換 `{...}` 佔位內容。
-3. 若本次要跳過確認或直接修改文件，請在 prompt 中明確說明；否則 agent 應先提出 proposal，等待確認後再寫回。
+3. **預設**等待人類確認後再寫回；若要跳過，使用者必須在**同一則訊息**明確說明（見上第 2 點）。
 
 在 Codex / Cursor 這類會讀取本 repo agent 規則的工具中，可以使用短命令：
 
@@ -21,16 +31,16 @@
 
 ## Commit pattern quick reference
 
-每個 step 確認寫回後，建議使用以下 commit 第一行；詳細規則見 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md#commit-message)。
+詳細規則見 [PROJECT_WORKFLOW.md § Commit Message](./PROJECT_WORKFLOW.md#commit-message)。
 
-| Workflow step | Commit first line |
-|---------------|-------------------|
-| Step 1 Brainstorm ideas | `Workflow Step 1 Brainstorm ideas` |
-| Step 2 Review brainstorm ideas | `Workflow Step 2 Review brainstorm ideas` |
-| Step 3 Sprint planning | `Workflow Step 3 Plan Sprint X` |
-| Step 4 Execute task | `Ixxx Item Name Ixxx-yy Task Name` |
-| Step 5 Accept task | `Ixxx Item Name Ixxx-yy Accept task` |
-| Step 6 Sprint summary | `Workflow Step 6 Sprint X summary` |
+| Workflow step | 何時 commit | Commit first line |
+|---------------|-------------|-------------------|
+| Step 1 Brainstorm ideas | 確認寫回後 | `Workflow Step 1 Brainstorm ideas` |
+| Step 2 Review brainstorm ideas | 確認寫回後 | `Workflow Step 2 Review brainstorm ideas` |
+| Step 3 Sprint planning | 確認寫回後 | `Workflow Step 3 Plan Sprint X` |
+| Step 4 Execute task | **不 commit** | — |
+| Step 5 Accept task | `Accept` 確認後（含程式、Done、log 清理） | `Ixxx Item Name Ixxx-yy Accept task` |
+| Step 6 Sprint summary | 確認寫回後 | `Workflow Step 6 Sprint X summary` |
 
 若使用的 AI 工具不會讀取 repo 文件，請手動複製下方對應 prompt。
 
@@ -223,8 +233,14 @@
 ```text
 請執行 task {TASK_ID}：{TASK_NAME}。
 
+【硬性規則 — 必須遵守】
+- 本 prompt 分兩階段；除非我在同一則訊息明確說「直接执行 / 跳过确认 / skip confirmation」等，否則你**第一次回覆只能做階段 A**。
+- 階段 A 期間：**禁止**修改任何 repo 文件（含 task doc、SPRINTS.md、程式、文檔）；**禁止** git commit；**禁止**因 task 已是 In progress 而跳過 plan。
+- 若工作區已有未驗收的 Step 4 改動：在階段 A 說明現狀與建議後續，仍等我確認再繼續編輯。
+- 只有我確認 execution plan 後，才能進入階段 B。
+
 請先閱讀：
-- docs/PROJECT_WORKFLOW.md
+- docs/PROJECT_WORKFLOW.md（§ Agent 強制規則、§ 4 Execute task）
 - docs/SPRINTS.md
 - 該 task doc
 - dependency task docs
@@ -233,12 +249,13 @@
 - task scope 相關的程式碼與文檔
 
 流程要求：
-- 分兩階段執行。
+- 分兩階段執行；**不可合併成一次回覆直接實作**（除非我明確跳過確認）。
 
-階段 A：Plan proposal
+階段 A：Plan proposal（本 turn 只做這個）
 - 先收集資訊，讀 task doc、dependency、相關程式碼與相關 docs。
 - 檢查 task 是否已排入 sprint；若未排入，先指出並等我確認是否仍要執行。
 - 檢查 dependency 是否已完成；若未完成，說明是否 blocked。
+- 若 task / 工作區已是 In progress，在 plan 中說明已完成與待做，不要假設可以繼續改 code。
 - 輸出 execution plan，包含：
   - current understanding
   - scope
@@ -247,20 +264,23 @@
   - docs sync expected
   - verification plan
   - open questions
-- 在我確認 plan 前，不要修改程式或文檔。
+- **在我確認 plan 前，不要修改程式或文檔。**
+- 結尾必須寫：**「等待你確認後才進入階段 B。」**
 
-階段 B：Implementation
+階段 B：Implementation（僅在我確認 plan 之後的 turn）
 - 我確認後，先把 confirmed execution plan 寫入 task doc。
-- 將 `SPRINTS.md` 和 task doc 狀態更新為 `In progress`。
+- 將 `SPRINTS.md` 和 task doc 狀態更新為 `In progress`（若尚未）。
 - 按 plan 實作，保持最小 diff，不做未請求重構。
+- 依 PROJECT_WORKFLOW「Diagnostic logging」：在相關路徑盡量加入暫時性 diagnostic log（Rust `log::debug!` / `trace!`、前端 `console.debug` 等），並在 task doc 註明驗收時如何觀察（target、關鍵字、`RUST_LOG` 建議）。
 - 若實作中發現 scope、dependency 或設計假設變了，先停下來回報，不要自行擴 scope。
 - 執行必要驗證；若不能執行某項驗證，記錄原因。
-- 執行完成後，將主要改動、驗證結果、未解問題、後續注意事項寫回 task doc。
+- 執行完成後，將主要改動、驗證結果、log 觀察方式、未解問題、後續注意事項寫回 task doc。
 - 不要直接把 task 標成 Done；Done 由 Step 5 驗收決定。
+- **不要**建立 git commit；除非我明確要求，變更留在工作區等待驗收。
 
-先只輸出階段 A 的 execution plan，等我確認。
+若這是第一次回覆本 task：**只輸出階段 A**，並在末尾明確請求確認。不要開始階段 B。
 
-輸出格式：
+輸出格式（階段 A）：
 1. Task context summary
 2. Dependency status
 3. Proposed scope
@@ -268,10 +288,10 @@
 5. Likely files to touch
 6. Docs sync expected
 7. Verification plan
-8. Open questions
-9. Suggested commit first line after execution writeback
-   - `Ixxx Item Name Ixxx-yy Task Name`
-10. Confirmation needed before edits
+8. Diagnostic logging plan（預計加 log 的模組／情境、驗收時如何觀察）
+9. Open questions
+10. Commit timing reminder：Step 4 不 commit；驗收通過後 Step 5 才 commit
+11. **Confirmation needed before edits** — 明確寫「等待確認後才進入階段 B」
 ```
 
 ---
@@ -280,6 +300,11 @@
 
 ```text
 請驗收 task {TASK_ID}：{TASK_NAME}。
+
+【硬性規則 — 必須遵守】
+- 第一次回覆**只能**輸出 acceptance review；**禁止**修改程式、文檔、task / sprint 狀態、**禁止** git commit。
+- 只有我明確確認 Accept（或同一則訊息明確 skip confirmation）後，才能標 Done、清理 log、commit。
+- 不要因為 execute 已完成就自動 Accept。
 
 請先閱讀：
 - docs/PROJECT_WORKFLOW.md
@@ -291,8 +316,9 @@
 - 相關同步文檔，例如 USER_GUIDE.md、ARCHITECTURE.md、BUILD_JSON.md、CREATE_BUILD.md
 
 要求：
-- 這一步是驗收，不是繼續實作；除非我明確要求，先不要修改程式或文檔。
+- 這一步先輸出 acceptance review；除非我明確要求，先不要修改程式、文檔或狀態。
 - 對照 task doc 的 goal、scope、non-goals、驗收標準、execution result 與 completion checklist。
+- 檢查 execute 期間的 diagnostic log 是否足以支援驗收；若 Accept，確認後續需清理哪些暫時性 log。
 - 檢查 `SPRINTS.md` 中 task 的 sprint/status/dependency 是否一致。
 - 檢查文檔同步是否完成；若 task 聲稱無需同步，要判斷理由是否成立。
 - 檢查驗證命令與手動驗證是否足夠；若有未跑的驗證，要判斷是否可接受。
@@ -324,12 +350,18 @@
    - Decisions recorded
 8. Residual issues
 9. Decision recommendation: Accept / Needs changes / Blocked
-10. Proposed writeback after human confirmation
+10. Diagnostic logging check
+   - Logs sufficient for acceptance?
+   - Logs to trim after Accept (if any)
+11. Proposed writeback after human confirmation
+   - trim temporary logs
    - task doc status/result changes
    - SPRINTS.md status changes
+   - git commit (Step 5 only; includes code + docs + Done)
    - follow-up notes if not accepted
-11. Suggested commit first line after confirmed writeback
+12. Suggested commit first line after confirmed Accept writeback
    - `Ixxx Item Name Ixxx-yy Accept task`
+   - Reminder: do not commit until I confirm Accept
 ```
 
 ---

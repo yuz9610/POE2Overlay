@@ -8,8 +8,8 @@
 
 1. **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** — 技術棧、目錄、資料流、IPC 表、常見修改入口
 2. **[docs/ENCODING.md](docs/ENCODING.md)** — UTF-8 無 BOM、LF、pwsh 7+；含中文 JSON 勿改編碼
-3. **[docs/PROJECT_WORKFLOW.md](docs/PROJECT_WORKFLOW.md)** — idea → sprint → task → commit → 驗收流程；改 task / sprint 狀態前必讀
-4. **[docs/AI_AGENT_PROMPTS.md](docs/AI_AGENT_PROMPTS.md)** — 六步 workflow 的 prompt 模板；使用前仍以 PROJECT_WORKFLOW 規則為準
+3. **[docs/PROJECT_WORKFLOW.md](docs/PROJECT_WORKFLOW.md)** — idea → sprint → task → 驗收 → commit 流程；改 task / sprint 狀態前必讀
+4. **[docs/AI_AGENT_PROMPTS.md](docs/AI_AGENT_PROMPTS.md)** — 六步 workflow 的 prompt 模板；**Agent 強制規則**見該文件開頭與 `PROJECT_WORKFLOW.md` § Agent 強制規則
 
 ## 專案一句話
 
@@ -31,17 +31,28 @@ Tauri 2 桌面：**PoE2 Area Overlay**（Rust 讀 `Client.txt` → 區域／BD �
 
 ## Workflow 短命令
 
-當使用者要求以下 workflow 動作時，先讀 `docs/PROJECT_WORKFLOW.md` 與 `docs/AI_AGENT_PROMPTS.md`，並使用對應 step 的 prompt 行為。除非使用者明確要求直接修改或跳過確認，先輸出 proposal / plan / review，等待確認後再寫回文件。
+當使用者要求以下 workflow 動作時，**必須**先讀 `docs/PROJECT_WORKFLOW.md`（§ Agent 強制規則）、`docs/AI_AGENT_PROMPTS.md` 與 `.cursor/rules/workflow.mdc`，並使用對應 step 的 prompt 行為。
 
-**Sprint planning（Step 3）**：確認後將新 sprint 寫入 `SPRINTS.md` 的 **Current Sprint**（不用 `Next Sprint`）；task 狀態 `Planned`；區塊格式見 `docs/SPRINTS.md` § Sprint 區塊格式、task doc 章節見 `docs/sprints/README.md`。
+**硬性規則：第一次回覆 = proposal only**，不得改 repo、不得 commit。僅當使用者**同一則訊息**明確說 `直接修改` / `直接执行` / `跳过确认` / `skip confirmation` 等才可跳過。
+
+| 短命令 | 第一次回覆允許 | 禁止（除非已確認 / skip） |
+|--------|----------------|---------------------------|
+| `brainstorm` / `review` / `sprint planning` | proposal | 寫回 BRAINSTORM / SPRINTS |
+| `執行 task Ixxx-yy` | **階段 A execution plan** | 改程式、改 task doc、commit |
+| `驗收 task Ixxx-yy` | acceptance review | 標 Done、commit |
+| `Sprint X summary` | summary proposal | 寫 SUMMARY / 改 SPRINTS |
+
+**Task commit 與 log**：Step 4 不 commit；Step 5 `Accept` 且人類確認後才 commit（含程式、文檔、`Done`、暫時性 log 清理）。Execute 期間加 diagnostic log；Accept 後清理。見 `PROJECT_WORKFLOW.md` § Diagnostic logging、§ Commit Message。
+
+**Sprint planning（Step 3）**：確認後寫入 `SPRINTS.md` **Current Sprint**（`Planned`，不用 `Next Sprint`）；格式見 `docs/SPRINTS.md` § Sprint 區塊格式。
 
 | 使用者短命令 | 使用 prompt |
 |--------------|-------------|
 | `brainstorm ... idea` / `brain storm ... idea` | Step 1 — Brainstorm ideas |
 | `review brainstorm` / `review 新的 brainstorm items` | Step 2 — Review brainstorm ideas |
 | `sprint planning` / `進行 sprint planning` | Step 3 — Sprint planning |
-| `執行 task Ixxx-yy` | Step 4 — Execute task |
-| `驗收 task Ixxx-yy` | Step 5 — Accept task |
+| `執行 task Ixxx-yy` | Step 4 — Execute task（**先階段 A**） |
+| `驗收 task Ixxx-yy` | Step 5 — Accept task（**先 review**） |
 | `Sprint X summary` / `做 Sprint X summary` | Step 6 — Sprint summary |
 
 ## 開發命令
@@ -63,6 +74,7 @@ Codex 在 Windows 執行 shell 命令時，優先使用 PowerShell 7：
 
 ## 硬性規則
 
+- **Workflow gate**：workflow 短命令第一次回覆只 proposal；Step 4 兩階段；Step 4 不 commit；Step 5 先 review 再 Accept+commit。見 `PROJECT_WORKFLOW.md` § Agent 強制規則、`.cursor/rules/workflow.mdc`。
 - 所有文字檔 **UTF-8 無 BOM**，換行 **LF**（`.bat`/`.cmd` 除外）
 - `data/areas.json` 區域名必須與 `Client.txt` 日誌 `[SCENE] Set Source […]` **位元組一致**
 - 新增 Tauri 能力：同時改 Rust、`src/api/tauri.ts`、必要時 `src/types.ts`

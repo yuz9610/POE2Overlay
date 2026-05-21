@@ -39,7 +39,7 @@
    -> gather context and propose execution plan
    -> human confirm
    -> write plan to task doc
-   -> implement and verify
+   -> implement and verify (verbose diagnostic logging; no git commit)
    -> write execution result to task doc
 
 5. Accept task
@@ -47,6 +47,8 @@
    -> recommend Accept / Needs changes / Blocked
    -> human confirm
    -> mark Done only if accepted
+   -> trim diagnostic logging to production levels
+   -> git commit (code + docs + status; first commit for this task)
 
 6. Sprint summary
    -> summarize sprint outcome and process notes
@@ -54,11 +56,42 @@
    -> update SUMMARY.md and sprint state
 ```
 
+## Agent 強制規則
+
+以下規則對 **所有 AI agent**（Codex、Cursor 等）強制適用。Cursor 另見 [`.cursor/rules/workflow.mdc`](../.cursor/rules/workflow.mdc)。
+
+### 協作節奏（Steps 1–6）
+
+1. Agent 先讀取指定文件，**第一次回覆只輸出 proposal**（plan / review / summary）。
+2. 人類確認或調整。
+3. Agent **只在確認後**寫回文件或改程式。
+4. 寫回後依本文件「狀態轉移」表更新相關狀態。
+
+### 禁止的捷徑
+
+| 情況 | 是否可跳過 proposal |
+|------|---------------------|
+| 使用者說 `執行 task Ixxx-yy` | **否** — Step 4 階段 A 只輸出 execution plan |
+| task doc 已是 `In progress` | **否** — 仍要先 plan（或匯報現狀 + 待做）並等確認 |
+| scope 已在 task doc 寫清楚 | **否** — plan 可短，但不能直接實作 |
+| 工作區已有未驗收改動 | **否** — 先說明現狀，等確認再繼續 |
+| 使用者明確說 `跳过确认` / `直接执行` / `skip confirmation` 等 | **是** — 同一則訊息內有效 |
+
+### Step 4 / Step 5 額外限制
+
+- **Step 4**：確認 plan 前不得改 repo；**不 commit**；不得標 `Done`。
+- **Step 5**：第一次回覆不得 commit、不得標 `Done`；Accept 且人類確認後才清理 log + commit。
+
+### Proposal 階段允許的操作
+
+- 讀取：`PROJECT_WORKFLOW.md`、`AI_AGENT_PROMPTS.md`、task doc、程式碼、架構文檔。
+- **不允許**：任何文件寫入、程式修改、git commit、把 task 標為 `Done`。
+
 ## AI 協作六步
 
-每一步都遵循同一個協作節奏：
+每一步都遵循同一個協作節奏（詳見 § Agent 強制規則）：
 
-1. Agent 先讀取指定文件，提出 proposal。
+1. Agent 先讀取指定文件，提出 proposal（**第一次回覆不寫 repo**）。
 2. 人類確認或調整。
 3. Agent 只在確認後寫回文件。
 4. 寫回後依本文件的「狀態轉移」表更新相關狀態。
@@ -178,10 +211,12 @@ Input：
 Agent 行為：
 
 - 讀取 task doc、dependency task 與相關程式碼。
-- 提出 execution plan：scope、non-goals、可能修改檔案、驗證方式、文檔同步。
-- 在人類確認前不開始修改程式或文檔，除非人類明確要求直接執行。
-- 確認後，先把 plan 寫入 task doc，再執行。
+- **階段 A（預設第一次回覆）**：提出 execution plan；**不得**修改 repo；**不得**因 `In progress` 跳過。
+- 在人類確認前不開始修改程式或文檔，除非人類在同一則訊息明確要求跳過確認（見 § Agent 強制規則）。
+- **階段 B（確認後）**：先把 plan 寫入 task doc，再執行；將 `SPRINTS.md` 與 task doc 標為 `In progress`（若尚未）。
+- 實作期間依「Diagnostic logging」一節盡量加入可協助驗收與手動測試的 log（Rust `log`、前端 `console` 等）；log 內容應能對照 task doc 的驗收步驟。
 - 執行後跑必要驗證，並將成果、驗證結果、後續注意事項寫入 task doc。
+- **不要**建立 git commit；task 的程式與文檔變更留在工作區，等待 Step 5 驗收通過後再 commit。
 
 Human confirmation：
 
@@ -193,6 +228,7 @@ Writeback：
 - 開始時更新 `SPRINTS.md` 與 task doc 狀態為 `In progress`。
 - 完成實作後更新 task doc 的「成果」與「驗證」。
 - 不在這一步直接視為驗收通過；驗收由 Step 5 完成。
+- 不在這一步 commit。
 
 ### 5. Accept task
 
@@ -212,6 +248,7 @@ Agent 行為：
 - 檢查驗證命令與手動驗證是否足夠。
 - 給出 `Accept`、`Needs changes` 或 `Blocked` 建議。
 - 未得到確認前不把 task 標為 `Done`。
+- 未得到確認前不 commit task 相關程式與文檔。
 
 Human confirmation：
 
@@ -220,8 +257,11 @@ Human confirmation：
 
 Writeback：
 
-- `Accept` 後更新 task doc 狀態與成果，並更新 `SPRINTS.md` Task List / sprint 表格為 `Done`。
-- `Needs changes` 或 `Blocked` 時，回填 task doc 的 open issues 或 blocked reason，不標 Done。
+- `Accept` 且人類確認後：
+  1. 依「Diagnostic logging」一節適當降低或移除 execute 期間的暫時性 log（保留長期有價值的 `info` / `warn` / `error`）。
+  2. 更新 task doc 狀態與成果，並更新 `SPRINTS.md` Task List / sprint 表格為 `Done`。
+  3. **建立 git commit**（本 task 的第一次 commit）：包含程式、文檔、task doc、`SPRINTS.md` 狀態與 log 清理；commit 格式見「Commit Message」。
+- `Needs changes` 或 `Blocked` 時，回填 task doc 的 open issues 或 blocked reason，不標 Done，不 commit。
 
 ### 6. Sprint summary
 
@@ -262,8 +302,8 @@ Writeback：
 | Idea review 完成 | 判斷價值、可行性、item 大小與 task 拆分 | `BRAINSTORM.md`、`SPRINTS.md` | 回填 review 結果；`Above the line` 寫入 Above The Line Items 與確認後的 Task List |
 | Sprint planning 寫回 | Step 3 確認 sprint 內容 | `SPRINTS.md`、`docs/sprints/Sprint X/*.md`、必要時 `sprints/README.md` | 新 sprint 寫入 **Current Sprint**（見 Sprint 區塊格式）；Task List / 進度表 / task doc 為 `Planned`；建立 task doc skeleton；**不使用 Next Sprint** |
 | Task 開始 | Step 4 開始實作或設計 | `SPRINTS.md`、task doc | 狀態改為 `In progress`（進度表與 Task List 同步）；必要時在 task doc 補充最新依賴摘要 |
-| Task 執行完成 | scope 內工作、驗證與文檔同步完成 | task doc | 回填 task doc 的「成果」與驗證結果，等待 Step 5 驗收 |
-| Task 驗收通過 | acceptance review 為 `Accept` 且人類確認 | `SPRINTS.md`、task doc | 狀態改為 `Done` |
+| Task 執行完成 | scope 內工作、驗證與文檔同步完成 | task doc | 回填 task doc 的「成果」與驗證結果，等待 Step 5 驗收；**不 commit** |
+| Task 驗收通過 | acceptance review 為 `Accept` 且人類確認 | `SPRINTS.md`、task doc、git | 狀態改為 `Done`；清理暫時性 diagnostic log；**建立本 task 的 git commit** |
 | Sprint 收尾 | sprint 目標完成或決定結束 | `SPRINTS.md`、`docs/sprints/Sprint X/SUMMARY.md` | 更新 sprint summary；若有未完成 task，留下移出、延後或 blocked 的原因 |
 | 新增 docs 文件 | 新文件進入 `docs/` | `docs/README.md` | 加到角色入口或文檔一覽 |
 
@@ -386,7 +426,30 @@ Task execution 完成前至少確認：
 - 必要命令與手動驗證已執行。
 - `npm.cmd run check:encoding` 通過；若改 Rust / TS / frontend，依變更範圍補跑 build、format、cargo 檢查。
 
-Task execution 完成後，task 仍等待 Step 5 驗收。只有 acceptance review 為 `Accept` 且人類確認後，才能把 task doc 與 `SPRINTS.md` 標為 `Done`。
+Task execution 完成後，task 仍等待 Step 5 驗收。只有 acceptance review 為 `Accept` 且人類確認後，才能把 task doc 與 `SPRINTS.md` 標為 `Done`，並建立 git commit。
+
+## Diagnostic logging（task execute / accept）
+
+Execute 與 Accept 之間，程式可能帶有較詳細的 log，方便人類與 agent 對照 task doc 做手動驗收。規則如下。
+
+### Step 4（Execute）— 盡量多 log
+
+- 在與本 task 相關的路徑、分支、狀態轉換、IPC、檔案 I/O、解析結果邊界加入 **暫時性** diagnostic log。
+- Rust：優先 `log::debug!` / `log::trace!`，必要時 `log::info!`；使用 `target:` 區分模組（例如 `watcher`、`client_log`），訊息含足夠上下文（路徑摘要、計數、狀態名稱），避免記錄敏感或過大 payload。
+- 前端：開發期可用 `console.debug` / `console.info`；若已有統一 logger，沿用專案慣例。
+- 在 task doc「驗證」或「成果」註明：哪些 log target／關鍵字可用來確認行為、預設 log level 建議（例如 dev 設 `RUST_LOG=debug`）。
+- 不要為了 log 而大幅改變對外 API 或永久提高全域 log level。
+
+### Step 5（Accept 確認後）— 適當清理
+
+- 驗收通過、準備 commit 前，移除或降級 **僅為本次驗收** 的 log（刪除明顯 debug 行、將 `trace`/`debug` 改回合理預設、刪除一次性 `println!` / `console.log`）。
+- **保留** 對長期維護有價值的 `info` / `warn` / `error`（錯誤路徑、罕見但重要的狀態、使用者可見的失敗原因）。
+- 若清理後仍須保留較詳細 log，改為 `debug` + 文件說明如何啟用，而非永久 `info` 洗版。
+- log 清理與程式、文檔、狀態更新放在 **同一個** Step 5 commit，勿拆成未記錄的後續 commit。
+
+### Needs changes 時
+
+- 若驗收未通過需回到 Step 4 修改，可保留既有 diagnostic log 直到下次 Accept 通過再一併清理與 commit。
 
 常用命令：
 
@@ -402,26 +465,36 @@ Sprint 結束時，在 `docs/sprints/Sprint X/SUMMARY.md` 寫驗收報告，包�
 
 ## Commit Message
 
-六步 workflow 的每一次確認寫回都建議形成一個清楚 commit。若同一次 session 完成多個相鄰 workflow step，可以合併成一個 commit，但第一行仍要對應主要完成的 step；commit body 補充包含哪些 step 與文件。
+### 何時 commit
+
+| 類型 | 時機 | 說明 |
+|------|------|------|
+| Workflow 文件（Step 1–3、6） | 人類確認寫回後 | `BRAINSTORM.md`、`SPRINTS.md`、task skeleton、`SUMMARY.md` 等 |
+| **Task 程式與功能文檔** | **Step 5 驗收 `Accept` 且人類確認後** | 含實作、文檔同步、task doc 成果、`SPRINTS.md` `Done`、diagnostic log 清理 |
+| Step 4 Execute task | **不 commit** | 變更留在工作區，供 Step 5 review diff 與手動驗收 |
+
+若同一次 session 完成多個相鄰 **workflow 文件** step，可合併成一個 commit。Task 程式碼勿在 Step 4 先 commit 再在 Step 5 補 commit，避免未驗收變更進入歷史。
+
+人類若明確要求「執行 task 時先 commit」，視為跳過本規則；預設仍為驗收後才 commit。
 
 ### Commit pattern
 
-| Workflow step | 何時使用 | 第一行格式 |
-|---------------|----------|------------|
-| Step 1 Brainstorm ideas | 已確認並寫入 `BRAINSTORM.md` 的新 idea 或重開記錄 | `Workflow Step 1 Brainstorm ideas` |
-| Step 2 Review brainstorm ideas | 已確認 review 結果，並同步 `BRAINSTORM.md` / `SPRINTS.md` 的 item 與 task | `Workflow Step 2 Review brainstorm ideas` |
-| Step 3 Sprint planning | 已確認 sprint planning，更新 `SPRINTS.md` 並建立 task doc skeleton | `Workflow Step 3 Plan Sprint X` |
-| Step 4 Execute task | task execution 完成、成果與驗證已回填，但尚未驗收為 Done | `Ixxx Item Name Ixxx-yy Task Name` |
-| Step 5 Accept task | task 驗收通過，task doc 與 `SPRINTS.md` 狀態標為 Done | `Ixxx Item Name Ixxx-yy Accept task` |
-| Step 6 Sprint summary | sprint summary 確認並寫回，sprint 狀態收尾 | `Workflow Step 6 Sprint X summary` |
+| Workflow step | 何時 commit | 第一行格式 |
+|---------------|-------------|------------|
+| Step 1 Brainstorm ideas | 已確認並寫入 `BRAINSTORM.md` | `Workflow Step 1 Brainstorm ideas` |
+| Step 2 Review brainstorm ideas | 已確認 review 寫回 | `Workflow Step 2 Review brainstorm ideas` |
+| Step 3 Sprint planning | 已確認 sprint planning 寫回 | `Workflow Step 3 Plan Sprint X` |
+| Step 4 Execute task | **不 commit** | — |
+| Step 5 Accept task | `Accept` 確認後（含程式、文檔、Done、log 清理） | `Ixxx Item Name Ixxx-yy Accept task` |
+| Step 6 Sprint summary | sprint summary 確認並寫回 | `Workflow Step 6 Sprint X summary` |
 
-`Ixxx Item Name` 使用 `SPRINTS.md` Above The Line Items 的名稱；`Ixxx-yy Task Name` 使用 Task List 的 task 名稱。若一次 commit 涵蓋多個 task，第一行使用主要 task，body 列出其他 task ID。
+`Ixxx Item Name` 使用 `SPRINTS.md` Above The Line Items 的名稱；`Ixxx-yy Task Name` 使用 Task List 的 task 名稱。若一次 commit 涵蓋多個 task（少見），第一行使用主要 task，body 列出其他 task ID。
 
 接著空一行，寫簡短介紹，包含：
 
 - 本次屬於哪個 workflow step。
 - 寫回或更新了哪些主要文件。
-- 若是 Step 4 / Step 5，列出驗證或驗收結果摘要。
+- Step 5：驗收結果摘要，以及是否已清理暫時性 diagnostic log。
 
 若由 agent 協作完成，在最後加 co-author trailer，不帶 email：
 
@@ -443,13 +516,16 @@ Initial commit 或純人工 commit 不需要 co-author trailer。
 
 Task execution 完成後：
 
-1. 回填 task doc 的 `Execution plan`、`成果` 與 `驗證`。
+1. 回填 task doc 的 `Execution plan`、`成果` 與 `驗證`（含 diagnostic log 觀察方式）。
 2. 確認文檔同步已完成，或寫明無需同步原因。
 3. 保持 task 等待 Step 5 驗收，不直接標 `Done`。
+4. **不 commit**。
 
 Task 驗收通過後：
 
-1. 更新 task doc 的 `Status` 為 `Done`。
-2. 更新 `SPRINTS.md` Task List 與 sprint 表格狀態。
-3. 若 sprint 結束，更新 `docs/sprints/Sprint X/SUMMARY.md`。
-4. 確認 `docs/README.md` 是否需要新增索引。
+1. 清理暫時性 diagnostic log（見「Diagnostic logging」）。
+2. 更新 task doc 的 `Status` 為 `Done`。
+3. 更新 `SPRINTS.md` Task List 與 sprint 表格狀態。
+4. **建立 git commit**（Step 5 pattern）。
+5. 若 sprint 結束，更新 `docs/sprints/Sprint X/SUMMARY.md`（可在 Step 6 另 commit）。
+6. 確認 `docs/README.md` 是否需要新增索引。

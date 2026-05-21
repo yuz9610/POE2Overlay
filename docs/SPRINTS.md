@@ -7,7 +7,7 @@
 
 | 文件 | 職責 |
 |------|------|
-| [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) | 定義 idea → sprint → task → commit → 驗收的流程規則 |
+| [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) | 定義 idea → sprint → task → 驗收 → commit 的流程規則 |
 | [BRAINSTORM.md](./BRAINSTORM.md) | 記錄初步 idea、review 結果與決策理由 |
 | 本文件 | 追蹤 Above the line items、安排 sprint、記錄 progress |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | 技術單一真相來源，包含 IPC、模組與資料流 |
@@ -29,7 +29,7 @@
 7. 每個排入 sprint 的 task 都需要 task doc；章節格式見 [sprints/README.md § Task doc 章節](./sprints/README.md#task-doc-章節)，規劃 skeleton 可參考 [sprints/TASK_TEMPLATE.md](./sprints/TASK_TEMPLATE.md)。
 8. **Sprint planning（Step 3）確認後**，新 sprint 直接寫入 [Current Sprint](#current-sprint)，不使用 `Next Sprint`；task 狀態為 `Planned`，Step 4 開始執行才改 `In progress`。
 9. 文檔同步、驗證命令與 task doc 成果回填都是完成條件。
-10. 六步 workflow 的 commit pattern 以 [PROJECT_WORKFLOW.md § Commit Message](./PROJECT_WORKFLOW.md#commit-message) 為準。
+10. Task 程式：**Step 4 不 commit**；**Step 5 `Accept` 確認後**才 commit（含 diagnostic log 清理）。Workflow 文件 commit 與 pattern 見 [PROJECT_WORKFLOW.md § Commit Message](./PROJECT_WORKFLOW.md#commit-message)、[§ Diagnostic logging](./PROJECT_WORKFLOW.md#diagnostic-loggingtask-execute--accept)。
 
 ## Item Status
 

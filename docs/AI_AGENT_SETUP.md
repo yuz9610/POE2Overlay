@@ -20,10 +20,11 @@
 
 ### Cursor rules
 
-`.cursor/rules/` 目前有三份 `alwaysApply: true` 規則：
+`.cursor/rules/` 目前有四份 `alwaysApply: true` 規則：
 
 | 檔案 | 內容 |
 |------|------|
+| `workflow.mdc` | **Workflow 強制 gate**：proposal 後才寫回；Step 4 兩階段；Step 4 不 commit |
 | `architecture.mdc` | 專案架構摘要、常見路徑、IPC 與狀態慣例 |
 | `docs-sync.mdc` | 新功能、行為變更、介面變更時的文檔同步 checklist |
 | `encoding.mdc` | UTF-8 無 BOM、LF、PowerShell 7+、中文 JSON 編碼規則 |
@@ -66,11 +67,12 @@ Codex 會讀取 `AGENTS.md`，Cursor 會讀取 `.cursor/rules/`。這些入口�
 
 使用短命令時，agent 應該先讀：
 
-1. `docs/PROJECT_WORKFLOW.md`
+1. `docs/PROJECT_WORKFLOW.md`（§ Agent 強制規則）
 2. `docs/AI_AGENT_PROMPTS.md`
-3. 該 step 要求的輸入文件
+3. `.cursor/rules/workflow.mdc`（Cursor）
+4. 該 step 要求的輸入文件
 
-除非你明確說「直接修改」或「跳過確認」，agent 應先輸出 proposal / plan / review，等待你確認後才寫回文件。
+除非你**在同一則訊息**明確說「直接修改 / 直接执行 / 跳过确认 / skip confirmation」，agent **第一次回覆只能 proposal**，不得改 repo、不得 commit。task 已是 `In progress` **不能**跳過 Step 4 階段 A。
 
 ### 範例
 
@@ -95,13 +97,13 @@ Sprint planning：
 Execute task：
 
 ```text
-執行 task I008-02。使用預設 Step 4 prompt，先收集資訊並提出 execution plan，等我確認後再改文件。
+執行 task I008-02。使用預設 Step 4 prompt，先收集資訊並提出 execution plan，等我確認後再改文件。實作時多加 diagnostic log；完成後不要 commit。
 ```
 
 Accept task：
 
 ```text
-驗收 task I008-02。使用預設 Step 5 prompt，先輸出 acceptance review，不要直接標 Done。
+驗收 task I008-02。使用預設 Step 5 prompt，先輸出 acceptance review，不要直接標 Done 或 commit。我確認 Accept 後再清理暫時性 log、更新狀態並 commit（Step 5 pattern）。
 ```
 
 Sprint summary：
@@ -127,7 +129,7 @@ Sprint summary：
 | 你想新增／修改的內容 | 建議修改 |
 |----------------------|----------|
 | 專案架構、資料流、IPC、模組位置 | `docs/ARCHITECTURE.md`；必要時同步 `AGENTS.md`、`.cursor/rules/architecture.mdc` 摘要 |
-| idea、task、sprint、commit、驗收流程 | `docs/PROJECT_WORKFLOW.md`；同步 `AI_AGENT_PROMPTS.md`、`AGENTS.md` 與 `.cursor/rules/*.mdc` 摘要 |
+| idea、task、sprint、commit、驗收流程 | `docs/PROJECT_WORKFLOW.md`；同步 `AI_AGENT_PROMPTS.md`、`AGENTS.md`、`.cursor/rules/workflow.mdc` 與其他 rules 摘要 |
 | 編碼、換行、PowerShell、工具政策 | `docs/ENCODING.md`；同步 `.cursor/rules/encoding.mdc`；若是硬規則也同步 `AGENTS.md` |
 | 新功能或行為變更要同步哪些文檔 | `docs/ARCHITECTURE.md` 的「文檔同步」；同步 `.cursor/rules/docs-sync.mdc`；必要時同步 `AGENTS.md` |
 | Codex / 通用 agent 啟動時必須知道的短規則 | `AGENTS.md` |

@@ -526,8 +526,8 @@ Agent rules 應把禁止事項寫成硬約束，而不是靠口頭提醒：
 4. Review 階段決定 item 大小與 task 拆分（Ixxx-01, Ixxx-02…）
 5. Sprint planning 只從 Task List 選已確認 task
 6. 每個排期 task → docs/sprints/Sprint N/Ixxx-yy-name.md
-7. Execute 完成 → 回填 task doc「成果」，等待 acceptance
-8. Accept 通過 → task doc 與 SPRINTS 才標 Done
+7. Execute 完成 → 回填 task doc「成果」，加 diagnostic log 方便驗收，**不 commit**
+8. Accept 通過 → 清理暫時性 log、task doc 與 SPRINTS 標 Done、**才 commit**（Step 5 pattern）
 ```
 
 Review 階段就要處理 task 拆分與 dependency；Sprint planning 不應重新發明 task。這可以避免 agent 在 planning 時為了湊 sprint scope 臨場創造未 review 的工作。
