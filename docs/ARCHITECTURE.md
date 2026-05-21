@@ -182,7 +182,8 @@ flowchart LR
 
 | 命令 | 用途 |
 |------|------|
-| `load_settings` / `save_settings` | 讀寫 `data/settings.json` |
+| `load_settings` / `save_settings` | 讀寫 `data/settings.json`（含 `overlayHotkeyEnabled`、`overlayHotkey`） |
+| `get_overlay_hotkey_status` / `reapply_overlay_hotkey` | 查詢 global 熱鍵註冊狀態；手動重試 register |
 | `load_character` / `list_profiles` / `switch_profile` / `set_active_profile_build_file` | 角色與 profile；`ProfilesState` 含 `activeBuildFile` |
 | `detect_client_txt` | 自動偵測 PoE2 日誌路徑 |
 | `list_build_files` / `load_build_info` | BD 列表與內容 |
@@ -207,6 +208,8 @@ flowchart LR
 | `client-log-line` | `devMode` 下原始日誌行 | DevPanel |
 | `client-txt-activity` | 每讀到一筆新 tailed Client.txt 行（任意內容） | `useOverlayData`（健康狀態燈過期判斷） |
 | `build-changed` / `build-files-changed` | build JSON 變更 | `useOverlayData` |
+| `overlay-hotkey-show` | global 熱鍵顯示 overlay | `App.tsx`（還原浮球） |
+| `overlay-hotkey-status-changed` | 熱鍵 register 結果變更 | `useOverlayData` |
 
 ### 視窗 API（非 invoke）
 

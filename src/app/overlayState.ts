@@ -1,10 +1,14 @@
 import type { AreaEvent, AppSettings } from "../types";
 
+export const DEFAULT_OVERLAY_HOTKEY = "F6";
+
 export const DEFAULT_SETTINGS: AppSettings = {
   clientTxtPath: "",
   showWhenNoHint: true,
   opacity: 0.88,
   devMode: false,
+  overlayHotkeyEnabled: true,
+  overlayHotkey: DEFAULT_OVERLAY_HOTKEY,
 };
 
 export function clampOpacity(value: number | undefined) {

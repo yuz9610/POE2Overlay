@@ -930,6 +930,95 @@ body {
   color: #d8edf8;
 }
 
+.reminder-banner--hotkey {
+  border-left: 3px solid rgba(220, 120, 100, 0.92);
+  background: linear-gradient(
+    90deg,
+    rgba(220, 120, 100, 0.18) 0%,
+    rgba(8, 12, 16, calc(var(--panel-alpha) * 0.72)) 28%
+  );
+  color: #f5ddd8;
+}
+
+.reminder-banner--hotkey .reminder-banner__label {
+  color: #ffb09a;
+}
+
+.reminder-banner__action {
+  flex: 0 0 auto;
+  margin-right: 4px;
+  padding: 2px 10px;
+  border: 1px solid rgba(255, 176, 154, 0.45);
+  border-radius: 4px;
+  background: rgba(255, 176, 154, 0.12);
+  color: #ffece6;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.reminder-banner__action:hover {
+  background: rgba(255, 176, 154, 0.22);
+}
+
+.hotkey-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.hotkey-section__current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hotkey-section__label {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 13px;
+}
+
+.hotkey-section__value {
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+
+.hotkey-section__badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.hotkey-section__badge--ok {
+  background: rgba(120, 190, 120, 0.2);
+  color: #b8e8b8;
+}
+
+.hotkey-section__badge--error {
+  background: rgba(220, 120, 100, 0.22);
+  color: #ffb09a;
+}
+
+.hotkey-section__capture,
+.hotkey-section__confirm {
+  padding: 10px 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.28);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.hotkey-section__capture p,
+.hotkey-section__confirm p {
+  margin: 0 0 8px;
+}
+
+.hotkey-section__confirm .confirm-dialog__actions {
+  margin-top: 0;
+}
+
 .reminder-banner__content {
   display: flex;
   flex: 1;

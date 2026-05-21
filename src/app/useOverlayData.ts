@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  getOverlayHotkeyStatus,
   listBuildFiles,
   listProfiles,
   loadBuildInfo,
@@ -14,6 +15,7 @@ import {
   onClientLogLine,
   onClientTxtActivity,
   onCollectionTasksChanged,
+  onOverlayHotkeyStatusChanged,
   onProfileChanged,
   onWatcherStatus,
   reloadAreaHints,
@@ -44,6 +46,7 @@ import type {
   ClientLogEvent,
   FlaskReminderConfig,
   GemReminderConfig,
+  OverlayHotkeyStatus,
   ProfilesState,
   WatcherStatus,
 } from "../types";
@@ -82,6 +85,9 @@ export function useOverlayData() {
   const [lastClientLogAtMs, setLastClientLogAtMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [buildFileWarning, setBuildFileWarning] = useState<string | null>(null);
+  const [overlayHotkeyStatus, setOverlayHotkeyStatus] =
+    useState<OverlayHotkeyStatus | null>(null);
+  const [hotkeyConflictDismissed, setHotkeyConflictDismissed] = useState(false);
   const [collectionTasksRevision, setCollectionTasksRevision] = useState(0);
   const processStats = useDevProcessStats(settings.devMode);
   const syncAreaCompletions = useCollectionTaskSync(setLastArea);
@@ -132,6 +138,18 @@ export function useOverlayData() {
   }, []);
 
   useEffect(() => {
+    const unlisten = onOverlayHotkeyStatusChanged((status) => {
+      setOverlayHotkeyStatus(status);
+      if (status.enabled && status.registered) {
+        setHotkeyConflictDismissed(false);
+      }
+    });
+    return () => {
+      void unlisten.then((fn) => fn());
+    };
+  }, []);
+
+  useEffect(() => {
     const unlisten = onClientTxtActivity((activity) => {
       const parsed = Date.parse(activity.timestamp);
       setLastClientLogAtMs(Number.isNaN(parsed) ? Date.now() : parsed);
@@ -173,6 +191,11 @@ export function useOverlayData() {
             ? formatMissingBuildWarning(bootstrapBuild.missingBuildFile)
             : null,
         );
+        try {
+          setOverlayHotkeyStatus(await getOverlayHotkeyStatus());
+        } catch {
+          // hotkey status optional at bootstrap
+        }
         bootstrapDoneRef.current = true;
         if (nextSettings.clientTxtPath) {
           try {
@@ -329,6 +352,29 @@ export function useOverlayData() {
     setBuildFileWarning(null);
   }, []);
 
+  const dismissHotkeyConflict = useCallback(() => {
+    setHotkeyConflictDismissed(true);
+  }, []);
+
+  const saveOverlayHotkeySettings = useCallback(
+    async (
+      patch: Partial<Pick<AppSettings, "overlayHotkeyEnabled" | "overlayHotkey">>,
+    ): Promise<OverlayHotkeyStatus> => {
+      const merged: AppSettings = {
+        ...settings,
+        ...patch,
+        overlayHotkey: (patch.overlayHotkey ?? settings.overlayHotkey).trim(),
+      };
+      await saveAppSettings(merged);
+      setSettings(merged);
+      setHotkeyConflictDismissed(false);
+      const status = await getOverlayHotkeyStatus();
+      setOverlayHotkeyStatus(status);
+      return status;
+    },
+    [settings],
+  );
+
   const saveSettings = useCallback(async (next: AppSettings) => {
     setError(null);
     setWatcherStartError(null);
@@ -337,6 +383,12 @@ export function useOverlayData() {
       await saveAppSettings(normalized);
       setBuildFiles(await listBuildFiles());
       setSettings(normalized);
+      try {
+        setOverlayHotkeyStatus(await getOverlayHotkeyStatus());
+        setHotkeyConflictDismissed(false);
+      } catch {
+        // hotkey status refresh is best-effort after save
+      }
       if (normalized.clientTxtPath) {
         try {
           const initialArea = await startWatcher(
@@ -412,6 +464,8 @@ export function useOverlayData() {
     clientLines,
     buildFiles,
     buildFileWarning,
+    overlayHotkeyStatus,
+    hotkeyConflictDismissed,
     flaskReminderConfigs,
     gemReminderConfigs,
     watcherStatus,
@@ -424,6 +478,8 @@ export function useOverlayData() {
     switchProfile,
     setProfileBuildFile,
     dismissBuildFileWarning,
+    dismissHotkeyConflict,
+    saveOverlayHotkeySettings,
     saveSettings,
   };
 }

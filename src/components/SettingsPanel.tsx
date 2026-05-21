@@ -4,7 +4,8 @@ import type {
   ClientTxtHealthViewModel,
   WatcherStatusViewModel,
 } from "../app/watcherStatusView";
-import type { AppSettings, ProfilesState } from "../types";
+import type { AppSettings, OverlayHotkeyStatus, ProfilesState } from "../types";
+import { OverlayHotkeySection } from "./OverlayHotkeySection";
 import { WatcherStatusSection } from "./WatcherStatusSection";
 
 interface Props {
@@ -15,6 +16,10 @@ interface Props {
   watcherStatusView: WatcherStatusViewModel;
   profilesState: ProfilesState | null;
   error: string | null;
+  hotkeyStatus: OverlayHotkeyStatus | null;
+  onSaveHotkey: (
+    patch: Partial<Pick<AppSettings, "overlayHotkeyEnabled" | "overlayHotkey">>,
+  ) => Promise<OverlayHotkeyStatus>;
   onSave: (settings: AppSettings) => void;
   onClose: () => void;
   onProfileChange: (name: string) => Promise<void>;
@@ -38,6 +43,8 @@ export function SettingsPanel({
   watcherStatusView,
   profilesState,
   error,
+  hotkeyStatus,
+  onSaveHotkey,
   onSave,
   onClose,
   onProfileChange,
@@ -248,6 +255,12 @@ export function SettingsPanel({
             }
           />
         </label>
+
+        <OverlayHotkeySection
+          settings={settings}
+          hotkeyStatus={hotkeyStatus}
+          onSaveHotkey={onSaveHotkey}
+        />
 
         <p className="hint">
           遊戲內需要開啟：設定 → 介面 → 寫入日誌文件。區域提示可編輯{" "}

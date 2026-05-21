@@ -10,6 +10,7 @@ mod gem_reminders;
 mod item_mod_data;
 mod log_parser;
 mod log_tail;
+mod overlay_hotkey;
 mod paths;
 mod process_stats;
 mod profiles;
@@ -35,6 +36,7 @@ use flask_reminders::FlaskReminder;
 use gem_data::GemData;
 use gem_reminders::GemReminder;
 use item_mod_data::EquipmentRecommendation;
+use overlay_hotkey::{OverlayHotkeyManager, OverlayHotkeyStatus};
 use process_stats::{ProcessStats, SharedProcessMonitor};
 use profiles::{DismissedReminders, ProfilesState, ProfilesStore};
 use settings::{AppSettings, WindowState};
@@ -53,6 +55,7 @@ struct AppState {
     profiles: Arc<Mutex<ProfilesStore>>,
     collection_tasks: Mutex<CollectionTaskTracker>,
     process_monitor: SharedProcessMonitor,
+    overlay_hotkey: OverlayHotkeyManager,
 }
 
 #[cfg(windows)]
@@ -93,11 +96,43 @@ fn load_settings() -> Result<AppSettings, String> {
 }
 
 #[tauri::command]
-fn save_settings(settings: AppSettings) -> Result<(), String> {
-    settings::save_user_settings(settings).map_err(|e| {
+fn save_settings(
+    app: AppHandle,
+    state: State<AppState>,
+    settings: AppSettings,
+) -> Result<(), String> {
+    settings::save_user_settings(settings.clone()).map_err(|e| {
         log::error!(target: "settings", "save failed: {e}");
         e.to_string()
-    })
+    })?;
+    let status = state.overlay_hotkey.apply(&app, &settings);
+    log::debug!(
+        target: "overlay_hotkey",
+        "save_settings reapply registered={} shortcut={}",
+        status.registered,
+        status.shortcut
+    );
+    Ok(())
+}
+
+#[tauri::command]
+fn get_overlay_hotkey_status(state: State<AppState>) -> Result<OverlayHotkeyStatus, String> {
+    Ok(state.overlay_hotkey.status())
+}
+
+#[tauri::command]
+fn reapply_overlay_hotkey(
+    app: AppHandle,
+    state: State<AppState>,
+) -> Result<OverlayHotkeyStatus, String> {
+    let status = state.overlay_hotkey.retry(&app);
+    log::debug!(
+        target: "overlay_hotkey",
+        "manual reapply registered={} shortcut={}",
+        status.registered,
+        status.shortcut
+    );
+    Ok(status)
 }
 
 #[tauri::command]
@@ -369,7 +404,7 @@ fn get_process_stats(state: State<AppState>) -> Result<ProcessStats, String> {
         .map(|mut monitor| monitor.sample())
 }
 
-fn show_main_window(app: &AppHandle) {
+pub(crate) fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -414,7 +449,7 @@ fn apply_window_state(window: &tauri::WebviewWindow) {
     }));
 }
 
-fn persist_current_window_state(window: &tauri::WebviewWindow) {
+pub(crate) fn persist_current_window_state(window: &tauri::WebviewWindow) {
     if let Some(state) = current_window_state(window) {
         let _ = settings::save_window_state(state);
     }
@@ -491,6 +526,7 @@ pub fn run() {
     let profiles = Arc::new(Mutex::new(ProfilesStore::empty_for_init()));
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(AppState {
             watcher: Mutex::new(None),
             build_watcher: Mutex::new(None),
@@ -498,10 +534,13 @@ pub fn run() {
             profiles: profiles.clone(),
             collection_tasks: Mutex::new(CollectionTaskTracker::new(profiles)),
             process_monitor: Mutex::new(process_stats::ProcessMonitor::new()),
+            overlay_hotkey: OverlayHotkeyManager::new(),
         })
         .invoke_handler(tauri::generate_handler![
             load_settings,
             save_settings,
+            get_overlay_hotkey_status,
+            reapply_overlay_hotkey,
             load_character,
             list_profiles,
             switch_profile,
@@ -549,6 +588,18 @@ pub fn run() {
                 _ => {}
             });
             setup_tray(app.handle()).map_err(|error| error.to_string())?;
+            if let Ok(settings) = settings::load() {
+                let hotkey_status = app
+                    .state::<AppState>()
+                    .overlay_hotkey
+                    .apply(app.handle(), &settings);
+                log::debug!(
+                    target: "overlay_hotkey",
+                    "startup apply registered={} enabled={}",
+                    hotkey_status.registered,
+                    hotkey_status.enabled
+                );
+            }
             std::thread::spawn(item_mod_data::preload);
 
             let profile_dir = ProfilesStore::profile_dir();

@@ -51,6 +51,15 @@ export interface AppSettings {
   opacity: number;
   devMode: boolean;
   windowState?: WindowState | null;
+  overlayHotkeyEnabled: boolean;
+  overlayHotkey: string;
+}
+
+export interface OverlayHotkeyStatus {
+  enabled: boolean;
+  shortcut: string;
+  registered: boolean;
+  error?: string | null;
 }
 
 export interface WindowState {

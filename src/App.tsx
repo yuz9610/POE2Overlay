@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { CSSProperties } from "react";
 import {
   moveWindowToFloatingBall,
+  onOverlayHotkeyShow,
   restoreWindowFrame,
   startOverlayDragging,
   startOverlayResizeDragging,
@@ -11,9 +12,11 @@ import { clampOpacity, useOverlayData } from "./app/useOverlayData";
 import { CardStack, useCardStack } from "./cards";
 import { ClientTxtHealthIndicator } from "./components/ClientTxtHealthIndicator";
 import { DevPanel } from "./components/DevPanel";
+import { OverlayHotkeyConflictBanner } from "./components/OverlayHotkeyConflictBanner";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { WindowControls } from "./components/WindowControls";
 import { ReminderStack, useReminders } from "./reminders";
+import { isOverlayHotkeyConflict } from "./utils/hotkeyFormat";
 import type { AppSettings } from "./types";
 
 const FLOATING_BALL_SIZE = 52;
@@ -37,6 +40,8 @@ export default function App() {
     clientLines,
     buildFiles,
     buildFileWarning,
+    overlayHotkeyStatus,
+    hotkeyConflictDismissed,
     flaskReminderConfigs,
     gemReminderConfigs,
     watcherStatus,
@@ -49,6 +54,8 @@ export default function App() {
     switchProfile,
     setProfileBuildFile,
     dismissBuildFileWarning,
+    dismissHotkeyConflict,
+    saveOverlayHotkeySettings,
     saveSettings,
   } = useOverlayData();
 
@@ -117,6 +124,20 @@ export default function App() {
     setIsCompact(false);
   };
 
+  useEffect(() => {
+    let cancelled = false;
+    const unlistenPromise = onOverlayHotkeyShow(() => {
+      if (cancelled) {
+        return;
+      }
+      void restoreFromFloatingBall();
+    });
+    return () => {
+      cancelled = true;
+      void unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, []);
+
   const startMove = async (event: MouseEvent<HTMLDivElement>) => {
     if (!event.altKey || event.target !== event.currentTarget) {
       return;
@@ -160,6 +181,10 @@ export default function App() {
 
   const showOverlayToolbar = !settingsOpen;
   const showReminders = !settingsOpen && reminders.length > 0;
+  const showHotkeyConflict =
+    !settingsOpen &&
+    !hotkeyConflictDismissed &&
+    isOverlayHotkeyConflict(overlayHotkeyStatus);
   const characterAscendency = buildInfo?.character?.ascendancies.find(Boolean);
 
   return (
@@ -237,6 +262,13 @@ export default function App() {
               </div>
             </div>
           )}
+          {showHotkeyConflict && overlayHotkeyStatus ? (
+            <OverlayHotkeyConflictBanner
+              status={overlayHotkeyStatus}
+              onOpenSettings={openSettingsPanel}
+              onDismiss={dismissHotkeyConflict}
+            />
+          ) : null}
           {showReminders && (
             <ReminderStack
               reminders={reminders}
@@ -253,6 +285,8 @@ export default function App() {
               watcherStatusView={watcherStatusView}
               profilesState={profilesState}
               error={error}
+              hotkeyStatus={overlayHotkeyStatus}
+              onSaveHotkey={saveOverlayHotkeySettings}
               onSave={(next) => {
                 void handleSaveSettings(next);
               }}

@@ -20,6 +20,10 @@ pub struct AppSettings {
     pub dev_mode: bool,
     #[serde(default)]
     pub window_state: Option<WindowState>,
+    #[serde(default = "default_true")]
+    pub overlay_hotkey_enabled: bool,
+    #[serde(default = "default_overlay_hotkey")]
+    pub overlay_hotkey: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -39,6 +43,10 @@ fn default_opacity() -> f64 {
     0.88
 }
 
+pub fn default_overlay_hotkey() -> String {
+    "F6".to_string()
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -48,6 +56,8 @@ impl Default for AppSettings {
             opacity: default_opacity(),
             dev_mode: false,
             window_state: None,
+            overlay_hotkey_enabled: true,
+            overlay_hotkey: default_overlay_hotkey(),
         }
     }
 }

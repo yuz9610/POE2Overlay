@@ -22,6 +22,7 @@ import type {
   FlaskReminderConfig,
   GemReminderConfig,
   CollectionTaskItem,
+  OverlayHotkeyStatus,
   ProcessStats,
   ProfilesState,
   WatcherStatus,
@@ -47,6 +48,14 @@ export function loadSettings() {
 
 export function saveSettings(settings: AppSettings) {
   return invoke("save_settings", { settings });
+}
+
+export function getOverlayHotkeyStatus() {
+  return invoke<OverlayHotkeyStatus>("get_overlay_hotkey_status");
+}
+
+export function reapplyOverlayHotkey() {
+  return invoke<OverlayHotkeyStatus>("reapply_overlay_hotkey");
 }
 
 export function loadCharacter() {
@@ -210,6 +219,18 @@ export function onBuildFilesChanged(callback: (files: string[]) => void) {
 
 export function onCollectionTasksChanged(callback: () => void) {
   return listen("collection-tasks-changed", callback);
+}
+
+export function onOverlayHotkeyShow(callback: () => void) {
+  return listen("overlay-hotkey-show", callback);
+}
+
+export function onOverlayHotkeyStatusChanged(
+  callback: (status: OverlayHotkeyStatus) => void,
+) {
+  return listen<OverlayHotkeyStatus>("overlay-hotkey-status-changed", (event) =>
+    callback(event.payload),
+  );
 }
 
 export function hideOverlayWindow() {

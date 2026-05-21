@@ -90,7 +90,7 @@
 | I008-01 | I008 | Profile build 遷移語意 | Sprint 1 | Done | 無 | Task doc: [I008-01 Profile build migration semantics](./sprints/Sprint%201/I008-01-profile-build-migration-semantics.md) |
 | I008-02 | I008 | Profile build schema、切換與設定 UI | Sprint 2 | Done | I008-01 | Task doc: [I008-02 Profile build schema switching settings UI](./sprints/Sprint%202/I008-02-profile-build-schema-switching-settings-ui.md)。單一後續 task：擴 profile `buildFile` schema、Rust/TS 型別與 IPC payload；舊 `settings.buildFile` migration；換角或手動切 profile 時載入對應 build 並 reload area hints；設定頁 Profile 區作為唯一選 BD 入口；同步 `USER_GUIDE.md`、`ARCHITECTURE.md` 與 migration note。 |
 | I009-01 | I009 | 浮球換區 hint | Unscheduled | Unscheduled | 無 | 單一 task：定義 enabled、duration、是否包含 BD `extraHints`、完整 overlay 展開時抑制 toast；新增 settings schema/UI；`isCompact` 時收到 `area-changed` 短暫彈出 hint；定義無 hint 與 `showWhenNoHint` 行為；同步玩家與架構文檔。 |
-| I010-01 | I010 | Overlay 熱鍵 | Sprint 2 | In progress | 無 | Task doc: [I010-01 Overlay hotkey](./sprints/Sprint%202/I010-01-overlay-hotkey.md)。單一 task：在實作前先於 task doc 決定 window-focused 或 global shortcut；實作快速顯示、隱藏或恢復 overlay；若採 global shortcut，包含 Tauri capability / Rust 註冊 / 設定項；同步 `USER_GUIDE.md` 與必要的 `ARCHITECTURE.md`。 |
+| I010-01 | I010 | Overlay 熱鍵 | Sprint 2 | Done | 無 | Task doc: [I010-01 Overlay hotkey](./sprints/Sprint%202/I010-01-overlay-hotkey.md)。單一 task：在實作前先於 task doc 決定 window-focused 或 global shortcut；實作快速顯示、隱藏或恢復 overlay；若採 global shortcut，包含 Tauri capability / Rust 註冊 / 設定項；同步 `USER_GUIDE.md` 與必要的 `ARCHITECTURE.md`。 |
 | I011-01 | I011 | 區域資料補全範圍切分 | Unscheduled | Unscheduled | I013-01 | 決定按 Act、終局或資料類型分批；定義抽樣驗證方式 |
 | I011-02 | I011 | ACT 後續區域補全 | Unscheduled | Unscheduled | I011-01 | 補 `areas.json` ACT 後續區域、城鎮與野外 hint |
 | I011-03a | I011 | ACT Boss／關鍵戰機制提示 | Unscheduled | Unscheduled | I011-02 | 為 ACT 重要 Boss 或關鍵戰加入一句提示，不另開新模組 |
@@ -153,7 +153,7 @@ Sprint 2 目標：收斂 Sprint 1 已開始的 foundation——讓 Overlay 的 p
 | I002-02 | BD Manager 雙 binary 與 dev 同啟 | In progress | [Task doc](./sprints/Sprint%202/I002-02-bd-manager-dual-binary-dev.md) |
 | I008-02 | Profile build schema、切換與設定 UI | Done | [Task doc](./sprints/Sprint%202/I008-02-profile-build-schema-switching-settings-ui.md) |
 | I001-03 | Client.txt 健康狀態指示器與診斷簡化 | Done | [Task doc](./sprints/Sprint%202/I001-03-client-txt-health-indicator.md) |
-| I010-01 | Overlay 熱鍵 | In progress | [Task doc](./sprints/Sprint%202/I010-01-overlay-hotkey.md) |
+| I010-01 | Overlay 熱鍵 | Done | [Task doc](./sprints/Sprint%202/I010-01-overlay-hotkey.md) |
 
 本 sprint 刻意不包含：I002-03～I002-05（等 I002-02）、I013-01、I004/I011/I012 多數資料驗證依賴項、I026-01（依賴 I001-03 與 I008-02）、I009-01。
 

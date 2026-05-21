@@ -6,7 +6,7 @@
 |------|------|
 | Parent item | I010 Overlay 熱鍵 |
 | Sprint | Sprint 2 |
-| Status | In progress |
+| Status | Done |
 | Dependencies | 無 |
 
 ## 需求
@@ -30,50 +30,33 @@ I010 要讓玩家能用快捷鍵快速顯示、隱藏或恢復 overlay，降低�
 - 不實作 BD Manager 熱鍵。
 - 不改變 overlay 現有 Alt / mouse passthrough 行為，除非與熱鍵互動必須明確處理。
 
-可能涉及的檔案：`src-tauri/src/lib.rs`、`src-tauri/capabilities/*`、`src/App.tsx`、`src/components/SettingsPanel.tsx`、`src/types.ts`、`src/api/tauri.ts`、`docs/USER_GUIDE.md`、`docs/ARCHITECTURE.md`。
-
-## 驗證方式
-
-- `npm.cmd run check:encoding`
-- `npm.cmd run check:format`
-- `npm.cmd run build`
-- 若改 Rust / Tauri：`cargo check --manifest-path src-tauri/Cargo.toml`
-- 手動驗證熱鍵顯示、隱藏或恢復 overlay。
-
-## 成功標準
-
-- 熱鍵可以快速顯示、隱藏或恢復 overlay。
-- 第一版熱鍵模式與限制在 task doc 中有決策記錄。
-- 若有設定項，設定可持久化並在重啟後生效。
-- 玩家文檔說明熱鍵行為與限制。
-
-## 需要同步哪些文檔
-
-- `docs/USER_GUIDE.md`
-- 必要時 `docs/ARCHITECTURE.md`
-- 本 task doc
-- `BUILD_JSON.md` 不需要同步，因為本 task 不改 BD schema。
-
-## Dependencies
-
-無。
-
-## 實作要點
-
-- 若採 window-focused shortcut，scope 較小但只在 overlay focus 時有效，需在文檔中寫清楚限制。
-- 若採 global shortcut，需確認 Tauri 2 plugin / capability / permission 設定與 Windows 行為。
-- 避免把本 task 擴成完整快捷鍵系統。
-
 ## 決策記錄
 
 | 日期 | 決策 | 理由 |
 |------|------|------|
-| YYYY-MM-DD | ... | ... |
+| 2026-05-21 | 採 **global shortcut**（Rust 註冊） | 遊戲有焦點時也需 toggle |
+| 2026-05-21 | 預設熱鍵 **F6** | 左手單鍵、與 F10 分離 |
+| 2026-05-21 | 衝突僅 **register 時檢測** | OS 無法掃描全系統占用 |
+| 2026-05-21 | 熱鍵設定 **按鍵錄製 + 立即儲存** | 避免手動輸入與關閉設定才生效 |
+| 2026-05-21 | 主界面 **熱鍵衝突橫幅** | 非設定頁也能得知熱鍵未生效 |
 
 ## 成果
 
-完成後回填：
+### 主要改動
 
-- 主要改動
-- 驗證結果
-- 後續注意事項
+- Global shortcut（`tauri-plugin-global-shortcut`），預設 F6 toggle 顯示／隱藏。
+- `overlay_hotkey.rs`：register/unregister、toggle、emit `overlay-hotkey-status-changed`。
+- 設定：`OverlayHotkeySection`（修改錄製、重設 F6、啟用開關、立即儲存）。
+- 主界面：`OverlayHotkeyConflictBanner`（register 失敗時提醒）。
+- IPC：`get_overlay_hotkey_status`、`reapply_overlay_hotkey`；events：`overlay-hotkey-show`、`overlay-hotkey-status-changed`。
+- 文檔：`USER_GUIDE.md`、`ARCHITECTURE.md`。
+
+### 驗證結果
+
+- `npm.cmd run check:encoding` / `check:format` / `build` — OK
+- `cargo clippy -- -D warnings` — OK
+- 手動驗收（2026-05-21）— **Accept**
+
+### 後續注意事項
+
+- PoE2 若綁定 F6，遊戲內可能無效但 register 仍成功；見 USER_GUIDE。
