@@ -77,7 +77,7 @@
 | I001-04 | I001 | 監聽狀態文檔同步 | Unscheduled | Unscheduled | I001-02, I001-03 | 更新 `USER_GUIDE.md` 與必要的 `ARCHITECTURE.md` 說明 |
 | I002-01 | I002 | BD 管理資訊架構 | Sprint 1 | Planned | 無 | Task doc: [I002-01 BD management IA](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
 | I002-02 | I002 | Build 列表與摘要 UI | Unscheduled | Unscheduled | I002-01 | 顯示可選 build、目前 active build、名稱、職業、來源與 overview |
-| I002-03a | I002 | Build selection persistence 語意 | Unscheduled | Unscheduled | I002-01, I008-01 | 決定選擇 build 時寫入全局 settings 或 active profile；避免 BD 管理先做成錯誤所有權 |
+| I002-03a | I002 | Build selection persistence 語意 | Unscheduled | Unscheduled | I002-01, I008-01 | 決定選擇 build 時寫入 active profile；避免 BD 管理先做成錯誤所有權 |
 | I002-03b | I002 | Build 切換與重載流程 | Unscheduled | Unscheduled | I002-03a | 串接現有 `list_build_files`、`load_build_info`、`reload_area_hints`、`set_active_build_watch` 與 build watcher；若與 I008-04 排入同 sprint，需明確先後順序，避免同時改 selection persistence |
 | I002-04 | I002 | Build 錯誤與空狀態 | Unscheduled | Unscheduled | I002-02, I002-03b | 顯示無 build、載入失敗、JSON 錯誤與 active build 不存在等狀態 |
 | I003-01 | I003 | Area query payload 語意 | Unscheduled | Unscheduled | I002-01 | 定義查詢結果需包含 base hint、town hint、rewards、active build `extraHints`、collections 狀態；入口由 I002-01 決定，預設整合進 BD 管理或資料查看區，不另做頂層模組 |
@@ -89,7 +89,7 @@
 | I004-03 | I004 | Passives 卡片渲染 | Unscheduled | Unscheduled | I004-02 | 在現有 Passives 卡顯示文字步驟、關鍵節點或等級段 |
 | I004-04 | I004 | Passives 範例資料 | Unscheduled | Unscheduled | I004-01 | 補至少一份 build 的 `passives[]` 示例，供 UI 與驗證使用；範例資料可先補，但完整驗收需等 I004-03 能渲染後完成 |
 | I004-05 | I004 | Passives 驗證規則 | Unscheduled | Unscheduled | I004-01, I013-03 | 在 build 驗證腳本中加入天賦段落檢查；I013-04 完成後一併整合命令 |
-| I008-01 | I008 | Profile build 遷移語意 | Sprint 1 | Planned | 無 | Task doc: [I008-01 Profile build migration semantics](./sprints/Sprint%201/I008-01-profile-build-migration-semantics.md) |
+| I008-01 | I008 | Profile build 遷移語意 | Sprint 1 | Done | 無 | Task doc: [I008-01 Profile build migration semantics](./sprints/Sprint%201/I008-01-profile-build-migration-semantics.md) |
 | I008-02 | I008 | Profile build schema 與型別 | Unscheduled | Unscheduled | I008-01 | 擴 `data/profile/*.json` schema、Rust profile 結構、TS 型別與 IPC payload |
 | I008-03 | I008 | Profile 切換自動切 build | Unscheduled | Unscheduled | I008-02 | 日誌換角或手動切 profile 時自動載入 build 並 reload area hints |
 | I008-04 | I008 | Active profile build 設定 UI 流程 | Unscheduled | Unscheduled | I008-03, I002-03b | 設定或 BD 管理中選 build 時寫入 active profile，而非錯寫全局；I002-01 作為設計參考 |
@@ -159,7 +159,7 @@ Sprint 1 目標：優先推進 I001 監聽狀態與 I002 BD 管理的 foundation
 | I001-01 | Watcher 狀態與錯誤 taxonomy | Done | [Task doc](./sprints/Sprint%201/I001-01-watcher-status-taxonomy.md) |
 | I001-02 | 設定頁監聽狀態顯示 | Planned | [Task doc](./sprints/Sprint%201/I001-02-settings-watcher-status.md) |
 | I002-01 | BD 管理資訊架構 | Planned | [Task doc](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
-| I008-01 | Profile build 遷移語意 | Planned | [Task doc](./sprints/Sprint%201/I008-01-profile-build-migration-semantics.md) |
+| I008-01 | Profile build 遷移語意 | Done | [Task doc](./sprints/Sprint%201/I008-01-profile-build-migration-semantics.md) |
 
 ### Previous Sprints
 

@@ -6,7 +6,7 @@
 |------|------|
 | Parent item | I008 Profile Build |
 | Sprint | Sprint 1 |
-| Status | Planned |
+| Status | Done |
 | Dependencies | 無 |
 
 ## 需求
@@ -69,13 +69,58 @@
 
 | 日期 | 決策 | 理由 |
 |------|------|------|
-| - | - | - |
+| 2026-05-21 | 採用 `profile.buildFile` 作為 build selection 的唯一長期歸屬；`settings.buildFile` 不再作為 active build 或 default build。 | 多角色時 build 是角色狀態，不是應用全局設定；允許 breaking change，可避免 I002 BD 管理或設定頁先寫錯持久化位置。 |
+| 2026-05-21 | 舊 `settings.buildFile` 只在 active profile 的 `buildFile` 為空時遷移；若 active profile 已有非空 `buildFile`，舊 settings 值直接忽略。遷移或忽略後清除 `settings.buildFile`。 | active profile 已有選擇時不可被舊全局值覆寫；清除 settings 可避免之後再次觸發或被誤讀為 fallback/default。 |
+| 2026-05-21 | 新角色第一次建立時 `buildFile` 預設為 `""`。 | 新角色不應默默繼承其他角色或舊全局 BD；玩家需明確選擇。 |
+| 2026-05-21 | `""` 明確表示「不用 BD / 不讀取 build JSON」。 | 與目前 `load_build_info("") -> None`、`reload_area_hints("")` 只載入基礎區域提示的行為一致。 |
+| 2026-05-21 | active profile 的 `buildFile` 不存在時，前端應彈出 warning，同時以無 BD 狀態顯示。 | 保留使用者原本選擇可協助修復檔名或補回檔案；顯示層不要阻塞區域提示與角色流程。 |
+| 2026-05-21 | I002 BD 管理只管理 `data/build/*.json` 與 build 資訊，不負責 profile 綁定，也不寫 settings。 | BD 管理是資料管理入口；profile build selection 應由 Profile Build 後續流程處理，避免兩條流程同時擁有持久化語意。 |
 
 ## 成果
 
-完成後補：
+### Ownership 模型
 
-- 選定的 ownership 模型。
-- migration 規則。
-- I008-02 需要實作的 schema 欄位。
-- I002-03a / BD 管理 UI 需要遵守的持久化規則。
+- `profile.buildFile` 是唯一 active build selection 來源。
+- `settings.buildFile` 不再代表 active build，也不作為新角色 default。
+- `""` 表示不用 BD，後端與前端都不讀取 `data/build/*.json`，area hints 只使用基礎 `areas.json` 與 collection 狀態。
+
+### Migration 規則
+
+- I008-02 實作時可接受 breaking change。
+- Migration 觸發點應在 Rust 啟動路徑完成：`ProfilesStore::load` 或等價的 Rust app setup / migration function，在 profiles 載入且 active profile 決定後執行；前端 bootstrap 不負責遷移舊 `settings.buildFile`。
+- 若 Rust 啟動 migration 時存在舊 `settings.buildFile` 且目前有 active profile：
+  - active profile 的 `buildFile` 為 `""` 或缺欄位時，將舊 settings 值移到 active profile。
+  - active profile 已有非空 `buildFile` 時，不覆寫 profile，舊 settings 值直接忽略。
+- 遷移或忽略後，清除 `settings.buildFile`。
+- 遷移後不應再以 `settings.buildFile` fallback 推導 active build。
+- 若沒有 active profile，舊 `settings.buildFile` 不應建立隱性 default；等角色 profile 建立後仍預設 `buildFile: ""`。
+- 新角色第一次由日誌建立 profile 時，`buildFile` 一律為 `""`。
+
+### 手動切 Profile
+
+- 手動切 profile 時，active build selection 跟著目標 profile 的 `buildFile` 切換。
+- 目標 profile 的 `buildFile` 為 `""` 時，前端進入無 BD 狀態，不讀取 build JSON，area hints 使用基礎資料。
+- 目標 profile 的 `buildFile` 非空且存在時，前端載入該 build，並以該 build 重載 area hints 與 build watcher active file。
+- 目標 profile 的 `buildFile` 非空但檔案不存在時，套用 Missing Build 行為：warning + 無 BD 顯示 + 保留 profile 原值。
+- 手動切 profile 不讀取或寫入 `settings.buildFile`。
+
+### Missing Build 行為
+
+- 若 active profile 的 `buildFile` 非空但 `data/build/<buildFile>` 不存在：
+  - 前端顯示 warning 彈窗或等價的明確警告。
+  - build summary / BD 卡片以「無 BD」狀態呈現。
+  - `reload_area_hints` 應以 `""` 或等價無 build 語意載入，避免缺檔阻塞基礎區域提示。
+  - profile 中原本的 `buildFile` 保留，不自動清空，方便玩家補回檔案或重新選擇。
+
+### I008-02 Schema 輸入
+
+- `data/profile/*.json` 新增 `buildFile: string`。
+- Rust `CharacterProfile`、profile summary / state payload、TS profile 型別需要能承載 active profile 的 `buildFile`，以便前端知道目前應載入哪份 build。
+- 建立新 profile 的路徑需寫入 `buildFile: ""`。
+- 需要 migration path 處理舊 profile 檔缺少 `buildFile` 的情況，缺欄位等同 `""`。
+
+### I002 / BD 管理邊界
+
+- I002 BD 管理只負責瀏覽與管理 build 檔案、摘要、錯誤與重載資料狀態。
+- I002 不寫 `settings.buildFile`，也不直接改 `profile.buildFile`。
+- Profile 的 build 綁定與選擇流程留給 I008 後續 task；若 UI 上需要從 BD 管理進入綁定流程，應明確跳到 Profile Build 流程，而不是在 BD 管理內暗中持久化。
