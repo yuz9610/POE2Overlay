@@ -13,8 +13,8 @@
 
 ## 技術棧
 
-- **Tauri 2 + Rust**：監聽日誌、解析目前區域
-- **React + TypeScript**：Overlay UI
+- **Tauri 2 + Rust**：監聽日誌、解析目前區域；規劃 **PoE2 BD Manager** 第二 exe 編輯 build JSON
+- **React + TypeScript**：Overlay UI；BD Manager 獨立前端入口（I002-02）
 
 架構細節、目錄說明、IPC 與開發命令見 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**。使用 Cursor / Codex 時，工具會額外讀取 [AGENTS.md](AGENTS.md) 與 `.cursor/rules/`。
 
@@ -38,6 +38,8 @@ cd D:\Project\POE2Overlay
 npm.cmd install
 npm.cmd run tauri -- dev
 ```
+
+> **I002-02 完成後**：`tauri dev` 會同時啟動 **Overlay** 與 **PoE2 BD Manager**；兩者共用 repo 下 `data/`。詳見 [I002-01 BD 管理 IA](docs/sprints/Sprint%201/I002-01-bd-management-ia.md)。
 
 > 請在 **pwsh** 終端執行。Windows 建議使用 `npm.cmd`，避免直接用 PowerShell 的 `npm` shim。
 

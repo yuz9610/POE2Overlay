@@ -11,7 +11,7 @@
 
 ## 專案一句話
 
-Tauri 2 桌面 overlay：Rust 讀 PoE2 `Client.txt` → 解析區域／等級 → Tauri events → React 19 UI 顯示提示與 BD 卡片。全部本機，無 HTTP。
+Tauri 2 桌面：**PoE2 Area Overlay**（Rust 讀 `Client.txt` → 區域／BD 卡片；build JSON **只讀**）+ 規劃中 **PoE2 BD Manager**（第二 exe，編輯 `data/build/`）。全部本機，無 HTTP。
 
 ## 關鍵路徑
 
@@ -22,7 +22,8 @@ Tauri 2 桌面 overlay：Rust 讀 PoE2 `Client.txt` → 解析區域／等級 �
 | Tauri 命令 | `src-tauri/src/lib.rs` |
 | 日誌監聽 | `src-tauri/src/watcher.rs`、`log_parser.rs` |
 | 區域提示 | `src-tauri/src/area_hints.rs`、`data/areas.json` |
-| BD 資料 | `docs/BUILD_JSON.md`、`docs/CREATE_BUILD.md`（AI 生成流程）、`data/build/` |
+| BD 資料（Overlay 只讀） | `docs/BUILD_JSON.md`、`data/build/` |
+| BD Manager IA | `docs/sprints/Sprint 1/I002-01-bd-management-ia.md` |
 | 型別 | `src/types.ts` |
 
 ## 開發命令
@@ -33,6 +34,7 @@ npm.cmd run check:format
 npm.cmd run check:encoding
 npm.cmd run build
 npm.cmd run tauri -- dev
+# I002-02 完成後：同時啟動 Overlay 與 PoE2 BD Manager
 cd src-tauri; cargo clippy -- -D warnings
 ```
 

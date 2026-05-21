@@ -17,9 +17,11 @@
 桌面 **透明 overlay**，讀取 Path of Exile 2 的 `Client.txt`，解析區域切換與角色等級，顯示：
 
 - 區域提示與獎勵（`data/areas.json`）
-- 可選 BD 卡片（裝備、技能、轉換、天賦、收集任務）
+- 可選 BD 卡片（裝備、技能、轉換、天賦、收集任務）— **只讀** `data/build/*.json`，依 Profile 綁定的 `buildFile` 載入
 - 藥劑／技能寶石等級提醒
 - 多角色 profile 與進度持久化
+
+另規劃獨立 **PoE2 BD Manager**（第二 exe）：一般桌面視窗，瀏覽／編輯 build JSON；與 Overlay **共用同一 `data/` 目錄**。IA 見 [sprints/Sprint 1/I002-01-bd-management-ia.md](./sprints/Sprint%201/I002-01-bd-management-ia.md)。
 
 **全部在本機執行**，Rust 層無 HTTP／shell 呼叫。
 
@@ -42,11 +44,39 @@
 
 ---
 
+## 雙應用架構（Overlay + BD Manager）
+
+| 應用 | 可執行檔（目標） | 視窗 | 寫 `data/build/` | 選「目前角色用哪份 BD」 |
+|------|------------------|------|------------------|-------------------------|
+| **PoE2 Area Overlay** | 現有 overlay exe | 透明、穿透、可置頂 | **否（只讀）** | **否** → `profile.buildFile`（I008-04 設定頁） |
+| **PoE2 BD Manager** | `poe2-bd-manager.exe`（I002-02） | 一般桌面視窗 | **是** | **否** |
+
+- **共用 `data/`**：兩進程皆透過 `paths.rs` 解析同一目錄（exe 同級或 dev 時 `./data`）。
+- **共用 Rust library**：`poe2_area_overlay_lib` 提供 catalog、`list_build_files`、`load_build_info` 等；BD Manager 另需寫檔 command（I002-04）。
+- **跨進程同步**：BD Manager 存檔後，Overlay 的 `build_watcher` 可 emit `build-changed`，使正在使用該檔的 profile 重載 build 與 area hints。
+- **前端分離**：Overlay 用 `src/` + `index.html`；BD Manager 用獨立入口（如 `bd-manager.html`，I002-02 定案）。**勿**與 `useOverlayData.buildInfo` 共用編輯 state。
+
+### BD Manager 界面（IA 摘要）
+
+1. **列表**：所有 build 縮略（name、檔名、職業、tags、來源）。
+2. **詳情／編輯**：點列表進入；同頁編輯並寫回 JSON；內嵌 **區域面板**（I003）供編輯 `extraHints`。
+
+### 開發同啟（I002-02 實作後）
+
+```pwsh
+npm.cmd run tauri -- dev
+# 目標：同時啟動 Vite、Overlay、BD Manager
+```
+
+發佈：`npm.cmd run tauri -- build` 產出 **兩個 exe**（I002-02）。
+
+---
+
 ## 目錄地圖
 
 ```
 POE2Overlay/
-├── src/                    # React 前端
+├── src/                    # React 前端（Overlay）
 │   ├── App.tsx             # 根布局：工具列、提醒、CardStack、設定
 │   ├── api/tauri.ts        # 所有 invoke / listen / 視窗 API（IPC 單一入口）
 │   ├── app/                # 資料編排 hook（useOverlayData 等）
@@ -55,8 +85,11 @@ POE2Overlay/
 │   ├── components/         # 設定、Dev、視窗控制
 │   ├── utils/              # buildStage、buildGear、buildSkillLinks、gemIndex…
 │   └── types.ts            # 與 Rust 對齊的 TS 型別
+├── src-bd-manager/         # （I002-02）BD Manager 前端入口，或 bd-manager.html + 子目錄
 ├── src-tauri/
-│   ├── src/lib.rs          # Tauri 命令註冊、AppState、托盤、setup
+│   ├── src/main.rs         # Overlay binary
+│   ├── src/bd_manager_main.rs  # （I002-02）BD Manager binary
+│   ├── src/lib.rs          # Tauri 命令註冊、AppState、共用 IPC
 │   ├── src/*.rs            # 各功能模組（見下表）
 │   ├── tauri.conf.json     # 視窗、CSP、bundle
 │   └── capabilities/       # Tauri 2 權限（window / tray / event）
@@ -229,12 +262,12 @@ Node 18+、Rust（Windows MSVC）、PowerShell 7+（`pwsh`）、遊戲內開啟�
 ```pwsh
 cd D:\Project\POE2Overlay
 npm.cmd install
-npm.cmd run tauri -- dev          # 開發（Vite + Tauri）
+npm.cmd run tauri -- dev          # 開發（Vite + Overlay；I002-02 後同啟 BD Manager）
 npm.cmd run format                # 文字規範 + Rust rustfmt
 npm.cmd run check:format          # 編碼／換行 + rustfmt check
 npm.cmd run build                 # 僅前端 tsc + vite build
 npm.cmd run check:encoding        # UTF-8 / LF / 無 BOM 檢查
-npm.cmd run tauri -- build        # 發行打包
+npm.cmd run tauri -- build        # 發行打包（I002-02 後產出 Overlay + BD Manager 兩 exe）
 
 cd src-tauri
 cargo clippy -- -D warnings
@@ -259,7 +292,9 @@ Push 至 GitHub 時，`.github/workflows/ci.yml` 會在 Windows runner 上執行
 |------|----------|
 | 新日誌欄位／區域解析 | `log_parser.rs`、`watcher.rs` |
 | 區域提示邏輯 | `area_hints.rs`、`data/areas.json` |
-| BD 卡片欄位 | `build_data.rs`、`BUILD_JSON.md`、`src/utils/buildGear.ts`、`src/utils/buildSkillLinks.ts`、`src/cards/components/*` |
+| BD 卡片欄位（Overlay **只讀**） | `build_data.rs`、`BUILD_JSON.md`、`src/utils/buildGear.ts`、`src/cards/components/*` |
+| BD Manager UI（第二 exe） | （I002-02 起）`bd_manager_main.rs`、`src-bd-manager/`、I002-01 IA |
+| BD JSON 寫回 | （I002-04）`lib.rs` + BD Manager 前端 |
 | 新 Tauri 命令 | `lib.rs` + `src/api/tauri.ts` + `types.ts` |
 | 新 UI 面板 | `CardStack.tsx`、`useCardStack.tsx` |
 | 提醒規則 | `reminders/`、`flask_reminders.json` / `gem_reminders.json` |
@@ -288,6 +323,7 @@ Push 至 GitHub 時，`.github/workflows/ci.yml` 會在 Windows runner 上執行
 | npm / cargo / 腳本工作流 | 本文件「開發工作流」、**README.md**、**AGENTS.md**、必要時 `package.json` |
 | 編碼或換行政策 | **ENCODING.md**、`.cursor/rules/encoding.mdc` |
 | 新增 `docs/*.md` | **docs/README.md** 索引 |
+| 雙 exe / BD Manager 行為 | 本文件「雙應用架構」、**SPRINTS I002-\***、I002-01 task doc |
 
 ### 原則
 

@@ -17,4 +17,4 @@ docs/sprints/
 
 | Sprint | 說明 |
 |--------|------|
-| [Sprint 1](./Sprint%201/) | I001 監聽狀態與 I002 BD 管理 foundation |
+| [Sprint 1](./Sprint%201/) | I001 監聽狀態；I002 BD Manager IA（獨立 exe）；I008 Profile build 語意 |

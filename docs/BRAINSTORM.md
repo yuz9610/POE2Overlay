@@ -38,8 +38,8 @@ Review 只看兩件事：
 | ID | Idea | 描述 | 狀態 | Review 結果與理由 | 重開條件 |
 |----|------|------|------|--------------------|----------|
 | I001 | 監聽狀態 | 首次啟動與日常使用時，清楚顯示 `Client.txt` 是否已設定、路徑是否有效、是否正在監聽、最後讀到什麼事件。 | Above the line | 價值高：新用戶最容易卡在 `Client.txt`、遊戲未寫日誌、overlay 沒反應。可行：已有 watcher 狀態與設定頁，可在現有基礎上補顯示與引導。 | 已可移交 sprint planning |
-| I002 | BD 管理 | 在 UI 裡瀏覽、選擇、切換、重載 build，並顯示 build 摘要、目前啟用狀態與錯誤。 | Above the line | 價值高：玩家需要在 UI 裡選 BD、確認目前啟用哪份 BD、查看摘要與錯誤。可行：已有 build 列表、載入與 watcher，只缺管理介面。 | 已可移交 sprint planning |
-| I003 | 區域查詢 | 搜尋某個區域，查看基礎提示、獎勵、active build 覆寫、extra hints 與 collections 狀態。 | Above the line | 價值中高：可查區域提示、獎勵、BD 覆寫與 collections 狀態。可行：資料已在本機，但應整合進 BD 管理或資料查看區，不做獨立大模組。 | 已可移交 sprint planning，需與 BD 管理一起設計 |
+| I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；與 Overlay 共用 `data/`；Overlay 對 build 只讀。 | Above the line | 價值高：維護 BD 需專用工作台，不宜塞進穿透 overlay 或設定頁。可行：已有 build 讀取 IPC；I002-01 已定 IA。 | 已移交 sprint planning |
+| I003 | 區域查詢 | BD **編輯時**查看區域 catalog 與該 BD 的 override，輔助填 `extraHints`；UI 嵌在 BD Manager 詳情頁。 | Above the line | 價值中高：編輯 override 需對照 areas 資料。可行：catalog 已在本機；不做獨立搜尋大模組。 | 已移交 sprint planning，依 I002-01 嵌編輯頁 |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦（`passivePoints` 摘要已有；`passives[]` 未用）：第一版定案為文字步驟／關鍵節點名／等級段之一或組合，Passives 卡與 [BUILD_JSON.md](./BUILD_JSON.md) 同步更新；不做完整互動天賦樹。 | Above the line | 價值高：天賦是 BD 最大缺口。可行：第一版文字 + 等級段即可。 | 已可移交 sprint planning，需先定 schema（原 B05/06） |
 | I005 | 遺漏總覽 | 嘗試總覽當前角色還漏了哪些永久獎勵、支線或重要收集項。 | Below the line | 價值有限：現階段可靠缺漏只有 collections。可行性不足：若做成大型總覽會暗示能追蹤所有任務，但資料不支持。 | 若未來有可靠任務/獎勵資料來源，再重開 |
 | I006 | Act 清單 | 將劇情流程整理成 checklist，顯示每章進度與下一步。 | Rejected | 價值低：劇情流程本身線性，額外 checklist 收益不高。可行但不值得做。 | 除非遊戲流程變得非線性或玩家反饋強烈需要 |

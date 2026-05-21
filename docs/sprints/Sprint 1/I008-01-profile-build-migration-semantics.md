@@ -11,7 +11,7 @@
 
 ## 需求
 
-目前 build selection 存在全局 `settings.buildFile`。多角色使用時，不同角色可能需要不同 BD；若 BD 管理 UI 先假設全局持久化，後續 Profile Build 會造成返工。因此本 task 先定義 profile build 的所有權與 migration 語意，支撐 I002-03a 和後續 I008 schema 工作。
+目前 build selection 存在全局 `settings.buildFile`。多角色使用時，不同角色可能需要不同 BD；若 BD 管理或 Overlay 設定先假設全局持久化，後續 Profile Build 會造成返工。因此本 task 先定義 profile build 的所有權與 migration 語意，支撐 I008-02 與後續 Profile UI 工作。
 
 ## Scope
 
@@ -37,7 +37,7 @@
 
 ## 成功標準
 
-- I002-03a 能明確知道 build selection 應寫入哪裡。
+- I008-04 能明確知道 build selection UI 應寫入 `profile.buildFile`（設定頁 Profile 區，非 BD Manager）。
 - I008-02 有清楚 schema 輸入與 migration 規則。
 - 文件記錄舊設定、空值、新角色與缺失 build 的處理方式。
 
@@ -74,7 +74,7 @@
 | 2026-05-21 | 新角色第一次建立時 `buildFile` 預設為 `""`。 | 新角色不應默默繼承其他角色或舊全局 BD；玩家需明確選擇。 |
 | 2026-05-21 | `""` 明確表示「不用 BD / 不讀取 build JSON」。 | 與目前 `load_build_info("") -> None`、`reload_area_hints("")` 只載入基礎區域提示的行為一致。 |
 | 2026-05-21 | active profile 的 `buildFile` 不存在時，前端應彈出 warning，同時以無 BD 狀態顯示。 | 保留使用者原本選擇可協助修復檔名或補回檔案；顯示層不要阻塞區域提示與角色流程。 |
-| 2026-05-21 | I002 BD 管理只管理 `data/build/*.json` 與 build 資訊，不負責 profile 綁定，也不寫 settings。 | BD 管理是資料管理入口；profile build selection 應由 Profile Build 後續流程處理，避免兩條流程同時擁有持久化語意。 |
+| 2026-05-21 | I002 BD Manager 為 **獨立 exe**，只讀寫 `data/build/*.json` 內容；不負責 profile 綁定、不提供「設為當前角色 BD」。 | 與 [I002-01](./I002-01-bd-management-ia.md) 定案一致；Overlay 對 build 只讀，選 BD 僅在 I008-04。 |
 
 ## 成果
 
@@ -119,8 +119,9 @@
 - 建立新 profile 的路徑需寫入 `buildFile: ""`。
 - 需要 migration path 處理舊 profile 檔缺少 `buildFile` 的情況，缺欄位等同 `""`。
 
-### I002 / BD 管理邊界
+### I002 / BD Manager 邊界
 
-- I002 BD 管理只負責瀏覽與管理 build 檔案、摘要、錯誤與重載資料狀態。
-- I002 不寫 `settings.buildFile`，也不直接改 `profile.buildFile`。
-- Profile 的 build 綁定與選擇流程留給 I008 後續 task；若 UI 上需要從 BD 管理進入綁定流程，應明確跳到 Profile Build 流程，而不是在 BD 管理內暗中持久化。
+- **PoE2 BD Manager**（第二 exe）負責瀏覽、詳情、編輯 build 檔案；見 [I002-01](./I002-01-bd-management-ia.md)。
+- BD Manager **不寫** `settings.buildFile`、`profile.buildFile`；**不提供** active build 選擇或切換。
+- **PoE2 Area Overlay** 對 `data/build/*.json` **只讀**（依 `profile.buildFile` 載入卡片）。
+- Profile 的 build 綁定與選擇流程僅在 **I008-04**（設定頁 Profile 區）。

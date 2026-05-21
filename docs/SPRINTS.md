@@ -54,8 +54,8 @@
 | ID | Name | Description | Status | Priority |
 |----|------|-------------|--------|----------|
 | I001 | 監聽狀態 | 首次啟動與日常使用時，清楚顯示 `Client.txt` 是否已設定、路徑是否有效、是否正在監聽、最後讀到什麼事件。 | Unscheduled | P0 |
-| I002 | BD 管理 | 在 UI 裡瀏覽、選擇、切換、重載 build，並顯示 build 摘要、目前啟用狀態與錯誤。 | Unscheduled | P0 |
-| I003 | 區域查詢 | 搜尋某個區域，查看基礎提示、獎勵、active build 覆寫、extra hints 與 collections 狀態。 | Unscheduled | P2 |
+| I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；Overlay 對 build 只讀。 | Unscheduled | P0 |
+| I003 | 區域查詢 | BD 編輯時查看區域 catalog 與該 BD override，輔助填寫 `extraHints`；嵌在 BD Manager 詳情頁，不做獨立大模組。 | Unscheduled | P2 |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦；第一版只做文字步驟、關鍵節點或等級段，不做完整互動天賦樹。 | Unscheduled | P1 |
 | I008 | Profile Build | 每個 profile 綁定自己的 `buildFile`，換角或手動切 profile 時自動載入對應 build 並重載 area hints。 | Unscheduled | P0 |
 | I009 | 浮球 Hint | Overlay 最小化為浮球時，每次換區短暫彈出當前地圖 hint，並可設定開關與顯示時長。 | Unscheduled | P2 |
@@ -75,15 +75,15 @@
 | I001-02 | I001 | 設定頁監聽狀態顯示 | Sprint 1 | Planned | I001-01 | Task doc: [I001-02 Settings watcher status](./sprints/Sprint%201/I001-02-settings-watcher-status.md) |
 | I001-03 | I001 | 最後事件顯示 | Unscheduled | Unscheduled | I001-01 | 顯示最後區域、最後角色、最後讀取時間；避免做成完整排查 wizard |
 | I001-04 | I001 | 監聽狀態文檔同步 | Unscheduled | Unscheduled | I001-02, I001-03 | 更新 `USER_GUIDE.md` 與必要的 `ARCHITECTURE.md` 說明 |
-| I002-01 | I002 | BD 管理資訊架構 | Sprint 1 | Planned | 無 | Task doc: [I002-01 BD management IA](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
-| I002-02 | I002 | Build 列表與摘要 UI | Unscheduled | Unscheduled | I002-01 | 顯示可選 build、目前 active build、名稱、職業、來源與 overview |
-| I002-03a | I002 | Build selection persistence 語意 | Unscheduled | Unscheduled | I002-01, I008-01 | 決定選擇 build 時寫入 active profile；避免 BD 管理先做成錯誤所有權 |
-| I002-03b | I002 | Build 切換與重載流程 | Unscheduled | Unscheduled | I002-03a | 串接現有 `list_build_files`、`load_build_info`、`reload_area_hints`、`set_active_build_watch` 與 build watcher；若與 I008-04 排入同 sprint，需明確先後順序，避免同時改 selection persistence |
-| I002-04 | I002 | Build 錯誤與空狀態 | Unscheduled | Unscheduled | I002-02, I002-03b | 顯示無 build、載入失敗、JSON 錯誤與 active build 不存在等狀態 |
-| I003-01 | I003 | Area query payload 語意 | Unscheduled | Unscheduled | I002-01 | 定義查詢結果需包含 base hint、town hint、rewards、active build `extraHints`、collections 狀態；入口由 I002-01 決定，預設整合進 BD 管理或資料查看區，不另做頂層模組 |
-| I003-02 | I003 | Area query IPC | Unscheduled | Unscheduled | I003-01 | 新增 Rust command 與 `src/api/tauri.ts` wrapper；現有 `area-changed` 只覆蓋目前區域 |
-| I003-03 | I003 | 區域搜尋 UI | Unscheduled | Unscheduled | I003-02 | 搜尋區域並顯示基礎提示與獎勵 |
-| I003-04 | I003 | Active build 覆寫與 collection 狀態整合 | Unscheduled | Unscheduled | I003-02, I003-03, I002-03b | 顯示 build 覆寫、`extraHints` 與 collection completed 狀態；同步 `USER_GUIDE.md`，若新增或修改 IPC 則同步 `ARCHITECTURE.md` |
+| I002-01 | I002 | BD 管理資訊架構 | Sprint 1 | Done | 無 | Task doc: [I002-01 BD management IA](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
+| I002-02 | I002 | BD Manager 雙 binary 與 dev 同啟 | Unscheduled | Unscheduled | I002-01 | 第二 exe（如 `poe2-bd-manager`）、一般視窗配置、Vite 入口；`npm run tauri -- dev` 同時啟動 overlay + manager |
+| I002-03 | I002 | BD 列表界面 | Unscheduled | Unscheduled | I002-02 | 瀏覽所有 build 縮略；不含 active build 選擇 |
+| I002-04 | I002 | BD 詳情與就地編輯 | Unscheduled | Unscheduled | I002-03 | 詳情展示、同頁編輯、寫回 `data/build/`（含 save IPC） |
+| I002-05 | I002 | BD 載入與儲存錯誤狀態 | Unscheduled | Unscheduled | I002-03, I002-04 | 空目錄、JSON 解析失敗、儲存失敗等 |
+| I003-01 | I003 | Area query payload 語意 | Unscheduled | Unscheduled | I002-01 | 編輯中 BD 上下文：base hint、town hint、rewards、該 BD `extraHints`、collections |
+| I003-02 | I003 | Area query IPC | Unscheduled | Unscheduled | I003-01 | 新增 Rust command 與 BD Manager 前端 wrapper |
+| I003-03 | I003 | BD 詳情頁區域面板 | Unscheduled | Unscheduled | I003-02, I002-04 | 選區域、顯示 catalog 與 override；嵌在詳情／編輯頁 |
+| I003-04 | I003 | 區域面板 override 與 collection 整合 | Unscheduled | Unscheduled | I003-03 | 對照 Must collection 與編輯中 BD 的 extraHints |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | Unscheduled | Unscheduled | 無 | 定義第一版語意並同步 `BUILD_JSON.md`，必要時同步 `CREATE_BUILD.md` |
 | I004-02 | I004 | Passives 型別與 build parsing | Unscheduled | Unscheduled | I004-01 | 更新 Rust / TS 型別與讀取路徑，保持與 build JSON schema 對齊 |
 | I004-03 | I004 | Passives 卡片渲染 | Unscheduled | Unscheduled | I004-02 | 在現有 Passives 卡顯示文字步驟、關鍵節點或等級段 |
@@ -92,7 +92,7 @@
 | I008-01 | I008 | Profile build 遷移語意 | Sprint 1 | Done | 無 | Task doc: [I008-01 Profile build migration semantics](./sprints/Sprint%201/I008-01-profile-build-migration-semantics.md) |
 | I008-02 | I008 | Profile build schema 與型別 | Unscheduled | Unscheduled | I008-01 | 擴 `data/profile/*.json` schema、Rust profile 結構、TS 型別與 IPC payload |
 | I008-03 | I008 | Profile 切換自動切 build | Unscheduled | Unscheduled | I008-02 | 日誌換角或手動切 profile 時自動載入 build 並 reload area hints |
-| I008-04 | I008 | Active profile build 設定 UI 流程 | Unscheduled | Unscheduled | I008-03, I002-03b | 設定或 BD 管理中選 build 時寫入 active profile，而非錯寫全局；I002-01 作為設計參考 |
+| I008-04 | I008 | Profile 綁 BD 設定 UI | Unscheduled | Unscheduled | I008-03 | **唯一**選 BD 入口：設定頁 Profile 區寫入 `profile.buildFile`；BD Manager 不提供綁定 |
 | I008-05 | I008 | Profile build 文檔與 migration note | Unscheduled | Unscheduled | I008-04 | 同步 `USER_GUIDE.md`、`ARCHITECTURE.md` 與必要的遷移說明 |
 | I009-01 | I009 | 浮球 hint 設定語意 | Unscheduled | Unscheduled | 無 | 決定 enabled、duration、是否包含 BD `extraHints`、完整 overlay 展開時是否抑制 toast |
 | I009-02 | I009 | 浮球 hint settings schema 與 UI | Unscheduled | Unscheduled | I009-01 | 新增 AppSettings 欄位與 Settings UI；同步 `USER_GUIDE.md`，若 settings schema 改變則同步 `ARCHITECTURE.md` |
@@ -118,7 +118,7 @@
 | I026-01 | I026 | Onboarding state schema | Unscheduled | Unscheduled | 無 | 定義 `onboardingCompleted`、略過、完成與從設定重新開啟的語意 |
 | I026-02 | I026 | Wizard shell 與完成流程 | Unscheduled | Unscheduled | I026-01 | 建立分步引導 UI、完成/略過/返回流程與持久化 |
 | I026-03 | I026 | Client.txt 設定 step | Unscheduled | Unscheduled | I026-02, I001-02 建議先完成 | 引導開啟遊戲寫入日誌、偵測或填入 `Client.txt`；若 I001-02 已完成則重用設定頁元件，否則抽出可共享元件，避免 wizard 與日常設定兩套介面 |
-| I026-04 | I026 | 可選 BD step | Unscheduled | Unscheduled | I026-02, I002-03a 建議先完成；若 Profile Build 已完成則依賴 I008-04 | 引導選擇 build；需對齊當時 build selection persistence 語意；若 wizard 需立即套用 build，需先完成 I002-03b；I002-02 只影響是否展示 build 摘要 |
+| I026-04 | I026 | 可選 BD step | Unscheduled | Unscheduled | I026-02, I008-04 建議先完成 | 引導在 Profile 綁 BD；不依賴 BD Manager |
 | I026-05 | I026 | 透明度與浮球說明 step | Unscheduled | Unscheduled | I026-02, I009-01 建議先完成 | 引導透明度與浮球 hint 設定，不重做日常排查精靈 |
 
 ## Sprints
@@ -150,15 +150,15 @@ Sprint 2
 
 ### Current Sprint
 
-Sprint 1 目標：優先推進 I001 監聽狀態與 I002 BD 管理的 foundation。這個 sprint 要交付一個玩家可見的監聽狀態入口，並完成 BD 管理資訊架構與 build ownership 決策，避免後續 BD UI 返工。
+Sprint 1 目標：優先推進 I001 監聽狀態與 I002 BD 管理的 foundation。交付監聽狀態 taxonomy／UI 規劃，並定案 **獨立 BD Manager exe** IA 與 Profile build ownership，避免後續雙 app 返工。
 
-並行方式：I001-01 是 I001-02 的 sprint 內小型前置，需先完成或至少先定案；I002-01 與 I008-01 可並行，兩者在 sprint 收尾時對齊 build selection ownership。
+並行方式：I001-01 是 I001-02 的前置；I002-01 與 I008-01 可並行，定案 BD Manager 不負責 profile 綁 BD、Overlay 對 build 只讀。
 
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
 | I001-01 | Watcher 狀態與錯誤 taxonomy | Done | [Task doc](./sprints/Sprint%201/I001-01-watcher-status-taxonomy.md) |
 | I001-02 | 設定頁監聽狀態顯示 | Planned | [Task doc](./sprints/Sprint%201/I001-02-settings-watcher-status.md) |
-| I002-01 | BD 管理資訊架構 | Planned | [Task doc](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
+| I002-01 | BD 管理資訊架構 | Done | [Task doc](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
 | I008-01 | Profile build 遷移語意 | Done | [Task doc](./sprints/Sprint%201/I008-01-profile-build-migration-semantics.md) |
 
 ### Previous Sprints
