@@ -71,7 +71,7 @@
 
 | ID | parentId | Name | Sprint | Status | Dependencies | Notes |
 |----|----------|------|--------|--------|--------------|-------|
-| I001-01 | I001 | Watcher 狀態與錯誤 taxonomy | Sprint 1 | Planned | 無 | Task doc: [I001-01 Watcher status taxonomy](./sprints/Sprint%201/I001-01-watcher-status-taxonomy.md) |
+| I001-01 | I001 | Watcher 狀態與錯誤 taxonomy | Sprint 1 | Done | 無 | Task doc: [I001-01 Watcher status taxonomy](./sprints/Sprint%201/I001-01-watcher-status-taxonomy.md) |
 | I001-02 | I001 | 設定頁監聽狀態顯示 | Sprint 1 | Planned | I001-01 | Task doc: [I001-02 Settings watcher status](./sprints/Sprint%201/I001-02-settings-watcher-status.md) |
 | I001-03 | I001 | 最後事件顯示 | Unscheduled | Unscheduled | I001-01 | 顯示最後區域、最後角色、最後讀取時間；避免做成完整排查 wizard |
 | I001-04 | I001 | 監聽狀態文檔同步 | Unscheduled | Unscheduled | I001-02, I001-03 | 更新 `USER_GUIDE.md` 與必要的 `ARCHITECTURE.md` 說明 |
@@ -156,7 +156,7 @@ Sprint 1 目標：優先推進 I001 監聽狀態與 I002 BD 管理的 foundation
 
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
-| I001-01 | Watcher 狀態與錯誤 taxonomy | Planned | [Task doc](./sprints/Sprint%201/I001-01-watcher-status-taxonomy.md) |
+| I001-01 | Watcher 狀態與錯誤 taxonomy | Done | [Task doc](./sprints/Sprint%201/I001-01-watcher-status-taxonomy.md) |
 | I001-02 | 設定頁監聽狀態顯示 | Planned | [Task doc](./sprints/Sprint%201/I001-02-settings-watcher-status.md) |
 | I002-01 | BD 管理資訊架構 | Planned | [Task doc](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
 | I008-01 | Profile build 遷移語意 | Planned | [Task doc](./sprints/Sprint%201/I008-01-profile-build-migration-semantics.md) |
