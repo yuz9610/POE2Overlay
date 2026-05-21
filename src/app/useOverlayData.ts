@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   listBuildFiles,
   listProfiles,
@@ -24,6 +24,7 @@ import {
   switchProfile as switchAppProfile,
 } from "../api/tauri";
 import { DEFAULT_SETTINGS, clampOpacity, shouldShowArea } from "./overlayState";
+import { deriveWatcherStatusView } from "./watcherStatusView";
 import { useDevProcessStats } from "./useDevProcessStats";
 import { useCollectionTaskSync } from "./useCollectionTaskSync";
 import type {
@@ -58,6 +59,11 @@ export function useOverlayData() {
     state: "stopped",
     message: "stopped",
   });
+  const [watcherStartError, setWatcherStartError] = useState<string | null>(null);
+  const [sessionAreaEvent, setSessionAreaEvent] = useState<AreaEvent | null>(null);
+  const [sessionCharacterEvent, setSessionCharacterEvent] = useState<CharacterInfo | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [collectionTasksRevision, setCollectionTasksRevision] = useState(0);
   const processStats = useDevProcessStats(settings.devMode);
@@ -98,12 +104,19 @@ export function useOverlayData() {
         setCharacter(loadedCharacter);
         setProfilesState(loadedProfiles);
         if (nextSettings.clientTxtPath) {
-          const initialArea = await startWatcher(
-            nextSettings.clientTxtPath,
-            nextSettings.devMode,
-          );
-          if (initialArea && shouldShowArea(initialArea, nextSettings.showWhenNoHint)) {
-            setLastArea(initialArea);
+          try {
+            const initialArea = await startWatcher(
+              nextSettings.clientTxtPath,
+              nextSettings.devMode,
+            );
+            setWatcherStartError(null);
+            setSessionAreaEvent(initialArea);
+            setSessionCharacterEvent(null);
+            if (initialArea && shouldShowArea(initialArea, nextSettings.showWhenNoHint)) {
+              setLastArea(initialArea);
+            }
+          } catch (e) {
+            setWatcherStartError(String(e));
           }
         }
       } catch (e) {
@@ -173,6 +186,7 @@ export function useOverlayData() {
 
   useEffect(() => {
     const unlisten = onAreaChanged((payload) => {
+      setSessionAreaEvent(payload);
       if (shouldShowArea(payload, settings.showWhenNoHint)) {
         setLastArea(payload);
       }
@@ -183,7 +197,10 @@ export function useOverlayData() {
   }, [settings.showWhenNoHint]);
 
   useEffect(() => {
-    const unlisten = onCharacterChanged(setCharacter);
+    const unlisten = onCharacterChanged((payload) => {
+      setSessionCharacterEvent(payload);
+      setCharacter(payload);
+    });
     return () => {
       void unlisten.then((fn) => fn());
     };
@@ -234,6 +251,7 @@ export function useOverlayData() {
 
   const saveSettings = useCallback(async (next: AppSettings) => {
     setError(null);
+    setWatcherStartError(null);
     const normalized = { ...next, opacity: clampOpacity(next.opacity) };
     try {
       await saveAppSettings(normalized);
@@ -241,18 +259,31 @@ export function useOverlayData() {
       setBuildFiles(await listBuildFiles());
       setSettings(normalized);
       if (normalized.clientTxtPath) {
-        const initialArea = await startWatcher(
-          normalized.clientTxtPath,
-          normalized.devMode,
-        );
-        if (initialArea && shouldShowArea(initialArea, normalized.showWhenNoHint)) {
-          setLastArea(initialArea);
-        } else {
+        try {
+          const initialArea = await startWatcher(
+            normalized.clientTxtPath,
+            normalized.devMode,
+          );
+          setWatcherStartError(null);
+          setSessionAreaEvent(initialArea);
+          setSessionCharacterEvent(null);
+          if (initialArea && shouldShowArea(initialArea, normalized.showWhenNoHint)) {
+            setLastArea(initialArea);
+          } else {
+            setLastArea(null);
+          }
+        } catch (e) {
+          setWatcherStartError(String(e));
+          setSessionAreaEvent(null);
+          setSessionCharacterEvent(null);
           setLastArea(null);
         }
       } else {
         await stopWatcher();
         setWatcherStatus({ state: "stopped", message: "stopped" });
+        setWatcherStartError(null);
+        setSessionAreaEvent(null);
+        setSessionCharacterEvent(null);
         setLastArea(null);
       }
       return true;
@@ -261,6 +292,24 @@ export function useOverlayData() {
       return false;
     }
   }, []);
+
+  const watcherStatusView = useMemo(
+    () =>
+      deriveWatcherStatusView({
+        clientTxtPath: settings.clientTxtPath,
+        watcherStartError,
+        watcherStatus,
+        sessionAreaEvent,
+        sessionCharacterEvent,
+      }),
+    [
+      settings.clientTxtPath,
+      watcherStartError,
+      watcherStatus,
+      sessionAreaEvent,
+      sessionCharacterEvent,
+    ],
+  );
 
   return {
     settings,
@@ -273,6 +322,7 @@ export function useOverlayData() {
     flaskReminderConfigs,
     gemReminderConfigs,
     watcherStatus,
+    watcherStatusView,
     error,
     processStats,
     collectionTasksRevision,

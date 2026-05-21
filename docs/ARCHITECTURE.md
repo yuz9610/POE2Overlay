@@ -128,7 +128,8 @@ POE2Overlay/
 
 | 位置 | 內容 |
 |------|------|
-| `useOverlayData` | settings、area、build、character、profiles、reminder 配置、watcher 狀態；**唯一** `collection-tasks-changed` 訂閱 |
+| `useOverlayData` | settings、area、build、character、profiles、reminder 配置、watcher 狀態、`watcherStartError`、session 區域／角色事件、`watcherStatusView`；**唯一** `collection-tasks-changed` 訂閱 |
+| `watcherStatusView.ts` | 依 I001 taxonomy 推導設定頁監聽狀態 view model（`notConfigured` / `pathInvalid` / `running` 等） |
 | `useCollectionTaskSync` | 將收集任務完成狀態同步到 `lastArea.rewards` |
 | `useCardStack` | 卡片折疊、高度、localStorage 布局 |
 | `useReminders` | 依角色等級計算 active 提醒 |

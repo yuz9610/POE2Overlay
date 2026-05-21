@@ -1259,6 +1259,109 @@ button.chrome-btn--expand-toggle.is-active {
   color: #8fd48f;
 }
 
+.watcher-status {
+  margin: 12px 0 16px;
+  padding: 12px;
+  border: 1px solid rgba(201, 162, 74, 0.25);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.watcher-status--error {
+  border-color: rgba(232, 136, 136, 0.45);
+}
+
+.watcher-status--warning {
+  border-color: rgba(232, 196, 120, 0.45);
+}
+
+.watcher-status--info {
+  border-color: rgba(136, 180, 232, 0.35);
+}
+
+.watcher-status--ok {
+  border-color: rgba(143, 212, 143, 0.45);
+}
+
+.watcher-status__header {
+  margin-bottom: 6px;
+}
+
+.watcher-status__badge {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e8dcc8;
+}
+
+.watcher-status--error .watcher-status__badge {
+  color: #f0a8a8;
+}
+
+.watcher-status--warning .watcher-status__badge {
+  color: #e8c478;
+}
+
+.watcher-status--info .watcher-status__badge {
+  color: #a8c8f0;
+}
+
+.watcher-status--ok .watcher-status__badge {
+  color: #8fd48f;
+}
+
+.watcher-status__action,
+.watcher-status__detail,
+.watcher-status__path,
+.watcher-status__draft-hint,
+.watcher-status__event,
+.watcher-status__footnote {
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 6px 0 0;
+  color: #a89880;
+}
+
+.watcher-status__detail {
+  color: #e88;
+  word-break: break-word;
+}
+
+.watcher-status__path-label,
+.watcher-status__event-label {
+  display: block;
+  margin-bottom: 2px;
+  color: #8a7a68;
+}
+
+.watcher-status__path code {
+  display: block;
+  margin-top: 2px;
+  word-break: break-all;
+  color: #c9b898;
+}
+
+.watcher-status__path-empty,
+.watcher-status__event-empty {
+  color: #8a7a68;
+}
+
+.watcher-status__draft-hint {
+  color: #e8c478;
+}
+
+.watcher-status__event-time {
+  display: block;
+  margin-top: 2px;
+  color: #8a7a68;
+}
+
+.watcher-status__footnote {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #7a6a58;
+}
+
 .actions {
   display: flex;
   gap: 8px;

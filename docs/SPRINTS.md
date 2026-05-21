@@ -53,7 +53,7 @@
 
 | ID | Name | Description | Status | Priority |
 |----|------|-------------|--------|----------|
-| I001 | 監聽狀態 | 首次啟動與日常使用時，清楚顯示 `Client.txt` 是否已設定、路徑是否有效、是否正在監聽、最後讀到什麼事件。 | Unscheduled | P0 |
+| I001 | Client.txt 連線健康狀態 | 首次啟動與日常使用時，用主畫面紅／黃／綠狀態點讓使用者一眼知道 `Client.txt` 是否正常；有問題時點擊進設定頁，只顯示未設定、路徑無效或需重啟／重新儲存等可行動原因，技術性的 watcher 狀態留給 log / Dev。 | Unscheduled | P0 |
 | I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；Overlay 對 build 只讀。 | Unscheduled | P0 |
 | I003 | 區域查詢 | BD 編輯時查看區域 catalog 與該 BD override，輔助填寫 `extraHints`；嵌在 BD Manager 詳情頁，不做獨立大模組。 | Unscheduled | P2 |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦；第一版只做文字步驟、關鍵節點或等級段，不做完整互動天賦樹。 | Unscheduled | P1 |
@@ -72,9 +72,11 @@
 | ID | parentId | Name | Sprint | Status | Dependencies | Notes |
 |----|----------|------|--------|--------|--------------|-------|
 | I001-01 | I001 | Watcher 狀態與錯誤 taxonomy | Sprint 1 | Done | 無 | Task doc: [I001-01 Watcher status taxonomy](./sprints/Sprint%201/I001-01-watcher-status-taxonomy.md) |
-| I001-02 | I001 | 設定頁監聽狀態顯示 | Sprint 1 | Planned | I001-01 | Task doc: [I001-02 Settings watcher status](./sprints/Sprint%201/I001-02-settings-watcher-status.md) |
-| I001-03 | I001 | 最後事件顯示 | Unscheduled | Unscheduled | I001-01 | 顯示最後區域、最後角色、最後讀取時間；避免做成完整排查 wizard |
-| I001-04 | I001 | 監聽狀態文檔同步 | Unscheduled | Unscheduled | I001-02, I001-03 | 更新 `USER_GUIDE.md` 與必要的 `ARCHITECTURE.md` 說明 |
+| I001-02 | I001 | 設定頁監聽狀態顯示 | Sprint 1 | Done | I001-01 | Task doc: [I001-02 Settings watcher status](./sprints/Sprint%201/I001-02-settings-watcher-status.md)。已完成第一版；依最新產品方向重新評估後，不 rollback，但後續需簡化 UI 與文案。 |
+| I001-03 | I001 | Header Client.txt 狀態指示器 | Unscheduled | Unscheduled | I001-01, I001-02 | Overlay header 左上角新增紅／黃／綠 indicator：綠色代表正常讀到事件，黃色代表 Client.txt 可用但本次啟動尚無新事件，紅色代表需處理；紅色點擊開啟設定頁診斷。 |
+| I001-04 | I001 | 設定頁 Client.txt 診斷簡化 | Unscheduled | Unscheduled | I001-03 | 設定頁不再展示 watcher 術語或重複路徑；正常狀態極簡，有問題時只顯示未設定、路徑無效、需重新儲存／重啟等原因與下一步。 |
+| I001-05 | I001 | 最近事件顯示降噪 | Unscheduled | Unscheduled | I001-04 | 決定最近區域／角色／時間在何處顯示；正常狀態不強制展示冗長 timestamp 與 disclaimer，可保留在 Dev 或折疊資訊中。 |
+| I001-06 | I001 | Client.txt 健康狀態文檔同步 | Unscheduled | Unscheduled | I001-03, I001-04, I001-05 | 更新 `USER_GUIDE.md` 與必要的 `ARCHITECTURE.md`，統一使用 Client.txt 連線健康狀態語言，避免玩家文檔暴露 watcher 細節。 |
 | I002-01 | I002 | BD 管理資訊架構 | Sprint 1 | Done | 無 | Task doc: [I002-01 BD management IA](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
 | I002-02 | I002 | BD Manager 雙 binary 與 dev 同啟 | Unscheduled | Unscheduled | I002-01 | 第二 exe（如 `poe2-bd-manager`）、一般視窗配置、Vite 入口；`npm run tauri -- dev` 同時啟動 overlay + manager |
 | I002-03 | I002 | BD 列表界面 | Unscheduled | Unscheduled | I002-02 | 瀏覽所有 build 縮略；不含 active build 選擇 |
@@ -157,7 +159,7 @@ Sprint 1 目標：優先推進 I001 監聽狀態與 I002 BD 管理的 foundation
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
 | I001-01 | Watcher 狀態與錯誤 taxonomy | Done | [Task doc](./sprints/Sprint%201/I001-01-watcher-status-taxonomy.md) |
-| I001-02 | 設定頁監聽狀態顯示 | Planned | [Task doc](./sprints/Sprint%201/I001-02-settings-watcher-status.md) |
+| I001-02 | 設定頁監聽狀態顯示 | Done | [Task doc](./sprints/Sprint%201/I001-02-settings-watcher-status.md) |
 | I002-01 | BD 管理資訊架構 | Done | [Task doc](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
 | I008-01 | Profile build 遷移語意 | Done | [Task doc](./sprints/Sprint%201/I008-01-profile-build-migration-semantics.md) |
 

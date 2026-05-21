@@ -38,6 +38,7 @@ export default function App() {
     flaskReminderConfigs,
     gemReminderConfigs,
     watcherStatus,
+    watcherStatusView,
     error,
     processStats,
     collectionTasksRevision,
@@ -153,7 +154,6 @@ export default function App() {
   };
 
   const showOverlayToolbar = !settingsOpen;
-  const watcherRunning = watcherStatus.state === "running";
   const showReminders = !settingsOpen && reminders.length > 0;
   const characterAscendency = buildInfo?.character?.ascendancies.find(Boolean);
 
@@ -235,8 +235,7 @@ export default function App() {
             <SettingsPanel
               settings={settings}
               buildFiles={buildFiles}
-              watcherRunning={watcherRunning}
-              watcherStatusText={watcherStatus.message}
+              watcherStatusView={watcherStatusView}
               profilesState={profilesState}
               error={error}
               onSave={(next) => {

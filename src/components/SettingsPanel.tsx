@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { detectClientTxt } from "../api/tauri";
+import type { WatcherStatusViewModel } from "../app/watcherStatusView";
 import type { AppSettings, ProfilesState } from "../types";
+import { WatcherStatusSection } from "./WatcherStatusSection";
 
 interface Props {
   settings: AppSettings;
   buildFiles: string[];
-  watcherRunning: boolean;
-  watcherStatusText: string;
+  watcherStatusView: WatcherStatusViewModel;
   profilesState: ProfilesState | null;
   error: string | null;
   onSave: (settings: AppSettings) => void;
@@ -27,8 +28,7 @@ function isSettingsDirty(draft: AppSettings, saved: AppSettings) {
 export function SettingsPanel({
   settings,
   buildFiles,
-  watcherRunning,
-  watcherStatusText,
+  watcherStatusView,
   profilesState,
   error,
   onSave,
@@ -157,11 +157,13 @@ export function SettingsPanel({
           <button type="button" onClick={detectPath}>
             自動偵測
           </button>
-          <span className={`status ${watcherRunning ? "ok" : ""}`}>
-            {watcherStatusText}
-          </span>
         </div>
         {detectMsg && <p className="msg">{detectMsg}</p>}
+        <WatcherStatusSection
+          viewModel={watcherStatusView}
+          savedClientTxtPath={settings.clientTxtPath}
+          draftClientTxtPath={draft.clientTxtPath}
+        />
 
         <label className="field">
           <span>Build 提示</span>
