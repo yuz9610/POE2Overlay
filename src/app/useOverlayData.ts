@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   listBuildFiles,
   listProfiles,
@@ -18,6 +18,7 @@ import {
   onWatcherStatus,
   reloadAreaHints,
   saveSettings as saveAppSettings,
+  setActiveProfileBuildFile,
   startBuildWatcher,
   startWatcher,
   stopBuildWatcher,
@@ -25,6 +26,10 @@ import {
   switchProfile as switchAppProfile,
 } from "../api/tauri";
 import { DEFAULT_SETTINGS, clampOpacity, shouldShowArea } from "./overlayState";
+import {
+  formatMissingBuildWarning,
+  resolveProfileBuildContext,
+} from "./profileBuild";
 import {
   deriveClientTxtHealth,
   deriveWatcherStatusView,
@@ -76,9 +81,39 @@ export function useOverlayData() {
   const [healthClockMs, setHealthClockMs] = useState(() => Date.now());
   const [lastClientLogAtMs, setLastClientLogAtMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [buildFileWarning, setBuildFileWarning] = useState<string | null>(null);
   const [collectionTasksRevision, setCollectionTasksRevision] = useState(0);
   const processStats = useDevProcessStats(settings.devMode);
   const syncAreaCompletions = useCollectionTaskSync(setLastArea);
+  const bootstrapDoneRef = useRef(false);
+  const lastAppliedBuildRef = useRef<string | null>(null);
+
+  const profileBuildContext = useMemo(
+    () =>
+      resolveProfileBuildContext(
+        profilesState?.activeBuildFile ?? "",
+        buildFiles,
+      ),
+    [profilesState?.activeBuildFile, buildFiles],
+  );
+
+  const applyEffectiveBuild = useCallback(async (effectiveBuildFile: string) => {
+    if (lastAppliedBuildRef.current === effectiveBuildFile) {
+      return;
+    }
+    lastAppliedBuildRef.current = effectiveBuildFile;
+    await reloadAreaHints(effectiveBuildFile);
+    if (!effectiveBuildFile) {
+      setBuildInfo(null);
+      return;
+    }
+    try {
+      const loaded = await loadBuildInfo(effectiveBuildFile);
+      setBuildInfo(loaded);
+    } catch {
+      setBuildInfo(null);
+    }
+  }, []);
 
   useEffect(() => {
     const unlisten = onWatcherStatus(setWatcherStatus);
@@ -120,19 +155,25 @@ export function useOverlayData() {
         const nextSettings = {
           ...DEFAULT_SETTINGS,
           ...loadedSettings,
-          buildFile:
-            loadedSettings.buildFile && builds.includes(loadedSettings.buildFile)
-              ? loadedSettings.buildFile
-              : "",
           opacity: clampOpacity(loadedSettings.opacity),
         };
-        await reloadAreaHints(nextSettings.buildFile);
+        const bootstrapBuild = resolveProfileBuildContext(
+          loadedProfiles.activeBuildFile,
+          builds,
+        );
+        await applyEffectiveBuild(bootstrapBuild.effectiveBuildFile);
         setBuildFiles(builds);
         setFlaskReminderConfigs(loadedFlaskReminders);
         setGemReminderConfigs(loadedGemReminders);
         setSettings(nextSettings);
         setCharacter(loadedCharacter);
         setProfilesState(loadedProfiles);
+        setBuildFileWarning(
+          bootstrapBuild.missingBuildFile
+            ? formatMissingBuildWarning(bootstrapBuild.missingBuildFile)
+            : null,
+        );
+        bootstrapDoneRef.current = true;
         if (nextSettings.clientTxtPath) {
           try {
             const initialArea = await startWatcher(
@@ -157,49 +198,42 @@ export function useOverlayData() {
         setWatcherStatus({ state: "stopped", message: String(e) });
       }
     })();
-  }, []);
+  }, [applyEffectiveBuild]);
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      if (!settings.buildFile) {
-        setBuildInfo(null);
-        return;
-      }
-      try {
-        const loaded = await loadBuildInfo(settings.buildFile);
-        if (!cancelled) {
-          setBuildInfo(loaded);
-        }
-      } catch {
-        if (!cancelled) {
-          setBuildInfo(null);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [settings.buildFile]);
+    if (!bootstrapDoneRef.current) {
+      return;
+    }
+    setBuildFileWarning(
+      profileBuildContext.missingBuildFile
+        ? formatMissingBuildWarning(profileBuildContext.missingBuildFile)
+        : null,
+    );
+    void applyEffectiveBuild(profileBuildContext.effectiveBuildFile);
+  }, [
+    applyEffectiveBuild,
+    profileBuildContext.effectiveBuildFile,
+    profileBuildContext.missingBuildFile,
+  ]);
 
   useEffect(() => {
-    void startBuildWatcher(settings.buildFile);
+    void startBuildWatcher(profileBuildContext.effectiveBuildFile);
     return () => {
       void stopBuildWatcher();
     };
-  }, [settings.buildFile]);
+  }, [profileBuildContext.effectiveBuildFile]);
 
   useEffect(() => {
     const unlistenBuildChanged = onBuildChanged((payload) => {
-      if (!payload.buildFile) {
-        setBuildInfo(null);
+      const activeBuildFile = profileBuildContext.activeBuildFile;
+      if (!activeBuildFile || payload.buildFile !== activeBuildFile) {
         return;
       }
       void (async () => {
         try {
           const [loaded] = await Promise.all([
-            loadBuildInfo(payload.buildFile),
-            reloadAreaHints(payload.buildFile),
+            loadBuildInfo(profileBuildContext.effectiveBuildFile),
+            reloadAreaHints(profileBuildContext.effectiveBuildFile),
           ]);
           setBuildInfo(loaded);
         } catch {
@@ -214,7 +248,10 @@ export function useOverlayData() {
       void unlistenBuildChanged.then((fn) => fn());
       void unlistenBuildFiles.then((fn) => fn());
     };
-  }, []);
+  }, [
+    profileBuildContext.activeBuildFile,
+    profileBuildContext.effectiveBuildFile,
+  ]);
 
   useEffect(() => {
     const unlisten = onAreaChanged((payload) => {
@@ -281,13 +318,23 @@ export function useOverlayData() {
     [syncAreaCompletions],
   );
 
+  const setProfileBuildFile = useCallback(async (buildFile: string) => {
+    lastAppliedBuildRef.current = null;
+    await setActiveProfileBuildFile(buildFile);
+    const nextProfiles = await listProfiles();
+    setProfilesState(nextProfiles);
+  }, []);
+
+  const dismissBuildFileWarning = useCallback(() => {
+    setBuildFileWarning(null);
+  }, []);
+
   const saveSettings = useCallback(async (next: AppSettings) => {
     setError(null);
     setWatcherStartError(null);
     const normalized = { ...next, opacity: clampOpacity(next.opacity) };
     try {
       await saveAppSettings(normalized);
-      await reloadAreaHints(normalized.buildFile);
       setBuildFiles(await listBuildFiles());
       setSettings(normalized);
       if (normalized.clientTxtPath) {
@@ -364,6 +411,7 @@ export function useOverlayData() {
     profilesState,
     clientLines,
     buildFiles,
+    buildFileWarning,
     flaskReminderConfigs,
     gemReminderConfigs,
     watcherStatus,
@@ -374,6 +422,8 @@ export function useOverlayData() {
     collectionTasksRevision,
     syncAreaCompletions,
     switchProfile,
+    setProfileBuildFile,
+    dismissBuildFileWarning,
     saveSettings,
   };
 }

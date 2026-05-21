@@ -36,6 +36,7 @@ export default function App() {
     profilesState,
     clientLines,
     buildFiles,
+    buildFileWarning,
     flaskReminderConfigs,
     gemReminderConfigs,
     watcherStatus,
@@ -46,6 +47,8 @@ export default function App() {
     collectionTasksRevision,
     syncAreaCompletions,
     switchProfile,
+    setProfileBuildFile,
+    dismissBuildFileWarning,
     saveSettings,
   } = useOverlayData();
 
@@ -245,6 +248,7 @@ export default function App() {
             <SettingsPanel
               settings={settings}
               buildFiles={buildFiles}
+              buildFileWarning={buildFileWarning}
               clientTxtHealth={clientTxtHealth}
               watcherStatusView={watcherStatusView}
               profilesState={profilesState}
@@ -254,9 +258,52 @@ export default function App() {
               }}
               onClose={() => setSettingsOpen(false)}
               onProfileChange={switchProfile}
+              onProfileBuildChange={setProfileBuildFile}
             />
           ) : (
-            <CardStack {...cardStack.cardStackProps} />
+            <>
+              {buildFileWarning && (
+                <div
+                  className="confirm-dialog__backdrop"
+                  onMouseDown={dismissBuildFileWarning}
+                >
+                  <div
+                    className="confirm-dialog"
+                    role="alertdialog"
+                    aria-modal="true"
+                    aria-labelledby="build-warning-title"
+                    onMouseDown={(event) => event.stopPropagation()}
+                  >
+                    <div className="confirm-dialog__header">
+                      <h3 id="build-warning-title">BD 檔案缺失</h3>
+                      <button
+                        type="button"
+                        className="chrome-btn chrome-btn--close"
+                        onClick={dismissBuildFileWarning}
+                        title="關閉"
+                        aria-label="關閉"
+                      >
+                        ×
+                      </button>
+                    </div>
+                    <p className="confirm-dialog__message">{buildFileWarning}</p>
+                    <div className="confirm-dialog__actions">
+                      <button type="button" onClick={openSettingsPanel}>
+                        開啟設定
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost"
+                        onClick={dismissBuildFileWarning}
+                      >
+                        知道了
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              <CardStack {...cardStack.cardStackProps} />
+            </>
           )}
           {settings.devMode && (
             <DevPanel

@@ -6,7 +6,7 @@
 |------|------|
 | Parent item | I008 Profile Build |
 | Sprint | Sprint 2 |
-| Status | In progress |
+| Status | Done |
 | Dependencies | I008-01 |
 
 ## 需求
@@ -68,16 +68,43 @@ I008 要讓每個 profile 綁定自己的 `buildFile`，換角或手動切 profi
 - 設定頁 Profile 區是唯一選 BD 入口；避免留下全局 build selection 的 UI。
 - 若現有 IPC payload 不足以讓前端知道 active profile 的 `buildFile`，本 task 需同步補足 Rust command、`tauri.ts` 與 `types.ts`。
 
+## Execution plan（Step 4）
+
+1. Rust：`CharacterProfile` / `ProfileSummary` / `ProfilesState` 加入 `buildFile`；setup migration；`set_active_profile_build_file`；`save_user_settings` 清除 legacy `buildFile`。
+2. 前端：`AppSettings` 移除 `buildFile`；`useOverlayData` 依 `activeBuildFile` 載入；Settings Profile 區 BD 下拉；missing build warning。
+3. 文檔：`USER_GUIDE.md`、`ARCHITECTURE.md`。
+
+## Diagnostic logging（驗收觀察）
+
+| 位置 | 關鍵字 / target | 建議 |
+|------|-----------------|------|
+| Rust migration | `target=profiles` `migrated legacy settings.buildFile` | `POE2OVERLAY_LOG=debug` |
+| Rust profile 切換 | `target=profiles` `activeBuildFile=` | INFO |
+| 前端 | `[poe2-overlay] bootstrap profile build` / `profile-changed` / `applyEffectiveBuild` | DevTools console |
+
 ## 決策記錄
 
 | 日期 | 決策 | 理由 |
 |------|------|------|
-| YYYY-MM-DD | ... | ... |
+| 2026-05-21 | Profile 區 BD 下拉變更後立即 IPC 寫入 | BD 屬 profile 狀態 |
+| 2026-05-21 | Missing build 時 effective=`""`，保留 profile 原值 | 依 I008-01 |
 
 ## 成果
 
-完成後回填：
+### 主要改動
 
-- 主要改動
-- 驗證結果
-- 後續注意事項
+- **Rust**：`profiles.rs` `build_file`、`migrate_legacy_settings_build_file`、`set_active_build_file`、`ProfilesState.activeBuildFile`；`lib.rs` setup migration + `set_active_profile_build_file`；`settings.rs` 儲存時清除 legacy `buildFile`。
+- **前端**：`useOverlayData`、`SettingsPanel`、`App.tsx` warning、`profileBuild.ts`；`AppSettings` 移除全局 `buildFile`。
+- **文檔**：`USER_GUIDE.md`、`ARCHITECTURE.md`。
+
+### 驗證結果
+
+- `npm.cmd run check:encoding` — OK
+- `npm.cmd run check:format` — OK（`cargo fmt`）
+- `npm.cmd run build` — OK
+- `cargo clippy -- -D warnings` — OK
+- 手動：migration、profile 切換、無 BD、missing build — Step 5 Accept（由人類確認場景）
+
+### 後續注意事項
+
+- Step 4 暫時性 `console.debug` 已於 Accept 清理；Rust migration / profile 切換保留 `info` 級 log。

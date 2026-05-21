@@ -98,7 +98,7 @@ POE2Overlay/
 │   ├── build/*.json        # BD 配置
 │   ├── profile/*.json      # 每角色進度（git 通常忽略）
 │   ├── settings.example.json # 設定範例（複製為 settings.json）
-│   ├── settings.json       # 用戶設定（gitignore；路徑、BD、透明度）
+│   ├── settings.json       # 用戶設定（gitignore；路徑、透明度等；舊版 `buildFile` 已遷移至 profile）
 │   └── skills/、*.json     # 寶石、底材、詞綴靜態資料
 ├── docs/                   # 文檔
 └── scripts/                # 採集、編碼檢查、生成腳本
@@ -183,7 +183,7 @@ flowchart LR
 | 命令 | 用途 |
 |------|------|
 | `load_settings` / `save_settings` | 讀寫 `data/settings.json` |
-| `load_character` / `list_profiles` / `switch_profile` | 角色與 profile |
+| `load_character` / `list_profiles` / `switch_profile` / `set_active_profile_build_file` | 角色與 profile；`ProfilesState` 含 `activeBuildFile` |
 | `detect_client_txt` | 自動偵測 PoE2 日誌路徑 |
 | `list_build_files` / `load_build_info` | BD 列表與內容 |
 | `load_flask_reminders` / `load_gem_reminders` / `load_gem_data` | 靜態提醒與寶石資料 |
@@ -243,7 +243,7 @@ flowchart LR
 | `data/build/*.json` | `build_data.rs`、`area_hints.rs`（覆寫） | — 非 Catalog |
 | `data/settings.example.json` | 文件／範例 | — |
 | `data/settings.json` | `settings.rs` | —（gitignore） |
-| `data/profile/*.json` | `profiles.rs` | —（gitignore） |
+| `data/profile/*.json` | `profiles.rs` | 每角色 `buildFile`（`""` = 不用 BD）；舊 `settings.buildFile` 由 Rust 啟動 migration 移入 active profile 後清除 |
 
 `paths.rs` 解析順序：**exe 同級 `data/`**（portable；與 CWD 無關）→ **相對目前工作目錄** 的 `data`、`../data`、…（`cargo tauri dev` 從 repo 根執行時命中 `./data`）。啟動時若皆未找到，**`eprintln` 提示並 `exit(1)`**，不自動建立空目錄。應用 log 為 **`data/` 父目錄下的 `logs/overlay.log`**。
 

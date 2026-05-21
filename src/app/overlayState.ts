@@ -2,7 +2,6 @@ import type { AreaEvent, AppSettings } from "../types";
 
 export const DEFAULT_SETTINGS: AppSettings = {
   clientTxtPath: "",
-  buildFile: "",
   showWhenNoHint: true,
   opacity: 0.88,
   devMode: false,

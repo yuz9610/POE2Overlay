@@ -47,7 +47,6 @@ export type { FlaskReminderConfig, GemReminderConfig } from "./reminders/types";
 
 export interface AppSettings {
   clientTxtPath: string;
-  buildFile: string;
   showWhenNoHint: boolean;
   opacity: number;
   devMode: boolean;
@@ -170,11 +169,13 @@ export interface ProfileSummary {
   className: string;
   level: number;
   lastSeen: string;
+  buildFile: string;
   active: boolean;
 }
 
 export interface ProfilesState {
   activeProfileName: string;
+  activeBuildFile: string;
   profiles: ProfileSummary[];
 }
 

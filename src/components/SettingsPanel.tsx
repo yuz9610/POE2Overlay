@@ -10,6 +10,7 @@ import { WatcherStatusSection } from "./WatcherStatusSection";
 interface Props {
   settings: AppSettings;
   buildFiles: string[];
+  buildFileWarning: string | null;
   clientTxtHealth: ClientTxtHealthViewModel;
   watcherStatusView: WatcherStatusViewModel;
   profilesState: ProfilesState | null;
@@ -17,12 +18,12 @@ interface Props {
   onSave: (settings: AppSettings) => void;
   onClose: () => void;
   onProfileChange: (name: string) => Promise<void>;
+  onProfileBuildChange: (buildFile: string) => Promise<void>;
 }
 
 function isSettingsDirty(draft: AppSettings, saved: AppSettings) {
   return (
     draft.clientTxtPath !== saved.clientTxtPath ||
-    draft.buildFile !== saved.buildFile ||
     draft.showWhenNoHint !== saved.showWhenNoHint ||
     draft.devMode !== saved.devMode ||
     Math.round(draft.opacity * 100) !== Math.round(saved.opacity * 100)
@@ -32,6 +33,7 @@ function isSettingsDirty(draft: AppSettings, saved: AppSettings) {
 export function SettingsPanel({
   settings,
   buildFiles,
+  buildFileWarning,
   clientTxtHealth,
   watcherStatusView,
   profilesState,
@@ -39,11 +41,13 @@ export function SettingsPanel({
   onSave,
   onClose,
   onProfileChange,
+  onProfileBuildChange,
 }: Props) {
   const [draft, setDraft] = useState(settings);
   const [detectMsg, setDetectMsg] = useState<string | null>(null);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [switchingProfile, setSwitchingProfile] = useState(false);
+  const [savingBuildFile, setSavingBuildFile] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
@@ -51,6 +55,7 @@ export function SettingsPanel({
   }, [settings]);
 
   const dirty = isSettingsDirty(draft, settings);
+  const activeBuildFile = profilesState?.activeBuildFile ?? "";
 
   const requestClose = useCallback(() => {
     if (dirty) {
@@ -106,6 +111,21 @@ export function SettingsPanel({
     }
   };
 
+  const handleBuildChange = async (buildFile: string) => {
+    if (buildFile === activeBuildFile || savingBuildFile) {
+      return;
+    }
+    setProfileMsg(null);
+    setSavingBuildFile(true);
+    try {
+      await onProfileBuildChange(buildFile);
+    } catch (e) {
+      setProfileMsg(String(e));
+    } finally {
+      setSavingBuildFile(false);
+    }
+  };
+
   return (
     <div className="settings-panel">
       <div className="settings-panel__toolbar">
@@ -142,9 +162,33 @@ export function SettingsPanel({
             )}
           </select>
         </label>
+        <label className="field">
+          <span>Build 提示（此角色）</span>
+          <select
+            value={activeBuildFile}
+            disabled={
+              savingBuildFile ||
+              switchingProfile ||
+              !profilesState?.activeProfileName
+            }
+            onChange={(e) => void handleBuildChange(e.target.value)}
+          >
+            <option value="">不使用 BD</option>
+            {activeBuildFile && !buildFiles.includes(activeBuildFile) ? (
+              <option value={activeBuildFile}>{activeBuildFile}（檔案缺失）</option>
+            ) : null}
+            {buildFiles.map((file) => (
+              <option key={file} value={file}>
+                {file}
+              </option>
+            ))}
+          </select>
+        </label>
+        {buildFileWarning && <p className="error">{buildFileWarning}</p>}
         {profileMsg && <p className="error">{profileMsg}</p>}
         <p className="hint">
-          每個角色都有獨立的收集任務進度。Client.txt 偵測到其他角色時會自動切換；若該角色尚無 profile，會自動新建。
+          每個角色都有獨立的 BD 綁定與收集任務進度。Client.txt
+          偵測到其他角色時會自動切換 profile 並載入該角色的 BD；也可在此手動切換。
         </p>
 
         <label className="field">
@@ -170,23 +214,6 @@ export function SettingsPanel({
           savedClientTxtPath={settings.clientTxtPath}
           draftClientTxtPath={draft.clientTxtPath}
         />
-
-        <label className="field">
-          <span>Build 提示</span>
-          <select
-            value={draft.buildFile}
-            onChange={(e) =>
-              setDraft((d) => ({ ...d, buildFile: e.target.value }))
-            }
-          >
-            <option value="">不使用 build override</option>
-            {buildFiles.map((file) => (
-              <option key={file} value={file}>
-                {file}
-              </option>
-            ))}
-          </select>
-        </label>
 
         <label className="check">
           <input

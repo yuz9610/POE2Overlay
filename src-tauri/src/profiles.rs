@@ -27,6 +27,8 @@ pub struct CharacterProfile {
     pub dismissed_flask_levels: HashSet<u32>,
     #[serde(default)]
     pub dismissed_gem_skill_levels: HashSet<u32>,
+    #[serde(default)]
+    pub build_file: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -43,6 +45,7 @@ pub struct ProfileSummary {
     pub class_name: String,
     pub level: u32,
     pub last_seen: String,
+    pub build_file: String,
     pub active: bool,
 }
 
@@ -50,6 +53,7 @@ pub struct ProfileSummary {
 #[serde(rename_all = "camelCase")]
 pub struct ProfilesState {
     pub active_profile_name: String,
+    pub active_build_file: String,
     pub profiles: Vec<ProfileSummary>,
 }
 
@@ -163,6 +167,85 @@ impl ProfilesStore {
         self.profiles.get(&self.active_profile_name)
     }
 
+    pub fn active_build_file(&self) -> String {
+        self.active_profile()
+            .map(|profile| profile.build_file.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn migrate_legacy_settings_build_file(&mut self, legacy_build_file: &str) -> bool {
+        let legacy = legacy_build_file.trim();
+        if legacy.is_empty() {
+            return false;
+        }
+        if self.active_profile_name.is_empty() {
+            log::debug!(
+                target: "profiles",
+                "skip settings.buildFile migration: no active profile (legacy={legacy})"
+            );
+            return false;
+        }
+
+        let Some(profile) = self.profiles.get_mut(&self.active_profile_name) else {
+            log::warn!(
+                target: "profiles",
+                "skip settings.buildFile migration: active profile missing (legacy={legacy})"
+            );
+            return false;
+        };
+
+        if !profile.build_file.trim().is_empty() {
+            log::info!(
+                target: "profiles",
+                "ignore legacy settings.buildFile={legacy}; active profile {} already has buildFile={}",
+                self.active_profile_name,
+                profile.build_file
+            );
+            return false;
+        }
+
+        profile.build_file = legacy.to_string();
+        log::info!(
+            target: "profiles",
+            "migrated legacy settings.buildFile={legacy} to active profile {}",
+            self.active_profile_name
+        );
+        if let Err(error) = self.save() {
+            log::warn!(target: "profiles", "save after buildFile migration failed: {error}");
+        }
+        true
+    }
+
+    pub fn set_active_build_file(&mut self, build_file: &str) -> Result<(), String> {
+        if self.active_profile_name.is_empty() {
+            return Err("尚未選擇角色 profile。".into());
+        }
+
+        let normalized = build_file.trim().to_string();
+        {
+            let profile = self
+                .profiles
+                .get_mut(&self.active_profile_name)
+                .ok_or_else(|| "目前 profile 不存在。".to_string())?;
+            if profile.build_file == normalized {
+                log::debug!(
+                    target: "profiles",
+                    "active profile buildFile unchanged: {}",
+                    normalized
+                );
+                return Ok(());
+            }
+            profile.build_file = normalized.clone();
+        }
+
+        log::info!(
+            target: "profiles",
+            "set active profile {} buildFile={normalized}",
+            self.active_profile_name
+        );
+        self.save()
+    }
+
     pub fn list_state(&self) -> ProfilesState {
         let mut profiles: Vec<ProfileSummary> = self
             .profiles
@@ -172,12 +255,14 @@ impl ProfilesStore {
                 class_name: profile.class_name.clone(),
                 level: profile.level,
                 last_seen: profile.last_seen.clone(),
+                build_file: profile.build_file.clone(),
                 active: profile.name == self.active_profile_name,
             })
             .collect();
         profiles.sort_by(|a, b| a.name.cmp(&b.name));
         ProfilesState {
             active_profile_name: self.active_profile_name.clone(),
+            active_build_file: self.active_build_file(),
             profiles,
         }
     }
@@ -249,6 +334,7 @@ impl ProfilesStore {
                 completed_collection_tasks: HashSet::new(),
                 dismissed_flask_levels: HashSet::new(),
                 dismissed_gem_skill_levels: HashSet::new(),
+                build_file: String::new(),
             });
 
         if is_new_profile || update_active_fields {

@@ -10,7 +10,7 @@ use crate::paths;
 pub struct AppSettings {
     #[serde(default)]
     pub client_txt_path: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub build_file: String,
     #[serde(default = "default_true")]
     pub show_when_no_hint: bool,
@@ -79,6 +79,7 @@ pub fn save(settings: &AppSettings) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub fn save_user_settings(mut settings: AppSettings) -> Result<(), Box<dyn std::error::Error>> {
+    settings.build_file.clear();
     settings.window_state = load().ok().and_then(|existing| existing.window_state);
     save(&settings)
 }

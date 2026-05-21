@@ -61,6 +61,10 @@ export function switchProfile(name: string) {
   return invoke("switch_profile", { name });
 }
 
+export function setActiveProfileBuildFile(buildFile: string) {
+  return invoke("set_active_profile_build_file", { buildFile });
+}
+
 export function detectClientTxt() {
   return invoke<string | null>("detect_client_txt");
 }

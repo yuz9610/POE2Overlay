@@ -88,7 +88,7 @@
 | I004-04 | I004 | Passives 範例資料 | Unscheduled | Unscheduled | I004-01 | 補至少一份 build 的 `passives[]` 示例，供 UI 與驗證使用；範例資料可先補，但完整驗收需等 I004-03 能渲染後完成 |
 | I004-05 | I004 | Passives 驗證規則 | Unscheduled | Unscheduled | I004-01, I013-01 | 在資料驗證腳本中加入天賦段落檢查。 |
 | I008-01 | I008 | Profile build 遷移語意 | Sprint 1 | Done | 無 | Task doc: [I008-01 Profile build migration semantics](./sprints/Sprint%201/I008-01-profile-build-migration-semantics.md) |
-| I008-02 | I008 | Profile build schema、切換與設定 UI | Sprint 2 | In progress | I008-01 | Task doc: [I008-02 Profile build schema switching settings UI](./sprints/Sprint%202/I008-02-profile-build-schema-switching-settings-ui.md)。單一後續 task：擴 profile `buildFile` schema、Rust/TS 型別與 IPC payload；舊 `settings.buildFile` migration；換角或手動切 profile 時載入對應 build 並 reload area hints；設定頁 Profile 區作為唯一選 BD 入口；同步 `USER_GUIDE.md`、`ARCHITECTURE.md` 與 migration note。 |
+| I008-02 | I008 | Profile build schema、切換與設定 UI | Sprint 2 | Done | I008-01 | Task doc: [I008-02 Profile build schema switching settings UI](./sprints/Sprint%202/I008-02-profile-build-schema-switching-settings-ui.md)。單一後續 task：擴 profile `buildFile` schema、Rust/TS 型別與 IPC payload；舊 `settings.buildFile` migration；換角或手動切 profile 時載入對應 build 並 reload area hints；設定頁 Profile 區作為唯一選 BD 入口；同步 `USER_GUIDE.md`、`ARCHITECTURE.md` 與 migration note。 |
 | I009-01 | I009 | 浮球換區 hint | Unscheduled | Unscheduled | 無 | 單一 task：定義 enabled、duration、是否包含 BD `extraHints`、完整 overlay 展開時抑制 toast；新增 settings schema/UI；`isCompact` 時收到 `area-changed` 短暫彈出 hint；定義無 hint 與 `showWhenNoHint` 行為；同步玩家與架構文檔。 |
 | I010-01 | I010 | Overlay 熱鍵 | Sprint 2 | In progress | 無 | Task doc: [I010-01 Overlay hotkey](./sprints/Sprint%202/I010-01-overlay-hotkey.md)。單一 task：在實作前先於 task doc 決定 window-focused 或 global shortcut；實作快速顯示、隱藏或恢復 overlay；若採 global shortcut，包含 Tauri capability / Rust 註冊 / 設定項；同步 `USER_GUIDE.md` 與必要的 `ARCHITECTURE.md`。 |
 | I011-01 | I011 | 區域資料補全範圍切分 | Unscheduled | Unscheduled | I013-01 | 決定按 Act、終局或資料類型分批；定義抽樣驗證方式 |
@@ -151,7 +151,7 @@ Sprint 2 目標：收斂 Sprint 1 已開始的 foundation——讓 Overlay 的 p
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
 | I002-02 | BD Manager 雙 binary 與 dev 同啟 | In progress | [Task doc](./sprints/Sprint%202/I002-02-bd-manager-dual-binary-dev.md) |
-| I008-02 | Profile build schema、切換與設定 UI | In progress | [Task doc](./sprints/Sprint%202/I008-02-profile-build-schema-switching-settings-ui.md) |
+| I008-02 | Profile build schema、切換與設定 UI | Done | [Task doc](./sprints/Sprint%202/I008-02-profile-build-schema-switching-settings-ui.md) |
 | I001-03 | Client.txt 健康狀態指示器與診斷簡化 | Done | [Task doc](./sprints/Sprint%202/I001-03-client-txt-health-indicator.md) |
 | I010-01 | Overlay 熱鍵 | In progress | [Task doc](./sprints/Sprint%202/I010-01-overlay-hotkey.md) |
 

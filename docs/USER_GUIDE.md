@@ -35,7 +35,7 @@ PoE2 Area Overlay 是一個 **疊在遊戲上的透明視窗**。它讀取遊戲
 2. 按 **F10** 或點頂部 **⚙** 打開設定。
 3. 在 **Client.txt 路徑** 旁點 **自動偵測**，或手動填入日誌路徑（通常在 `Path of Exile 2/logs/Client.txt`）。
 4. 確認頂部 **Client.txt 狀態燈** 為綠色或黃色；若為紅色，點擊燈號或開啟設定，依 **Client.txt 連線狀態** 區塊的建議修正。
-5. （可選）在 **Build 提示** 下拉選單選一個 BD 檔；不選則只顯示區域提示，不顯示裝備／技能卡片。
+5. （可選）在 **角色 Profile** 區的 **Build 提示（此角色）** 選一個 BD 檔；不選則只顯示區域提示，不顯示裝備／技能卡片。BD 綁定保存在該角色的 profile，換角會自動切換。
 6. 調整 **透明度**，儲存後關閉設定。
 
 ### 3. 進入遊戲
@@ -256,14 +256,16 @@ Client.txt 偵測到新角色會自動切 profile；也可在設定中手動切�
 | 項目 | 作用 |
 |------|------|
 | **角色 Profile** | 切換要查看／編輯收集任務進度的角色；通常自動跟隨日誌 |
+| **Build 提示（此角色）** | 為**目前 profile** 選 `data/build/` 下的 BD；選「不使用 BD」則無 Build 卡片、無 BD 區域覆寫；換角會載入該角色的 BD |
 | **Client.txt 路徑** | 日誌檔位置；**自動偵測** 可嘗試搜尋預設路徑 |
 | **Client.txt 連線狀態** | 顯示連線是否正常與可行動原因；正常時極簡，有問題時顯示建議；見下方說明 |
-| **Build 提示** | 選 `data/build/` 下的 BD；選「不使用 build override」則無 Build 卡片、無 BD 區域覆寫 |
 | **未配置提示時也顯示區域名** | 關閉時，沒有 hint／extraHint 的區域可能不弹出卡片 |
 | **Dev 模式** | 在視窗底部顯示最新 `Client.txt` 原文，方便除錯 |
 | **透明度** | 20%–100%，影響卡片背景透明度 |
 
-關閉設定時若有未儲存變更，會詢問是否儲存。
+關閉設定時若有未儲存變更，會詢問是否儲存（僅 Client.txt 路徑、透明度等全局設定；**BD 選擇**儲存於 profile，變更後立即生效）。
+
+**舊版 migration**：若你曾使用全局 **Build 提示**（存在 `settings.json` 的 `buildFile`），首次啟動新版 overlay 時，Rust 會在 active profile 的 BD 為空時自動移入該值，並從 `settings.json` 清除舊欄位。之後每個角色各自維護 `data/profile/<角色>.json` 的 `buildFile`。
 
 ### Client.txt 連線狀態
 
@@ -299,7 +301,7 @@ Client.txt 偵測到新角色會自動切 profile；也可在設定中手動切�
 | 你看到的內容 | 資料來源 |
 |--------------|----------|
 | 區域提示、獎勵、收集任務 | `data/areas.json`（社群／作者維護） |
-| BD 裝備／技能／轉換 | 設定中選的 `data/build/*.json` |
+| BD 裝備／技能／轉換 | 目前 profile 的 `buildFile` 對應 `data/build/*.json` |
 | BD 額外區域一句話 | 同上 Build 檔的 `extraHints` |
 | 藥劑提醒 | `data/flask_reminders.json` |
 | 技能 gem 等級提醒 | `data/gem_reminders.json` |
@@ -316,7 +318,9 @@ Client.txt 偵測到新角色會自動切 profile；也可在設定中手動切�
 | 現象 | 可能原因 |
 |------|----------|
 | 完全沒有卡片 | 未開寫入日誌；路徑錯誤；尚未進圖觸發區域切換 |
-| 只有區域、沒有 Build 卡片 | 設定未選 Build 檔 |
+| 只有區域、沒有 Build 卡片 | 目前 profile 未選 BD |
+| 啟動後提示 BD 檔案缺失 | profile 仍保留原檔名；補回 `data/build/` 檔案或於設定重新選擇 |
+| 換角後 Build 卡片變了 | 正常；每個 profile 有獨立 BD 綁定 |
 | 區域名對但提示不對 | `areas.json` 未配置該區；或 Build 的 `extraHints` 名稱與遊戲不一致 |
 | 技能顯示英文 | `data/skills` 缺資料或 gem 名拼寫與 slug 不符（屬資料問題） |
 | 裝備 tier 空白 | 詞綴 family 或底材名與 poe2db 資料不匹配 |

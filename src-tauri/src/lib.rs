@@ -125,6 +125,11 @@ fn switch_profile(app: AppHandle, state: State<AppState>, name: String) -> Resul
         let mut profiles = state.profiles.lock().map_err(|e| e.to_string())?;
         profiles.switch_profile(&name)?;
         emit_profile_changed(&app, &profiles);
+        log::debug!(
+            target: "profiles",
+            "switched active buildFile={}",
+            profiles.active_build_file()
+        );
     }
     if let Some(character) = state
         .profiles
@@ -135,6 +140,21 @@ fn switch_profile(app: AppHandle, state: State<AppState>, name: String) -> Resul
         let _ = app.emit("character-changed", character);
     }
     let _ = app.emit("collection-tasks-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn set_active_profile_build_file(
+    app: AppHandle,
+    state: State<AppState>,
+    build_file: String,
+) -> Result<(), String> {
+    log::info!(target: "profiles", "set active profile build_file={build_file}");
+    {
+        let mut profiles = state.profiles.lock().map_err(|e| e.to_string())?;
+        profiles.set_active_build_file(&build_file)?;
+        emit_profile_changed(&app, &profiles);
+    }
     Ok(())
 }
 
@@ -485,6 +505,7 @@ pub fn run() {
             load_character,
             list_profiles,
             switch_profile,
+            set_active_profile_build_file,
             detect_client_txt,
             list_build_files,
             load_build_info,
@@ -536,6 +557,28 @@ pub fn run() {
                 let hints = state.hints.lock().map_err(|e| e.to_string())?.clone();
                 *state.profiles.lock().map_err(|e| e.to_string())? =
                     ProfilesStore::load(profile_dir);
+                if let Ok(mut settings) = settings::load() {
+                    if !settings.build_file.trim().is_empty() {
+                        let legacy = settings.build_file.clone();
+                        {
+                            let mut profiles = state.profiles.lock().map_err(|e| e.to_string())?;
+                            let migrated = profiles.migrate_legacy_settings_build_file(&legacy);
+                            log::debug!(
+                                target: "profiles",
+                                "legacy settings.buildFile migration applied={migrated}"
+                            );
+                        }
+                        settings.build_file.clear();
+                        if let Err(error) = settings::save(&settings) {
+                            log::warn!(
+                                target: "settings",
+                                "failed to clear legacy settings.buildFile: {error}"
+                            );
+                        } else {
+                            log::info!(target: "settings", "cleared legacy settings.buildFile");
+                        }
+                    }
+                }
                 state
                     .collection_tasks
                     .lock()
@@ -545,9 +588,10 @@ pub fn run() {
                 let profiles_state = profiles.list_state();
                 log::info!(
                     target: "profiles",
-                    "loaded {} profile(s), active={}",
+                    "loaded {} profile(s), active={}, activeBuildFile={}",
                     profiles_state.profiles.len(),
-                    profiles_state.active_profile_name
+                    profiles_state.active_profile_name,
+                    profiles_state.active_build_file
                 );
                 emit_profile_changed(app.handle(), &profiles);
             }
