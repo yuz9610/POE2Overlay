@@ -31,6 +31,11 @@ export interface ClientLogEvent {
   timestamp: string;
 }
 
+/** One newly tailed Client.txt line (any content); used for health staleness. */
+export interface ClientTxtActivity {
+  timestamp: string;
+}
+
 export interface CharacterInfo {
   name: string;
   className: string;

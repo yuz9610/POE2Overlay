@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { detectClientTxt } from "../api/tauri";
-import type { WatcherStatusViewModel } from "../app/watcherStatusView";
+import type {
+  ClientTxtHealthViewModel,
+  WatcherStatusViewModel,
+} from "../app/watcherStatusView";
 import type { AppSettings, ProfilesState } from "../types";
 import { WatcherStatusSection } from "./WatcherStatusSection";
 
 interface Props {
   settings: AppSettings;
   buildFiles: string[];
+  clientTxtHealth: ClientTxtHealthViewModel;
   watcherStatusView: WatcherStatusViewModel;
   profilesState: ProfilesState | null;
   error: string | null;
@@ -28,6 +32,7 @@ function isSettingsDirty(draft: AppSettings, saved: AppSettings) {
 export function SettingsPanel({
   settings,
   buildFiles,
+  clientTxtHealth,
   watcherStatusView,
   profilesState,
   error,
@@ -160,6 +165,7 @@ export function SettingsPanel({
         </div>
         {detectMsg && <p className="msg">{detectMsg}</p>}
         <WatcherStatusSection
+          health={clientTxtHealth}
           viewModel={watcherStatusView}
           savedClientTxtPath={settings.clientTxtPath}
           draftClientTxtPath={draft.clientTxtPath}

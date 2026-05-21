@@ -9,7 +9,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 use crate::area_hints::{AreaEvent, AreaHints};
-use crate::client_log::{CharacterInfo, ClientLogEvent};
+use crate::client_log::{CharacterInfo, ClientLogEvent, ClientTxtActivity};
 use crate::collection_tasks::CollectionTaskTracker;
 use crate::log_parser::{
     latest_area_snapshot_from_lines, latest_character_level_from_lines, parse_character_level,
@@ -226,6 +226,12 @@ impl LogWatcher {
                         }
                         for line in lines {
                             let timestamp = Local::now().to_rfc3339();
+                            let _ = app.emit(
+                                "client-txt-activity",
+                                ClientTxtActivity {
+                                    timestamp: timestamp.clone(),
+                                },
+                            );
                             if emit_client_lines {
                                 let log_payload = ClientLogEvent {
                                     line: line.clone(),

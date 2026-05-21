@@ -76,7 +76,7 @@
 |----|----------|------|--------|--------|--------------|-------|
 | I001-01 | I001 | Watcher 狀態與錯誤 taxonomy | Sprint 1 | Done | 無 | Task doc: [I001-01 Watcher status taxonomy](./sprints/Sprint%201/I001-01-watcher-status-taxonomy.md) |
 | I001-02 | I001 | 設定頁監聽狀態顯示 | Sprint 1 | Done | I001-01 | Task doc: [I001-02 Settings watcher status](./sprints/Sprint%201/I001-02-settings-watcher-status.md)。已完成第一版；依最新產品方向重新評估後，不 rollback，但後續需簡化 UI 與文案。 |
-| I001-03 | I001 | Client.txt 健康狀態指示器與診斷簡化 | Sprint 2 | In progress | I001-01, I001-02 | Task doc: [I001-03 Client.txt health indicator](./sprints/Sprint%202/I001-03-client-txt-health-indicator.md)。單一後續 task：Overlay header 左上角紅／黃／綠 indicator；紅色點擊開啟設定頁診斷；設定頁正常狀態極簡、有問題時只顯示可行動原因；最近事件降噪；同步 `USER_GUIDE.md` 與必要的 `ARCHITECTURE.md`。 |
+| I001-03 | I001 | Client.txt 健康狀態指示器與診斷簡化 | Sprint 2 | Done | I001-01, I001-02 | Task doc: [I001-03 Client.txt health indicator](./sprints/Sprint%202/I001-03-client-txt-health-indicator.md)。單一後續 task：Overlay header 左上角紅／黃／綠 indicator；紅色點擊開啟設定頁診斷；設定頁正常狀態極簡、有問題時只顯示可行動原因；最近事件降噪；同步 `USER_GUIDE.md` 與必要的 `ARCHITECTURE.md`。 |
 | I002-01 | I002 | BD 管理資訊架構 | Sprint 1 | Done | 無 | Task doc: [I002-01 BD management IA](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
 | I002-02 | I002 | BD Manager 雙 binary 與 dev 同啟 | Sprint 2 | In progress | I002-01 | Task doc: [I002-02 BD Manager dual binary and dev startup](./sprints/Sprint%202/I002-02-bd-manager-dual-binary-dev.md)。第二 exe（如 `poe2-bd-manager`）、一般視窗配置、Vite 入口；`npm run tauri -- dev` 同時啟動 overlay + manager |
 | I002-03 | I002 | BD 列表界面 | Unscheduled | Unscheduled | I002-02 | 瀏覽所有 build 縮略；不含 active build 選擇 |
@@ -152,7 +152,7 @@ Sprint 2 目標：收斂 Sprint 1 已開始的 foundation——讓 Overlay 的 p
 |----|------|----------|-------|
 | I002-02 | BD Manager 雙 binary 與 dev 同啟 | In progress | [Task doc](./sprints/Sprint%202/I002-02-bd-manager-dual-binary-dev.md) |
 | I008-02 | Profile build schema、切換與設定 UI | In progress | [Task doc](./sprints/Sprint%202/I008-02-profile-build-schema-switching-settings-ui.md) |
-| I001-03 | Client.txt 健康狀態指示器與診斷簡化 | In progress | [Task doc](./sprints/Sprint%202/I001-03-client-txt-health-indicator.md) |
+| I001-03 | Client.txt 健康狀態指示器與診斷簡化 | Done | [Task doc](./sprints/Sprint%202/I001-03-client-txt-health-indicator.md) |
 | I010-01 | Overlay 熱鍵 | In progress | [Task doc](./sprints/Sprint%202/I010-01-overlay-hotkey.md) |
 
 本 sprint 刻意不包含：I002-03～I002-05（等 I002-02）、I013-01、I004/I011/I012 多數資料驗證依賴項、I026-01（依賴 I001-03 與 I008-02）、I009-01。

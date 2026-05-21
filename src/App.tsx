@@ -9,6 +9,7 @@ import {
 } from "./api/tauri";
 import { clampOpacity, useOverlayData } from "./app/useOverlayData";
 import { CardStack, useCardStack } from "./cards";
+import { ClientTxtHealthIndicator } from "./components/ClientTxtHealthIndicator";
 import { DevPanel } from "./components/DevPanel";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { WindowControls } from "./components/WindowControls";
@@ -39,6 +40,7 @@ export default function App() {
     gemReminderConfigs,
     watcherStatus,
     watcherStatusView,
+    clientTxtHealth,
     error,
     processStats,
     collectionTasksRevision,
@@ -180,14 +182,22 @@ export default function App() {
         <>
           {showOverlayToolbar && (
             <div className="overflow-menu-bar">
-              {character && (
-                <div className="overflow-menu-bar__character">
-                  <strong>{character.name}</strong>
-                  <span>{character.className}</span>
-                  {characterAscendency && <span>{characterAscendency}</span>}
-                  <span>Lv {character.level}</span>
-                </div>
-              )}
+              <div className="overflow-menu-bar__leading">
+                <ClientTxtHealthIndicator
+                  health={clientTxtHealth}
+                  onOpenDiagnostics={
+                    clientTxtHealth.isActionRequired ? openSettingsPanel : undefined
+                  }
+                />
+                {character && (
+                  <div className="overflow-menu-bar__character">
+                    <strong>{character.name}</strong>
+                    <span>{character.className}</span>
+                    {characterAscendency && <span>{characterAscendency}</span>}
+                    <span>Lv {character.level}</span>
+                  </div>
+                )}
+              </div>
               <div className="overflow-menu-bar__actions">
                 <button
                   type="button"
@@ -235,6 +245,7 @@ export default function App() {
             <SettingsPanel
               settings={settings}
               buildFiles={buildFiles}
+              clientTxtHealth={clientTxtHealth}
               watcherStatusView={watcherStatusView}
               profilesState={profilesState}
               error={error}

@@ -17,6 +17,7 @@ import type {
   BuildInfo,
   CharacterInfo,
   ClientLogEvent,
+  ClientTxtActivity,
   DismissedReminders,
   FlaskReminderConfig,
   GemReminderConfig,
@@ -177,6 +178,12 @@ export function onProfileChanged(callback: (profiles: ProfilesState) => void) {
 
 export function onClientLogLine(callback: (line: ClientLogEvent) => void) {
   return listen<ClientLogEvent>("client-log-line", (event) =>
+    callback(event.payload),
+  );
+}
+
+export function onClientTxtActivity(callback: (activity: ClientTxtActivity) => void) {
+  return listen<ClientTxtActivity>("client-txt-activity", (event) =>
     callback(event.payload),
   );
 }

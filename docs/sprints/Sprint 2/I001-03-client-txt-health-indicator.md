@@ -6,7 +6,7 @@
 |------|------|
 | Parent item | I001 Client.txt 連線健康狀態 |
 | Sprint | Sprint 2 |
-| Status | In progress |
+| Status | Done |
 | Dependencies | I001-01, I001-02 |
 
 ## 需求
@@ -53,29 +53,67 @@ I001 要讓使用者在首次啟動與日常使用時，一眼知道 `Client.txt
 - `docs/USER_GUIDE.md`
 - 必要時 `docs/ARCHITECTURE.md`
 - 本 task doc
-- 若只改 presentation 且不改 IPC，IPC 表不需更新。
+- `docs/ARCHITECTURE.md` IPC 表（新增 `client-txt-activity` 事件）。
 
 ## Dependencies
 
 - [I001-01 Watcher 狀態與錯誤 taxonomy](../Sprint%201/I001-01-watcher-status-taxonomy.md) 已完成：已定義 watcher 狀態 taxonomy、UI label、severity 與建議行動。
 - [I001-02 設定頁監聽狀態顯示](../Sprint%201/I001-02-settings-watcher-status.md) 已完成：設定頁第一版監聽狀態顯示與 `watcherStatusView` derived state。
 
-## 實作要點
+## Execution plan
 
-- 優先重用 `watcherStatusView.ts`，在 presentation layer 簡化，而不是新增平行 taxonomy。
-- Indicator 應是日常狀態入口，不取代設定頁完整修復操作。
-- 文案以玩家可行動原因為主。
+1. 在 `watcherStatusView.ts` 新增 `deriveClientTxtHealth`，由既有 `WatcherStatusViewModel` 映射為 `healthy` / `idle` / `problem` 與玩家文案；不修改內部 taxonomy 推導。
+2. `useOverlayData` export `clientTxtHealth`。
+3. 新增 `ClientTxtHealthIndicator`，置於 `overflow-menu-bar` 左側；紅燈可點擊開設定。
+4. 簡化 `WatcherStatusSection`：healthy 極簡、idle 簡短、problem 顯示可行動原因；移除路徑重複、footnote、timestamp。
+5. 更新 `styles.css`、`USER_GUIDE.md`、`ARCHITECTURE.md`。
+6. 跑 check:encoding、check:format、build。
 
 ## 決策記錄
 
 | 日期 | 決策 | 理由 |
 |------|------|------|
-| YYYY-MM-DD | ... | ... |
+| 2026-05-21 | 紅／黃／綠映射：`running`→綠、`waitingForEvent`→黃、其餘→紅 | 與 I001-02 重新評估一致 |
+| 2026-05-21 | 僅紅燈可點擊開設定 | task scope：有問題時才需診斷入口 |
+| 2026-05-21 | 黃／綠 tooltip 含 label + 建議，不可點 | 日常狀態不需打開設定 |
+| 2026-05-21 | problem 文案保留 stopped / retrying 區分 | 對應不同建議行動 |
+| 2026-05-21 | idle 只顯示「尚未讀到…」，無 timestamp | 降噪最近事件 |
+| 2026-05-21 | `stopped` 但有 session 事件時推導為 `running` | 修正 watcher-status 事件在 listener 註冊前遺失導致紅燈誤判 |
+| 2026-05-21 | `startWatcher` 成功後前端同步設為 `running` | 與 Rust emit 互補，避免初始 `stopped` 卡住 |
+| 2026-05-21 | 黃／綠依 **60s 內新 tailed 日誌行**（`client-txt-activity`），非區域／角色事件時間 | 符合「任何新 log」語意；冷啟動舊事件不得單獨維持綠燈 |
+| 2026-05-21 | 僅 `clientLogFreshness === "fresh"` 顯示綠燈 | 修正冷啟動有 session 事件但無新 tail 行時誤綠 |
 
 ## 成果
 
-完成後回填：
+### 主要改動
 
-- 主要改動
-- 驗證結果
-- 後續注意事項
+- **`src/app/watcherStatusView.ts`**：`deriveClientTxtHealth()`、`CLIENT_TXT_LOG_STALE_MS`（60s）、`clientLogFreshness`。
+- **`src/app/useOverlayData.ts`**：`clientTxtHealth`、`lastClientLogAtMs`、`onClientTxtActivity`、健康時鐘 tick。
+- **`src-tauri/src/watcher.rs`**、**`client_log.rs`**：每行新 tail emit `client-txt-activity`。
+- **`src/api/tauri.ts`**、**`src/types.ts`**：`ClientTxtActivity`、`onClientTxtActivity`。
+- **`src/components/ClientTxtHealthIndicator.tsx`**（新）：header 狀態燈；紅燈 button 開設定。
+- **`src/App.tsx`**：`overflow-menu-bar__leading` 整合 indicator；`SettingsPanel` 傳入 `clientTxtHealth`。
+- **`src/components/WatcherStatusSection.tsx`**：依 health level 三態簡化診斷 UI。
+- **`src/components/SettingsPanel.tsx`**：傳遞 `clientTxtHealth`。
+- **`src/styles.css`**：`.client-txt-health*`、`.overflow-menu-bar__leading`、`.watcher-status--healthy/idle/problem`。
+- **`docs/USER_GUIDE.md`**：頂部狀態燈、連線狀態說明。
+- **`docs/ARCHITECTURE.md`**：前端狀態表更新。
+
+### 驗證結果
+
+- `npm.cmd run check:encoding` — 通過（183 files）
+- `npm.cmd run check:format` — 通過
+- `npm.cmd run build` — 通過
+- 手動驗證 — **2026-05-21 驗收通過**（人類 confirm）：紅／黃／綠、紅燈開設定、60s 無新 log 變黃、有新 log 回綠。
+
+## 驗收（Step 5）
+
+| 項目 | 結果 |
+|------|------|
+| 決策 | **Accept**（人類 confirm 驗收成功） |
+| 日期 | 2026-05-21 |
+| 備註 | 驗收過程修正「冷啟動有區域事件仍綠燈」；黃燈改為依任意新 tailed 日誌行 + 60s 過期 |
+
+### 後續注意事項
+
+- I026-01 首次啟動 wizard 可重用 `clientTxtHealth` 與設定頁診斷區塊。

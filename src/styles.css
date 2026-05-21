@@ -165,6 +165,54 @@ body {
   backdrop-filter: blur(6px);
 }
 
+.overflow-menu-bar__leading {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.client-txt-health {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.client-txt-health--actionable {
+  cursor: pointer;
+  border-radius: 999px;
+}
+
+.client-txt-health--actionable:hover .client-txt-health__dot,
+.client-txt-health--actionable:focus-visible .client-txt-health__dot {
+  box-shadow: 0 0 0 2px rgba(240, 168, 168, 0.35);
+}
+
+.client-txt-health__dot {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.45);
+}
+
+.client-txt-health--healthy .client-txt-health__dot {
+  background: #8fd48f;
+}
+
+.client-txt-health--idle .client-txt-health__dot {
+  background: #e8c478;
+}
+
+.client-txt-health--problem .client-txt-health__dot {
+  background: #f0a8a8;
+}
+
 .overflow-menu-bar__character {
   display: flex;
   min-width: 0;
@@ -1267,6 +1315,18 @@ button.chrome-btn--expand-toggle.is-active {
   background: rgba(0, 0, 0, 0.18);
 }
 
+.watcher-status--problem {
+  border-color: rgba(232, 136, 136, 0.45);
+}
+
+.watcher-status--idle {
+  border-color: rgba(232, 196, 120, 0.45);
+}
+
+.watcher-status--healthy {
+  border-color: rgba(143, 212, 143, 0.45);
+}
+
 .watcher-status--error {
   border-color: rgba(232, 136, 136, 0.45);
 }
@@ -1284,7 +1344,16 @@ button.chrome-btn--expand-toggle.is-active {
 }
 
 .watcher-status__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 6px;
+}
+
+.watcher-status__title {
+  font-size: 12px;
+  color: #8a7a68;
 }
 
 .watcher-status__badge {
@@ -1294,51 +1363,38 @@ button.chrome-btn--expand-toggle.is-active {
   color: #e8dcc8;
 }
 
-.watcher-status--error .watcher-status__badge {
+.watcher-status--problem .watcher-status__badge {
   color: #f0a8a8;
 }
 
-.watcher-status--warning .watcher-status__badge {
+.watcher-status--idle .watcher-status__badge {
   color: #e8c478;
 }
 
-.watcher-status--info .watcher-status__badge {
-  color: #a8c8f0;
-}
-
-.watcher-status--ok .watcher-status__badge {
+.watcher-status--healthy .watcher-status__badge {
   color: #8fd48f;
 }
 
 .watcher-status__action,
 .watcher-status__detail,
-.watcher-status__path,
 .watcher-status__draft-hint,
 .watcher-status__event,
-.watcher-status__footnote {
+.watcher-status__summary,
+.watcher-status__event-empty {
   font-size: 12px;
   line-height: 1.45;
   margin: 6px 0 0;
   color: #a89880;
 }
 
+.watcher-status__summary {
+  margin-top: 0;
+  color: #8fd48f;
+}
+
 .watcher-status__detail {
   color: #e88;
   word-break: break-word;
-}
-
-.watcher-status__path-label,
-.watcher-status__event-label {
-  display: block;
-  margin-bottom: 2px;
-  color: #8a7a68;
-}
-
-.watcher-status__path code {
-  display: block;
-  margin-top: 2px;
-  word-break: break-all;
-  color: #c9b898;
 }
 
 .watcher-status__path-empty,
@@ -1350,16 +1406,8 @@ button.chrome-btn--expand-toggle.is-active {
   color: #e8c478;
 }
 
-.watcher-status__event-time {
-  display: block;
-  margin-top: 2px;
+.watcher-status__event {
   color: #8a7a68;
-}
-
-.watcher-status__footnote {
-  margin-top: 8px;
-  font-size: 11px;
-  color: #7a6a58;
 }
 
 .actions {

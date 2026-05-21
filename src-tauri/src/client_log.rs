@@ -15,3 +15,10 @@ pub struct ClientLogEvent {
     pub line: String,
     pub timestamp: String,
 }
+
+/// Emitted for every newly tailed Client.txt line (health indicator; not dev-only).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientTxtActivity {
+    pub timestamp: String,
+}

@@ -12,6 +12,7 @@ import {
   onBuildFilesChanged,
   onCharacterChanged,
   onClientLogLine,
+  onClientTxtActivity,
   onCollectionTasksChanged,
   onProfileChanged,
   onWatcherStatus,
@@ -24,7 +25,10 @@ import {
   switchProfile as switchAppProfile,
 } from "../api/tauri";
 import { DEFAULT_SETTINGS, clampOpacity, shouldShowArea } from "./overlayState";
-import { deriveWatcherStatusView } from "./watcherStatusView";
+import {
+  deriveClientTxtHealth,
+  deriveWatcherStatusView,
+} from "./watcherStatusView";
 import { useDevProcessStats } from "./useDevProcessStats";
 import { useCollectionTaskSync } from "./useCollectionTaskSync";
 import type {
@@ -40,6 +44,11 @@ import type {
 } from "../types";
 
 export { clampOpacity } from "./overlayState";
+
+const RUNNING_WATCHER_STATUS: WatcherStatus = {
+  state: "running",
+  message: "監聽中",
+};
 
 export function useOverlayData() {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
@@ -64,6 +73,8 @@ export function useOverlayData() {
   const [sessionCharacterEvent, setSessionCharacterEvent] = useState<CharacterInfo | null>(
     null,
   );
+  const [healthClockMs, setHealthClockMs] = useState(() => Date.now());
+  const [lastClientLogAtMs, setLastClientLogAtMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [collectionTasksRevision, setCollectionTasksRevision] = useState(0);
   const processStats = useDevProcessStats(settings.devMode);
@@ -71,6 +82,25 @@ export function useOverlayData() {
 
   useEffect(() => {
     const unlisten = onWatcherStatus(setWatcherStatus);
+    return () => {
+      void unlisten.then((fn) => fn());
+    };
+  }, []);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setHealthClockMs(Date.now());
+    }, 5_000);
+    return () => {
+      window.clearInterval(id);
+    };
+  }, []);
+
+  useEffect(() => {
+    const unlisten = onClientTxtActivity((activity) => {
+      const parsed = Date.parse(activity.timestamp);
+      setLastClientLogAtMs(Number.isNaN(parsed) ? Date.now() : parsed);
+    });
     return () => {
       void unlisten.then((fn) => fn());
     };
@@ -110,6 +140,8 @@ export function useOverlayData() {
               nextSettings.devMode,
             );
             setWatcherStartError(null);
+            setWatcherStatus(RUNNING_WATCHER_STATUS);
+            setLastClientLogAtMs(null);
             setSessionAreaEvent(initialArea);
             setSessionCharacterEvent(null);
             if (initialArea && shouldShowArea(initialArea, nextSettings.showWhenNoHint)) {
@@ -265,6 +297,8 @@ export function useOverlayData() {
             normalized.devMode,
           );
           setWatcherStartError(null);
+          setWatcherStatus(RUNNING_WATCHER_STATUS);
+          setLastClientLogAtMs(null);
           setSessionAreaEvent(initialArea);
           setSessionCharacterEvent(null);
           if (initialArea && shouldShowArea(initialArea, normalized.showWhenNoHint)) {
@@ -276,6 +310,7 @@ export function useOverlayData() {
           setWatcherStartError(String(e));
           setSessionAreaEvent(null);
           setSessionCharacterEvent(null);
+          setLastClientLogAtMs(null);
           setLastArea(null);
         }
       } else {
@@ -284,6 +319,7 @@ export function useOverlayData() {
         setWatcherStartError(null);
         setSessionAreaEvent(null);
         setSessionCharacterEvent(null);
+        setLastClientLogAtMs(null);
         setLastArea(null);
       }
       return true;
@@ -301,6 +337,8 @@ export function useOverlayData() {
         watcherStatus,
         sessionAreaEvent,
         sessionCharacterEvent,
+        lastClientLogAtMs,
+        nowMs: healthClockMs,
       }),
     [
       settings.clientTxtPath,
@@ -308,7 +346,14 @@ export function useOverlayData() {
       watcherStatus,
       sessionAreaEvent,
       sessionCharacterEvent,
+      lastClientLogAtMs,
+      healthClockMs,
     ],
+  );
+
+  const clientTxtHealth = useMemo(
+    () => deriveClientTxtHealth(watcherStatusView),
+    [watcherStatusView],
   );
 
   return {
@@ -323,6 +368,7 @@ export function useOverlayData() {
     gemReminderConfigs,
     watcherStatus,
     watcherStatusView,
+    clientTxtHealth,
     error,
     processStats,
     collectionTasksRevision,

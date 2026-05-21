@@ -128,8 +128,10 @@ POE2Overlay/
 
 | 位置 | 內容 |
 |------|------|
-| `useOverlayData` | settings、area、build、character、profiles、reminder 配置、watcher 狀態、`watcherStartError`、session 區域／角色事件、`watcherStatusView`；**唯一** `collection-tasks-changed` 訂閱 |
-| `watcherStatusView.ts` | 依 I001 taxonomy 推導設定頁監聽狀態 view model（`notConfigured` / `pathInvalid` / `running` 等） |
+| `useOverlayData` | settings、area、build、character、profiles、reminder 配置、watcher 狀態、`watcherStartError`、session 區域／角色事件、`watcherStatusView`、`clientTxtHealth`；**唯一** `collection-tasks-changed` 訂閱 |
+| `watcherStatusView.ts` | 依 I001 taxonomy 推導內部 watcher view model；`deriveClientTxtHealth` 提供玩家可見紅／黃／綠 health 文案；監聽中若超過 60s 無**任何新 tailed 日誌行**則降為黃燈（`CLIENT_TXT_LOG_STALE_MS`，由 `client-txt-activity` 更新） |
+| `ClientTxtHealthIndicator.tsx` | Overlay header 狀態燈；紅燈可點擊開啟設定 |
+| `WatcherStatusSection.tsx` | 設定頁 Client.txt 連線狀態診斷（healthy 極簡、problem 顯示可行動原因） |
 | `useCollectionTaskSync` | 將收集任務完成狀態同步到 `lastArea.rewards` |
 | `useCardStack` | 卡片折疊、高度、localStorage 布局 |
 | `useReminders` | 依角色等級計算 active 提醒 |
@@ -203,6 +205,7 @@ flowchart LR
 | `collection-tasks-changed` | 收集任務完成變更 | `useOverlayData`（→ `collectionTasksRevision`） |
 | `watcher-status` | 監聽 running/retrying | `useOverlayData` |
 | `client-log-line` | `devMode` 下原始日誌行 | DevPanel |
+| `client-txt-activity` | 每讀到一筆新 tailed Client.txt 行（任意內容） | `useOverlayData`（健康狀態燈過期判斷） |
 | `build-changed` / `build-files-changed` | build JSON 變更 | `useOverlayData` |
 
 ### 視窗 API（非 invoke）
