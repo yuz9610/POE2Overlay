@@ -52,13 +52,13 @@ Review 只看兩件事：
 | I026 | 首次啟動引導 | 第一次啟動的**分步引導**（開遊戲「寫入日誌」、偵測／填 `Client.txt`、可選 BD、透明度／浮球與 I009 說明等）；完成後寫入 `settings.json`（**不是** `onboardingCompleted` 欄位）。**不是**日常監聽失敗排查精靈（見 I020）。 | Done | Sprint 3 已交付 I026-01。 | — |
 | I010 | Overlay 熱鍵 | 用快捷鍵快速顯示、隱藏或恢復 overlay。 | Done | Sprint 2 已交付 I010-01。 | — |
 | I011 | 區域資料 | 補全 areas catalog（DB）：ACT 後續、終局、Boss／關鍵戰機制提示、城鎮 vs 野外 hint。 | Above the line | 價值高：內容完整度直接影響 overlay。可行：資料維護；驗收可不依 I013-01 全量 `check:data`（見 I029）。 | 已可移交 sprint planning |
-| I012 | 更多 BD | 在 `data/build/` 增加更多 build JSON；可搭配 I032 AI 入库流程。 | Above the line | 價值高：更多 BD 擴大適用面。可行：schema v2 + BD Manager + `check:build-schema`。 | 已可移交 sprint planning |
-| I013 | 資料驗證 | 用腳本檢查 build schema、區域名、文案等（原全 `data/` 驗證）。 | Above the line | Sprint 4 **I013-01 Deferred**。Catalog 驗證改由 **I029** 承接；build 仍用 `check:build-schema`。 | 不再 reopen 原 I013-01 全量 scope |
-| I027 | Catalog 開發維護 UI | 獨立**第三 exe**（**不發布**給玩家）：瀏覽／編輯 **`catalog.db`**；**不**作為執行期寫 JSON 的工具。 | Above the line | 價值高：維護 catalog 需專用工作台。可行：共用 `CatalogStore`；DB 為 catalog 執行期 SOT。 | 已確認 2026-05-22 |
+| I012 | 更多 BD | 在 `data/build/` 增加更多 build JSON；可搭配 I032 AI 入庫流程。 | Above the line | 價值高：更多 BD 擴大適用面。可行：schema v2 + BD Manager + `check:build-schema`。 | 已可移交 sprint planning |
+| I013 | 資料驗證 | 原全 `data/` 驗證；**catalog 範圍已併入 I029**。 | Deferred | Sprint 4 I013-01 Deferred 且不 reopen；build 用 `check:build-schema`；catalog 清洗／校驗／diff／import 見 **I029**。 | 無（parent 保留紀錄） |
+| I027 | Catalog 開發維護 UI | 獨立**第三 exe** `poe2-catalog-dev`（**不發布**）：瀏覽／編輯 **`catalog.db`**；dev `--target` 可單啟 overlay／bd-manager／catalog-dev 或全部。 | Above the line | 價值高：維護 catalog 需專用工作台。可行：共用 `CatalogStore`；DB 為 catalog 執行期 SOT。 | 已確認 2026-05-22 |
 | I029 | poe2db Catalog 更新流水線 | 抓取 poe2db → **JSON 中間結果** → 清洗 → 校驗 → schema diff → **導入 DB**；半自動（報告 + 人工確認）。 | Above the line | 價值高：新赛季可重複更新本地 catalog。可行：擴展現有 `collect_poe2db_*.ps1` + I027 對照。areas 區名仍可能人工（Client.txt 對齊）。 | 已確認半自動 2026-05-22 |
 | I030 | 全鏈路多語言 | UI、build、catalog、areas **全部**支援多語言；執行期 locale 須與 **Client.txt 遊戲語言**一致。 | Above the line | 價值高：簡中／英文玩家可用。可行但工作量大：catalog DB schema、areas 多 locale、Overlay i18n。 | Step 2 先 I030-01 架構決策 |
-| I031 | Act／地圖通關計時 | 記錄完成各 Act、每張地圖停留／通關時間等（本機、可選 UI）。 | Needs evidence | 價值中：leveling／speedrun 自我對照。可行：僅 `Client.txt` 換區 + areas section 映射；**完成條件須 I031-01 定案**（見下節）。 | I031-01 決策後 review |
-| I032 | AI build 入庫工作流 | Prompt／工具鏈依 schema 從攻略產 build → BD Manager 瀏覽修改 → **發布**寫入 `data/build/<檔名>.json` 並出現在列表。 | Above the line | 價值高：降低 BD 入庫成本；延伸 [CREATE_BUILD.md](./CREATE_BUILD.md)。可行：外部 AI + 本機校驗；不內嵌 LLM API。 | 已確認發布語意 2026-05-22 |
+| I031 | Act／地圖通關計時 | 記錄完成各 Act、每張地圖停留時間；城鎮等重訪地圖 **累計** 時長。 | Above the line | 價值中：leveling／speedrun 自我對照。可行：`Client.txt` 換區 + areas section；Act1 完成 = **首次進入 Act2 任一 map**（I031-01 定案）。 | — |
+| I032 | AI build 入庫工作流 | Prompt／工具鏈依 schema 從攻略產 build → BD Manager 瀏覽修改 → **發布**寫入 `data/build/<檔名>.json`；草稿 **`data/build/.drafts/`**。 | Above the line | 價值高：降低 BD 入庫成本；延伸 [CREATE_BUILD.md](./CREATE_BUILD.md)。可行：外部 AI + 本機校驗；不內嵌 LLM API。 | 已確認發布語意 2026-05-22 |
 | I014 | 資料版本 | 顯示資料包、BD 作者、更新時間、適用 patch 或來源。 | Below the line | 價值中：長期有用，短期不是核心痛點。可行，但適合等 BD 管理與 schema 穩定後再做。 | 當資料包、BD 分享或多 patch 支持成為需求時重開 |
 | I015 | BD 分享 | 匯入或匯出 build JSON，方便玩家分享 BD。 | Below the line | 價值中高：分享 BD 有用。可行性依賴穩定 schema、BD 管理 UI 與驗證工具；現在做太早。 | BD schema 穩定、已有多份可分享 BD 後重開 |
 | I016 | 回城提醒 | 回城前提醒 Must collections 尚未勾選完成。 | Rejected | 價值低：收益不夠高。可行但會增加操作干擾。 | 無 |
@@ -88,30 +88,30 @@ settings / profile JSON  →  維持各模組直接讀寫
 ```
 
 - **JSON 角色**：抓取產物，供清洗與 import；**不是**執行期維護者手改的主文件（與現行「改 JSON 觸發 re-import」方向相反，實作 I027/I029 時須同步 [ARCHITECTURE.md](./ARCHITECTURE.md)、[CATALOG_SQLITE.md](./CATALOG_SQLITE.md)）。
-- **I013-01** 原 `check:data` 全資料夾 scope **維持 Deferred**；catalog 相關檢查由 **I029** 窄化承接；build 用 `npm run check:build-schema`。
+- **I013-01** 原 `check:data` 全資料夾 scope **維持 Deferred 且不 reopen**；catalog 驗證 **併入 I029**（I013 parent 保留 Deferred 紀錄）；build 用 `npm run check:build-schema`。
 
 ---
 
-## I031 計時語意（待 I031-01 定案）
+## I031 計時語意（I031-01 定案 — Step 2 review 2026-05-22）
 
-以下為 Step 2 review 前之**候選定義**（人類須擇一或細化後寫入 task doc）：
+| 概念 | 定案 |
+|------|------|
+| **地圖計時區間** | 自 **進入** 區域 A（`[SCENE] Set Source [A]`）起，至 **進入** 下一區域 B 止 |
+| **單張地圖時長** | 上述區間 wall-clock 秒數；**同一區域名重訪（如城鎮）→ 累計時間**（非分段覆蓋） |
+| **Act 完成（例：Act1）** | **首次進入** catalog 中 **Act2 section 任一 map** 的時刻 = Act1 完成 |
+| **Act 總時長（例：Act1）** | 自該 profile **首次進入 Act1 任一 map** 起，至 Act1 完成時刻 |
+| **計時 session** | 以 **profile** 為單位 |
+| **儲存** | 本機 JSON（路徑由 I031-01 task doc 定：`data/timing/` 或擴充 profile） |
+| **UI v1** | 設定頁或專區顯示 Act／地圖累計；無排行榜 |
 
-| 概念 | 候選定義 A（建議預設） | 候選定義 B | 備註 |
-|------|------------------------|------------|------|
-| **地圖計時區間** | 自 **進入** 區域 A（`[SCENE] Set Source [A]`）起，至 **進入** 下一區域 B 止；B 的進入時刻為 A 的結束 | 自進入 A 起至 **離開** A（若日誌可辨識） | 目前 watcher 以 **進入** 事件為主，A 較可行 |
-| **單張地圖時長** | 上述區間 wall-clock 秒數（本機） | — | 同一區域重複進入 → **新一段** 或 **累加** 須另定 |
-| **Act 完成（例：Act1）** | **首次進入** `areas` catalog 中 **Act2 所屬 section 的任一 map** 之時刻，為 Act1 完成時刻；Act1 總時長 = 自 **本 profile 首次進入 Act1 任一 map**（或首次進入遊戲後首次 Act1 map）至 Act2 首 map | Act1 **最後一張** story map 離開時 | A 與 section 邊界對齊、可驗收；Boss 圖是否算在 Act1 內依 catalog section 劃分 |
-| **計時 session** | 以 **profile** 為單位；可選「本次啟動 overlay 起算」子模式 | 全域累計 | 須定是否跨日、跨角色重置 |
-| **儲存** | 本機 JSON（如 `data/profile/<名>.json` 擴充或 `data/timing/`） | — | 不雲同步 |
-
-**I031-01** 應產出：上表定案、UI 表面（卡片／設定／匯出）、Non-goals（無排行榜、無 death 分析除非併 I025）。
+**I031-02/03** 依上表實作。Non-goals：無雲同步、無 death 分析（除非併 I025）。
 
 ---
 
 ## I032 發布語意（2026-05-22 確認）
 
 - **發布** = 校驗通過後寫入 **`data/build/<檔名>.json`**（UTF-8 無 BOM、LF、schema v2），並在 **PoE2 BD Manager 列表**立即可見（與手動新建 build 相同）。
-- 草稿／未發布狀態（路徑、檔名後綴等）由 Step 2 拆 task 時定；不引入獨立審核角色。
+- 草稿目錄：**`data/build/.drafts/`**（未發布 JSON 僅在此；發布後移至 `data/build/<檔名>.json`）。
 
 ---
 
@@ -153,3 +153,4 @@ settings / profile JSON  →  維持各模組直接讀寫
 | 2026-05-21 | 重新 review SPRINTS task split：I003 取消獨立 item，併入 I002 的 BD 編輯脈絡；I001、I008、I009、I010、I013、I026 收斂為單 task size；I004 保持大 scope 拆分 |
 | 2026-05-22 | Sprint 4 收尾：I002 Done（I002-04/05）；I013-01 Deferred（`data/` 遷 DB）；見 [Sprint 4 SUMMARY](./sprints/Sprint%204/SUMMARY.md) |
 | 2026-05-22 | Brainstorm 新增 **I027** Catalog Dev UI（第三 exe、寫 DB）、**I029** poe2db→JSON→DB 流水線、**I030** 全鏈路多語言、**I031** Act／地圖計時（I031-01 定義）、**I032** AI build 入庫；JSON 為抓取 input；I032 發布=寫入 `data/build/` + BD Manager 列表 |
+| 2026-05-22 | **Step 2 review**：I031 定案（Act1=首次進 Act2 map；重訪 map 累計）；I013 catalog 併入 I029；I032 草稿 `.drafts/`；I027-01 含 dev `--target`（overlay／bd-manager／catalog-dev／all）；SPRINTS 新增 I027–I032 tasks |

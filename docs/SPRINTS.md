@@ -29,16 +29,25 @@
 
 | ID | Parent | Task | Why available |
 |----|--------|------|---------------|
+| I027-01 | I027 | Catalog Dev 第三 exe 與 dev `--target` | 無硬依賴；解鎖 I027-02、I029 人工對照 |
+| I029-01 | I029 | poe2db 抓取 orchestration | 無硬依賴；可與 I027-01 並行 |
+| I030-01 | I030 | 全鏈路 locale 架構決策 | 無硬依賴；建議獨立 sprint 先定案 |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | 無硬依賴，可作為天賦支持 foundation |
+| I032-01 | I032 | AI build prompt pack | 無硬依賴；可與 I027/I029 並行 |
+| I031-01 | I031 | Act／地圖計時語意與儲存 schema | BRAINSTORM 已定案；可排 task doc |
 
 ### Blocked Or Waiting
 
 | ID | Waiting for |
 |----|-------------|
-| I004-02 / I004-03 / I004-04 / I004-05 | I004-01（I004-05 另待 I013-01 或 DB 遷移後驗證策略） |
-| I011-01 / I012-01 | I013-01 Deferred（或 DB 遷移後重定驗證） |
+| I004-02 / I004-03 / I004-04 / I004-05 | I004-01 |
+| I027-02 | I027-01 |
+| I029-02 / I029-03 / I029-04 | I029-01（I029-02 可部分與 I027-02 並行） |
+| I030-02～I030-05 | I030-01 |
 | I011-02 / I011-03a / I011-03b / I011-04 | I011-01 或後續區域資料前置 |
-| I012-02 / I012-03 | I012-01；I013-01 Deferred 或 DB 遷移後重定 build 驗證 |
+| I012-02 / I012-03 | I012-01；I012-02 另建議 I032-03 或 `check:build-schema` 就緒 |
+| I031-02 / I031-03 | I031-01 |
+| I032-02 / I032-03 | I032-01 |
 
 ## Legend
 
@@ -56,10 +65,15 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 
 | ID | Name | Description | Status | Priority |
 |----|------|-------------|--------|----------|
+| I027 | Catalog 開發維護 UI | 第三 exe **`poe2-catalog-dev`**（**不發布**）：瀏覽／編輯 **`catalog.db`**；dev `--target` 可單啟 overlay／bd-manager／catalog-dev 或全部。 | Unscheduled | P0 |
+| I029 | poe2db Catalog 更新流水線 | 抓取 poe2db → JSON 中間結果 → 清洗 → 校驗 → diff → 導入 DB；**承接原 I013 catalog 驗證 scope**。 | Unscheduled | P0 |
+| I030 | 全鏈路多語言 | UI、build、catalog、areas 多語言；執行期 locale 與 Client.txt 遊戲語言一致。 | Unscheduled | P1 |
+| I031 | Act／地圖通關計時 | 每張 map 累計停留；Act1 完成 = 首次進 Act2 map；重訪 town 累計時間。 | Unscheduled | P2 |
+| I032 | AI build 入庫工作流 | 攻略 → AI 產 JSON → BD Manager 編輯 → 發布至 `data/build/`；草稿 `data/build/.drafts/`。 | Unscheduled | P1 |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦；第一版只做文字步驟、關鍵節點或等級段，不做完整互動天賦樹。 | Unscheduled | P1 |
-| I011 | 區域資料 | Long-running item：逐步補全 `areas.json`，包含 ACT 後續、終局、Boss／關鍵戰機制一句提示、城鎮與野外 hint；每批資料需可獨立驗收。 | Unscheduled | P1 |
+| I011 | 區域資料 | Long-running item：逐步補全 areas catalog（DB），包含 ACT 後續、終局、Boss／關鍵戰機制一句提示、城鎮與野外 hint；每批資料需可獨立驗收。 | Unscheduled | P1 |
 | I012 | 更多 BD | Long-running item：在 `data/build/` 持續增加更多可選 build JSON；每份 build 單獨追蹤、驗證與驗收。 | Unscheduled | P1 |
-| I013 | 資料驗證 | 用腳本檢查 build schema、區域名、文案長度、天賦段落等資料問題。 | Deferred | P0 |
+| I013 | 資料驗證 | 原全 `data/` 驗證；**catalog 範圍已併入 I029**；I013-01 維持 Deferred 不 reopen。 | Deferred | P0 |
 | I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；編輯時可查看區域 catalog 輔助填 `extraHints`；Overlay 對 build 只讀。 | Done | P0 |
 | I026 | 首次啟動引導 | 第一次啟動的分步引導：開遊戲寫入日誌、偵測或填 `Client.txt`、可選 BD、透明度與浮球說明等。 | Done | P1 |
 | I001 | Client.txt 連線健康狀態 | 首次啟動與日常使用時，用主畫面紅／黃／綠狀態點讓使用者一眼知道 `Client.txt` 是否正常；有問題時點擊進設定頁，只顯示未設定、路徑無效或需重啟／重新儲存等可行動原因，技術性的 watcher 狀態留給 log / Dev。 | Done | P0 |
@@ -73,20 +87,37 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 
 | ID | parentId | Name | Sprint | Status | Dependencies | Notes |
 |----|----------|------|--------|--------|--------------|-------|
+| I027-01 | I027 | Catalog Dev 第三 exe 與 dev `--target` | Unscheduled | Unscheduled | 無 | 新增 `poe2-catalog-dev` binary（v1 唯讀瀏覽 `catalog.db`）；`npm run tauri -- dev --target overlay\|bd-manager\|catalog-dev\|all`（預設 `all` = Vite + 所選 exe）；同步 `ARCHITECTURE.md` dev 腳本說明 |
+| I027-02 | I027 | Catalog Dev DB 編輯 | Unscheduled | Unscheduled | I027-01 | 在第三 exe 內寫入 `catalog.db`；不寫 JSON staging |
+| I029-01 | I029 | poe2db 抓取 orchestration | Unscheduled | Unscheduled | 無 | 擴展 `collect_poe2db_*.ps1`；產出 JSON 至約定 staging 目錄 |
+| I029-02 | I029 | Catalog JSON 清洗與校驗 | Unscheduled | Unscheduled | I029-01 | **承接原 I013 catalog 驗證**；區名／schema 規則 |
+| I029-03 | I029 | Catalog schema diff 報告 | Unscheduled | Unscheduled | I029-02 | 人工確認前 diff 摘要 |
+| I029-04 | I029 | 導入 catalog.db | Unscheduled | Unscheduled | I029-03 | import 後 Overlay／BD Manager 讀 DB |
+| I030-01 | I030 | 全鏈路 locale 架構決策 | Unscheduled | Unscheduled | 無 | locale 來源、Client.txt 對齊、catalog／areas／build 多語策略；建議獨立 sprint |
+| I030-02 | I030 | Catalog DB 多語 schema | Unscheduled | Unscheduled | I030-01 | |
+| I030-03 | I030 | Overlay UI i18n | Unscheduled | Unscheduled | I030-01 | |
+| I030-04 | I030 | Areas 多 locale 與 Client.txt | Unscheduled | Unscheduled | I030-02 | |
+| I030-05 | I030 | Build 顯示多語 | Unscheduled | Unscheduled | I030-01 | |
+| I031-01 | I031 | 計時語意與儲存 schema | Unscheduled | Unscheduled | 無 | Task doc：BRAINSTORM I031 定案；Act 完成／map 累計／profile session |
+| I031-02 | I031 | 計時後端（watcher + 持久化） | Unscheduled | Unscheduled | I031-01 | `Client.txt` 換區 + areas section |
+| I031-03 | I031 | 計時 UI | Unscheduled | Unscheduled | I031-02 | 設定頁或專區顯示 Act／map 累計 |
+| I032-01 | I032 | AI build prompt pack | Unscheduled | Unscheduled | 無 | 對齊 `BUILD_JSON.md`／`CREATE_BUILD.md` |
+| I032-02 | I032 | 草稿 import（`.drafts/`） | Unscheduled | Unscheduled | I032-01 | `data/build/.drafts/` → BD Manager 可開 |
+| I032-03 | I032 | 發布 gate | Unscheduled | Unscheduled | I032-02 | 校驗 → 寫入 `data/build/<檔名>.json` → 列表可見 |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | Unscheduled | Unscheduled | 無 | 定義第一版語意並同步 `BUILD_JSON.md`，必要時同步 `CREATE_BUILD.md` |
 | I004-02 | I004 | Passives 型別與 build parsing | Unscheduled | Unscheduled | I004-01 | 更新 Rust / TS 型別與讀取路徑，保持與 build JSON schema 對齊 |
 | I004-03 | I004 | Passives 卡片渲染 | Unscheduled | Unscheduled | I004-02 | 在現有 Passives 卡顯示文字步驟、關鍵節點或等級段 |
 | I004-04 | I004 | Passives 範例資料 | Unscheduled | Unscheduled | I004-01 | 補至少一份 build 的 `passives[]` 示例，供 UI 與驗證使用；範例資料可先補，但完整驗收需等 I004-03 能渲染後完成 |
-| I004-05 | I004 | Passives 驗證規則 | Unscheduled | Unscheduled | I004-01, I013-01 | 在資料驗證腳本中加入天賦段落檢查。 |
-| I011-01 | I011 | 區域資料補全範圍切分 | Unscheduled | Unscheduled | I013-01 | 決定按 Act、終局或資料類型分批；定義抽樣驗證方式 |
+| I004-05 | I004 | Passives 驗證規則 | Unscheduled | Unscheduled | I004-01 | 擴展 `check:build-schema` 或同級腳本檢查天賦段落 |
+| I011-01 | I011 | 區域資料補全範圍切分 | Unscheduled | Unscheduled | 無 | 決定按 Act、終局或資料類型分批；catalog 驗收看 I029-02 |
 | I011-02 | I011 | ACT 後續區域補全 | Unscheduled | Unscheduled | I011-01 | 補 `areas.json` ACT 後續區域、城鎮與野外 hint |
 | I011-03a | I011 | ACT Boss／關鍵戰機制提示 | Unscheduled | Unscheduled | I011-02 | 為 ACT 重要 Boss 或關鍵戰加入一句提示，不另開新模組 |
 | I011-03b | I011 | 終局 Boss／關鍵戰機制提示 | Unscheduled | Unscheduled | I011-04 | 為終局重要 Boss 或關鍵戰加入一句提示；可視資料量再拆更小批次 |
 | I011-04 | I011 | 終局區域資料補全 | Unscheduled | Unscheduled | I011-01 | 補終局相關區域與提示；可視資料量再拆更小批次 |
-| I012-01 | I012 | Build 候選清單與優先順序 | Unscheduled | Unscheduled | I013-01 | 決定要新增哪些 build archetype、語言、來源與最低內容標準 |
-| I012-02 | I012 | 新增單份 build JSON | Unscheduled | Unscheduled | I012-01, I013-01 | 模板列；新增 build 時複製為 I012-02a、I012-02b 等並改名稱，每份 build 單獨追蹤且需通過 schema 與文案檢查 |
-| I012-03 | I012 | Build 生成流程回饋 | Unscheduled | Unscheduled | I012-02 | 將新增 build 過程中發現的 schema / prompt 問題回寫 `BUILD_JSON.md` 或 `CREATE_BUILD.md`；排 sprint 時依賴實際複製出的 I012-02a / I012-02b 等 build task。 |
-| I013-01 | I013 | 資料驗證腳本與命令整合 | Sprint 4 | Deferred | 無 | Task doc: [I013-01 Data validation script](./sprints/Sprint%204/I013-01-data-validation-script.md)。Deferred 2026-05-22；現用 `check:build-schema` |
+| I012-01 | I012 | Build 候選清單與優先順序 | Unscheduled | Unscheduled | 無 | 決定要新增哪些 build archetype、語言、來源與最低內容標準 |
+| I012-02 | I012 | 新增單份 build JSON | Unscheduled | Unscheduled | I012-01 | 模板列；需通過 `check:build-schema`；可搭配 I032-03 發布 |
+| I012-03 | I012 | Build 生成流程回饋 | Unscheduled | Unscheduled | I012-02 | 將新增 build 過程中發現的 schema / prompt 問題回寫 `BUILD_JSON.md` 或 `CREATE_BUILD.md` |
+| I013-01 | I013 | 資料驗證腳本與命令整合 | Sprint 4 | Deferred | 無 | Task doc: [I013-01](./sprints/Sprint%204/I013-01-data-validation-script.md)。Deferred 2026-05-22；**catalog scope 併入 I029**；build 用 `check:build-schema` |
 | I002-01 | I002 | BD 管理資訊架構 | Sprint 1 | Done | 無 | Task doc: [I002-01 BD management IA](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
 | I002-02 | I002 | BD Manager 雙 binary 與 dev 同啟 | Sprint 2 | Done | I002-01 | Task doc: [I002-02 BD Manager dual binary and dev startup](./sprints/Sprint%202/I002-02-bd-manager-dual-binary-dev.md)。第二 exe（如 `poe2-bd-manager`）、一般視窗配置、Vite 入口；`npm run tauri -- dev` 同時啟動 overlay + manager |
 | I002-03 | I002 | BD 列表界面 | Sprint 3 | Done | I002-02 | Task doc: [I002-03 BD list view](./sprints/Sprint%203/I002-03-bd-list-view.md)。瀏覽所有 build 縮略；不含 active build 選擇 |
