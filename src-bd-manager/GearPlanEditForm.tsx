@@ -1,0 +1,202 @@
+import type { BuildGearAffix, BuildGearPlan } from "../src/types";
+import type { GearAffixOption, GearSlotOption } from "../src/types";
+import {
+  GEAR_SLOT_OPTIONS,
+  WEAPON_SET_OPTIONS,
+  type WeaponSetChoice,
+} from "./characterOptions";
+import { EditableMultiSelectField } from "./components/EditableMultiSelectField";
+import {
+  affixOptionsForCategory,
+  baseNameOptionsForCategory,
+  findSlotOption,
+  slotLabelOptions,
+} from "./gearCatalogUtils";
+
+interface GearPlanEditFormProps {
+  plan: BuildGearPlan;
+  slotOptions: GearSlotOption[];
+  categoryByName: Map<
+    string,
+    { category: string; group: string; baseNames: string[]; affixOptions: GearAffixOption[] }
+  >;
+  onChange: (plan: BuildGearPlan) => void;
+}
+
+function weaponSetChoice(plan: BuildGearPlan): WeaponSetChoice {
+  if (plan.weaponSet === "set2") {
+    return "set2";
+  }
+  if (plan.weaponSet === "set1") {
+    return "set1";
+  }
+  return "none";
+}
+
+function applyWeaponSetChoice(
+  plan: BuildGearPlan,
+  choice: WeaponSetChoice,
+): BuildGearPlan {
+  if (choice === "none") {
+    return { ...plan, weaponSet: undefined };
+  }
+  return { ...plan, weaponSet: choice };
+}
+
+function isWeaponLikeSlot(slot: string): boolean {
+  return slot === "weapon" || slot === "offhand";
+}
+
+export function GearPlanEditForm({
+  plan,
+  slotOptions,
+  categoryByName,
+  onChange,
+}: GearPlanEditFormProps) {
+  const labelOptions = slotLabelOptions(slotOptions, plan.slot);
+  const affixOptions = affixOptionsForCategory(categoryByName, plan.category);
+  const baseOptions = baseNameOptionsForCategory(categoryByName, plan.category);
+
+  const applySlot = (slot: string) => {
+    const nextLabels = slotLabelOptions(slotOptions, slot);
+    const nextOption =
+      nextLabels.find((option) => option.label === plan.label) ?? nextLabels[0];
+    if (!nextOption) {
+      onChange({ ...plan, slot });
+      return;
+    }
+    onChange({
+      ...plan,
+      slot: nextOption.slot,
+      label: nextOption.label,
+      group: nextOption.group,
+      category: nextOption.category,
+      basePool: plan.basePool.filter((name) =>
+        baseNameOptionsForCategory(categoryByName, nextOption.category).includes(
+          name,
+        ),
+      ),
+      affixes: [],
+    });
+  };
+
+  const applyLabel = (label: string) => {
+    const option = findSlotOption(slotOptions, plan.slot, label);
+    if (!option) {
+      onChange({ ...plan, label });
+      return;
+    }
+    onChange({
+      ...plan,
+      slot: option.slot,
+      label: option.label,
+      group: option.group,
+      category: option.category,
+      basePool: plan.basePool.filter((name) =>
+        baseNameOptionsForCategory(categoryByName, option.category).includes(
+          name,
+        ),
+      ),
+      affixes: [],
+    });
+  };
+
+  const setAffixesFromLabels = (labels: string[]) => {
+    const affixes: BuildGearAffix[] = labels
+      .map((label) => affixOptions.find((entry) => entry.label === label))
+      .filter((entry): entry is GearAffixOption => !!entry)
+      .map((option) => ({
+        label: option.label,
+        modFamily: option.modFamily,
+        generationType: option.generationType,
+      }));
+    onChange({ ...plan, affixes });
+  };
+
+  return (
+    <div className="bd-gear-plan-edit">
+      <div className="bd-gear-plan-meta bd-detail-grid">
+        <label className="bd-field">
+          <span>槽位</span>
+          <select value={plan.slot} onChange={(event) => applySlot(event.target.value)}>
+            {GEAR_SLOT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="bd-field">
+          <span>標籤</span>
+          <select
+            value={plan.label}
+            onChange={(event) => applyLabel(event.target.value)}
+          >
+            {labelOptions.length === 0 ? (
+              <option value={plan.label}>{plan.label || "（無 catalog 選項）"}</option>
+            ) : (
+              labelOptions.map((option) => (
+                <option key={`${option.slot}-${option.label}`} value={option.label}>
+                  {option.label}
+                </option>
+              ))
+            )}
+          </select>
+        </label>
+        {isWeaponLikeSlot(plan.slot) && (
+          <label className="bd-field">
+            <span>武器套裝</span>
+            <select
+              value={weaponSetChoice(plan)}
+              onChange={(event) =>
+                onChange(
+                  applyWeaponSetChoice(
+                    plan,
+                    event.target.value as WeaponSetChoice,
+                  ),
+                )
+              }
+            >
+              {WEAPON_SET_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+
+      <div className="bd-gear-plan-fields">
+        {baseOptions.length > 0 && (
+          <EditableMultiSelectField
+            label="底材"
+            selected={plan.basePool}
+            options={baseOptions.map((name) => ({ value: name, label: name }))}
+            onChange={(basePool) => onChange({ ...plan, basePool })}
+            placeholder="搜尋底材…"
+            emptyLabel="（未選底材）"
+            modalTitle="編輯底材"
+            emptyMessage="此分類尚無 catalog 底材"
+          />
+        )}
+        <EditableMultiSelectField
+          label="詞綴"
+          selected={plan.affixes.map((affix) => affix.label)}
+          options={affixOptions.map((option) => ({
+            value: option.label,
+            label: option.label,
+          }))}
+          onChange={setAffixesFromLabels}
+          placeholder="搜尋詞綴…"
+          emptyLabel="（未選詞綴）"
+          modalTitle="編輯詞綴"
+          emptyMessage={
+            plan.category ? "此分類尚無 catalog 詞綴" : "請先選擇槽位與標籤"
+          }
+          requireSelection
+        />
+      </div>
+    </div>
+  );
+}

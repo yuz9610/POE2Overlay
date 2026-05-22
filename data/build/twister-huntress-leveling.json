@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "twister-huntress-leveling",
   "name": "[0.4] 旋風 女獵手/遊俠 升級",
   "gameVersion": "0.4 TLotD",
@@ -18,122 +18,57 @@
     "ascendancies": []
   },
   "tags": [
-    "開荒",
-    "Starter"
+    "開荒"
   ],
   "overview": "女獵手 / 遊俠劇情開荒：雙武器套裝長矛，Whirling Slash 叠层後 Twister 清圖；15 級起 Set1 副手權杖 + Malice。Ice-Tipped Arrows + Frost Nexus 轉冰冷凍結。",
-  "gear": [
-    {
-      "id": "main-spear",
-      "slot": "weapon",
-      "label": "長矛",
-      "group": "單手武器",
-      "category": "長矛",
-      "basePool": [
-        "硬木長矛",
-        "鐵木長矛",
-        "狩獵長矛",
-        "羽翅長矛",
-        "戰爭長矛",
-        "叉狀長矛"
-      ],
-      "affixes": [
-        {
-          "label": "物理點傷",
-          "modFamily": "PhysicalDamage",
-          "generationType": "前綴"
-        },
-        {
-          "label": "元素點傷",
-          "modFamily": "ElementalDamage",
-          "generationType": "前綴"
-        },
-        {
-          "label": "攻擊速度",
-          "modFamily": "LocalIncreasedAttackSpeed",
-          "generationType": "後綴"
-        }
-      ]
-    },
-    {
-      "id": "main-boots",
-      "slot": "boots",
-      "label": "鞋子",
-      "group": "鞋子",
-      "category": "鞋子",
-      "basePool": [],
-      "affixes": [
-        {
-          "label": "移動速度",
-          "modFamily": "MovementVelocity",
-          "generationType": "前綴"
-        }
-      ]
-    },
-    {
-      "id": "main-gloves",
-      "slot": "gloves",
-      "label": "手套",
-      "group": "手套",
-      "category": "手套",
-      "basePool": [],
-      "affixes": [
-        {
-          "label": "物理點傷",
-          "modFamily": "PhysicalDamage",
-          "generationType": "前綴"
-        },
-        {
-          "label": "元素點傷",
-          "modFamily": "ElementalDamage",
-          "generationType": "前綴"
-        }
-      ]
-    },
-    {
-      "id": "main-ring",
-      "slot": "ring",
-      "label": "戒指",
-      "group": "飾品",
-      "category": "戒指",
-      "basePool": [],
-      "affixes": [
-        {
-          "label": "物理點傷",
-          "modFamily": "PhysicalDamage",
-          "generationType": "前綴"
-        },
-        {
-          "label": "元素點傷",
-          "modFamily": "ElementalDamage",
-          "generationType": "前綴"
-        }
-      ]
-    },
-    {
-      "id": "main-amulet",
-      "slot": "amulet",
-      "label": "項鍊",
-      "group": "飾品",
-      "category": "項鍊",
-      "basePool": [],
-      "affixes": [
-        {
-          "label": "投射物技能等級",
-          "modFamily": "GemLevelProjectile",
-          "generationType": "後綴"
-        }
-      ]
-    }
-  ],
   "stages": [
     {
+      "gear": [
+        {
+          "affixes": [
+            {
+              "generationType": "前綴",
+              "label": "物理點傷",
+              "modFamily": "PhysicalDamage"
+            },
+            {
+              "generationType": "前綴",
+              "label": "元素點傷",
+              "modFamily": "ElementalDamage"
+            },
+            {
+              "generationType": "後綴",
+              "label": "攻擊速度",
+              "modFamily": "LocalIncreasedAttackSpeed"
+            }
+          ],
+          "basePool": [
+            "硬木長矛",
+            "鐵木長矛",
+            "狩獵長矛",
+            "羽翅長矛",
+            "戰爭長矛",
+            "叉狀長矛"
+          ],
+          "category": "長矛",
+          "group": "單手武器",
+          "id": "main-spear",
+          "label": "長矛",
+          "slot": "weapon"
+        }
+      ],
       "id": "level-1-14",
       "label": "1-14 級 (Act 1)",
       "levelRange": [
         1,
         14
       ],
+      "mainSkills": [
+        "Twister",
+        "Barrage"
+      ],
+      "notes": [],
+      "passives": [],
       "skillLinks": [
         {
           "link": "Whirling Slash - Rage I - Rapid Attacks I",
@@ -152,22 +87,106 @@
         "Fangs of Frost",
         "Parry"
       ],
-      "mainSkills": [
-        "Twister",
-        "Barrage"
-      ],
-      "passives": [],
-      "gearOverrides": [],
-      "transition": [],
-      "notes": []
+      "transition": []
     },
     {
+      "gear": [
+        {
+          "affixes": [
+            {
+              "generationType": "前綴",
+              "label": "物理點傷",
+              "modFamily": "PhysicalDamage"
+            },
+            {
+              "generationType": "前綴",
+              "label": "元素點傷",
+              "modFamily": "ElementalDamage"
+            },
+            {
+              "generationType": "前綴",
+              "label": "物理傷害提高",
+              "modFamily": "LocalPhysicalDamagePercent"
+            },
+            {
+              "generationType": "後綴",
+              "label": "攻擊速度",
+              "modFamily": "LocalIncreasedAttackSpeed"
+            }
+          ],
+          "basePool": [
+            "硬木長矛",
+            "鐵木長矛",
+            "狩獵長矛",
+            "羽翅長矛",
+            "戰爭長矛",
+            "叉狀長矛",
+            "鉤刺長矛",
+            "闊刃長矛"
+          ],
+          "category": "長矛",
+          "group": "單手武器",
+          "id": "spear-set1",
+          "label": "長矛 S1",
+          "slot": "weapon",
+          "weaponSet": "set1"
+        },
+        {
+          "affixes": [
+            {
+              "generationType": "前綴",
+              "label": "物理點傷",
+              "modFamily": "PhysicalDamage"
+            },
+            {
+              "generationType": "前綴",
+              "label": "元素點傷",
+              "modFamily": "ElementalDamage"
+            },
+            {
+              "generationType": "前綴",
+              "label": "物理傷害提高",
+              "modFamily": "LocalPhysicalDamagePercent"
+            },
+            {
+              "generationType": "後綴",
+              "label": "投射物技能等級",
+              "modFamily": "GemLevelProjectile"
+            }
+          ],
+          "basePool": [
+            "硬木長矛",
+            "鐵木長矛",
+            "狩獵長矛",
+            "羽翅長矛",
+            "戰爭長矛",
+            "叉狀長矛",
+            "鉤刺長矛",
+            "闊刃長矛"
+          ],
+          "category": "長矛",
+          "group": "單手武器",
+          "id": "spear-set2",
+          "label": "長矛 S2",
+          "slot": "weapon",
+          "weaponSet": "set2"
+        }
+      ],
       "id": "level-15-28",
       "label": "15-28 級 (Act 2)",
       "levelRange": [
         15,
         28
       ],
+      "mainSkills": [
+        "Twister",
+        "Ice-Tipped Arrows",
+        "Barrage",
+        "Herald of Ice",
+        "Freezing Mark"
+      ],
+      "notes": [],
+      "passives": [],
       "skillLinks": [
         {
           "link": "Twister - Retreat I - Frost Nexus - Elemental Armament II",
@@ -193,6 +212,107 @@
           "weaponSet": "set1"
         }
       ],
+      "transition": []
+    },
+    {
+      "gear": [
+        {
+          "affixes": [
+            {
+              "generationType": "前綴",
+              "label": "物理點傷",
+              "modFamily": "PhysicalDamage"
+            },
+            {
+              "generationType": "前綴",
+              "label": "元素點傷",
+              "modFamily": "ElementalDamage"
+            },
+            {
+              "generationType": "前綴",
+              "label": "物理傷害提高",
+              "modFamily": "LocalPhysicalDamagePercent"
+            },
+            {
+              "generationType": "後綴",
+              "label": "攻擊速度",
+              "modFamily": "LocalIncreasedAttackSpeed"
+            }
+          ],
+          "basePool": [
+            "硬木長矛",
+            "鐵木長矛",
+            "狩獵長矛",
+            "羽翅長矛",
+            "戰爭長矛",
+            "叉狀長矛",
+            "鉤刺長矛",
+            "闊刃長矛",
+            "十字刃長矛",
+            "追獵長矛",
+            "海玻璃長矛",
+            "劍刃長矛",
+            "突擊長矛"
+          ],
+          "category": "長矛",
+          "group": "單手武器",
+          "id": "spear-set1",
+          "label": "長矛 S1",
+          "slot": "weapon",
+          "weaponSet": "set1"
+        },
+        {
+          "affixes": [
+            {
+              "generationType": "前綴",
+              "label": "物理點傷",
+              "modFamily": "PhysicalDamage"
+            },
+            {
+              "generationType": "前綴",
+              "label": "元素點傷",
+              "modFamily": "ElementalDamage"
+            },
+            {
+              "generationType": "前綴",
+              "label": "物理傷害提高",
+              "modFamily": "LocalPhysicalDamagePercent"
+            },
+            {
+              "generationType": "後綴",
+              "label": "投射物技能等級",
+              "modFamily": "GemLevelProjectile"
+            }
+          ],
+          "basePool": [
+            "硬木長矛",
+            "鐵木長矛",
+            "狩獵長矛",
+            "羽翅長矛",
+            "戰爭長矛",
+            "叉狀長矛",
+            "鉤刺長矛",
+            "闊刃長矛",
+            "十字刃長矛",
+            "追獵長矛",
+            "海玻璃長矛",
+            "劍刃長矛",
+            "突擊長矛"
+          ],
+          "category": "長矛",
+          "group": "單手武器",
+          "id": "spear-set2",
+          "label": "長矛 S2",
+          "slot": "weapon",
+          "weaponSet": "set2"
+        }
+      ],
+      "id": "level-29-58",
+      "label": "29-58+ 級 (Act 3+)",
+      "levelRange": [
+        29,
+        58
+      ],
       "mainSkills": [
         "Twister",
         "Ice-Tipped Arrows",
@@ -200,109 +320,8 @@
         "Herald of Ice",
         "Freezing Mark"
       ],
+      "notes": [],
       "passives": [],
-      "gearOverrides": [
-        {
-          "id": "spear-set1",
-          "slot": "weapon",
-          "label": "長矛 S1",
-          "weaponSet": "set1",
-          "group": "單手武器",
-          "category": "長矛",
-          "basePool": [
-            "硬木長矛",
-            "鐵木長矛",
-            "狩獵長矛",
-            "羽翅長矛",
-            "戰爭長矛",
-            "叉狀長矛",
-            "鉤刺長矛",
-            "闊刃長矛"
-          ],
-          "affixes": [
-            {
-              "label": "物理點傷",
-              "modFamily": "PhysicalDamage",
-              "generationType": "前綴"
-            },
-            {
-              "label": "元素點傷",
-              "modFamily": "ElementalDamage",
-              "generationType": "前綴"
-            },
-            {
-              "label": "物理傷害提高",
-              "modFamily": "LocalPhysicalDamagePercent",
-              "generationType": "前綴"
-            },
-            {
-              "label": "攻擊速度",
-              "modFamily": "LocalIncreasedAttackSpeed",
-              "generationType": "後綴"
-            }
-          ]
-        },
-        {
-          "id": "spear-set2",
-          "slot": "weapon",
-          "label": "長矛 S2",
-          "weaponSet": "set2",
-          "group": "單手武器",
-          "category": "長矛",
-          "basePool": [
-            "硬木長矛",
-            "鐵木長矛",
-            "狩獵長矛",
-            "羽翅長矛",
-            "戰爭長矛",
-            "叉狀長矛",
-            "鉤刺長矛",
-            "闊刃長矛"
-          ],
-          "affixes": [
-            {
-              "label": "物理點傷",
-              "modFamily": "PhysicalDamage",
-              "generationType": "前綴"
-            },
-            {
-              "label": "元素點傷",
-              "modFamily": "ElementalDamage",
-              "generationType": "前綴"
-            },
-            {
-              "label": "物理傷害提高",
-              "modFamily": "LocalPhysicalDamagePercent",
-              "generationType": "前綴"
-            },
-            {
-              "label": "投射物技能等級",
-              "modFamily": "GemLevelProjectile",
-              "generationType": "後綴"
-            }
-          ]
-        },
-        {
-          "id": "sceptre-set1",
-          "slot": "offhand",
-          "label": "權杖 S1",
-          "weaponSet": "set1",
-          "group": "單手武器",
-          "category": "權杖",
-          "basePool": [],
-          "affixes": []
-        }
-      ],
-      "transition": [],
-      "notes": []
-    },
-    {
-      "id": "level-29-58",
-      "label": "29-58+ 級 (Act 3+)",
-      "levelRange": [
-        29,
-        58
-      ],
       "skillLinks": [
         {
           "link": "Twister - Retreat III - Frost Nexus - Elemental Armament II - Projectile Acceleration III",
@@ -333,118 +352,7 @@
           "weaponSet": "set1"
         }
       ],
-      "mainSkills": [
-        "Twister",
-        "Ice-Tipped Arrows",
-        "Barrage",
-        "Herald of Ice",
-        "Freezing Mark"
-      ],
-      "passives": [],
-      "gearOverrides": [
-        {
-          "id": "spear-set1",
-          "slot": "weapon",
-          "label": "長矛 S1",
-          "weaponSet": "set1",
-          "group": "單手武器",
-          "category": "長矛",
-          "basePool": [
-            "硬木長矛",
-            "鐵木長矛",
-            "狩獵長矛",
-            "羽翅長矛",
-            "戰爭長矛",
-            "叉狀長矛",
-            "鉤刺長矛",
-            "闊刃長矛",
-            "十字刃長矛",
-            "追獵長矛",
-            "海玻璃長矛",
-            "劍刃長矛",
-            "突擊長矛"
-          ],
-          "affixes": [
-            {
-              "label": "物理點傷",
-              "modFamily": "PhysicalDamage",
-              "generationType": "前綴"
-            },
-            {
-              "label": "元素點傷",
-              "modFamily": "ElementalDamage",
-              "generationType": "前綴"
-            },
-            {
-              "label": "物理傷害提高",
-              "modFamily": "LocalPhysicalDamagePercent",
-              "generationType": "前綴"
-            },
-            {
-              "label": "攻擊速度",
-              "modFamily": "LocalIncreasedAttackSpeed",
-              "generationType": "後綴"
-            }
-          ]
-        },
-        {
-          "id": "spear-set2",
-          "slot": "weapon",
-          "label": "長矛 S2",
-          "weaponSet": "set2",
-          "group": "單手武器",
-          "category": "長矛",
-          "basePool": [
-            "硬木長矛",
-            "鐵木長矛",
-            "狩獵長矛",
-            "羽翅長矛",
-            "戰爭長矛",
-            "叉狀長矛",
-            "鉤刺長矛",
-            "闊刃長矛",
-            "十字刃長矛",
-            "追獵長矛",
-            "海玻璃長矛",
-            "劍刃長矛",
-            "突擊長矛"
-          ],
-          "affixes": [
-            {
-              "label": "物理點傷",
-              "modFamily": "PhysicalDamage",
-              "generationType": "前綴"
-            },
-            {
-              "label": "元素點傷",
-              "modFamily": "ElementalDamage",
-              "generationType": "前綴"
-            },
-            {
-              "label": "物理傷害提高",
-              "modFamily": "LocalPhysicalDamagePercent",
-              "generationType": "前綴"
-            },
-            {
-              "label": "投射物技能等級",
-              "modFamily": "GemLevelProjectile",
-              "generationType": "後綴"
-            }
-          ]
-        },
-        {
-          "id": "sceptre-set1",
-          "slot": "offhand",
-          "label": "權杖 S1",
-          "weaponSet": "set1",
-          "group": "單手武器",
-          "category": "權杖",
-          "basePool": [],
-          "affixes": []
-        }
-      ],
-      "transition": [],
-      "notes": []
+      "transition": []
     }
   ],
   "extraHints": []

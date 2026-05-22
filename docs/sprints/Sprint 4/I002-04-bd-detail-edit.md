@@ -7,7 +7,7 @@
 | Task | I002-04 BD 詳情與就地編輯 |
 | Parent item | I002 BD 管理 |
 | Sprint | Sprint 4 |
-| Status | Planned |
+| Status | Done |
 | Dependencies | I002-03 |
 
 ## 需求
@@ -17,7 +17,7 @@
 ## Scope
 
 - 列表 → 詳情路由；顯示完整 `BuildInfo` 與檔名。
-- **第一版編輯 UI = 結構化表單**（非 raw JSON 編輯器）；覆蓋 BUILD_JSON 中 BD Manager 維護者最常改的核心區塊（至少：`name`、`character`、`tags`、`source`、`stages` 摘要、`gear` / `gearOverrides`、`skillLinks`、`extraHints`；其餘欄位可 read-only 或 Phase 2 擴充，Step 4 定最小可驗收集）。
+- **第一版編輯 UI = 結構化表單**（非 raw JSON 編輯器）；覆蓋 BUILD_JSON 中 BD Manager 維護者最常改的核心區塊（至少：`name`、`overview`、`character`、`tags`、`source`、`stages`（`skillLinks`、`gear`、`gearSameAsPrevious`）、`extraHints`；`id`／`gameVersion` 唯讀；其餘欄位 read-only 或 Phase 2 擴充）。
 - 新增 **`save_build_info`**（或等價）Tauri command：驗證後寫回 `data/build/<file>.json`；UTF-8 無 BOM、LF；觸發既有 `build-files-changed` / Overlay `build-changed` 管線。
 - **Catalog 聯動**（依欄位類型）：
   - **`extraHints[].name`**：對照 `read_areas_catalog()`（需 BD Manager 可用 IPC）；選區域時顯示 catalog hint／rewards 摘要；禁止或警告不在 catalog 的區域名。
@@ -67,7 +67,51 @@ Non-goals：
 ## 決策記錄
 
 - Sprint 4 planning（2026-05-22）：第一版 **結構化表單**（非 JSON editor）；欄位需與 **catalog.db 聯動**（areas / gem / item_mod）；人類確認。
+- Step 4 執行確認（2026-05-22）：寫回接受 **pretty-print**；保留 **`schemaVersion`**；儲存成功後 **留在詳情頁**。
+- Schema v2（2026-05-22）：移除根 `gear[]` 與 `gearOverrides`；改 **`stages[].gear[]`** + **`gearSameAsPrevious`**；裝備編輯併入 stage 分頁；基本資訊除 `id`／`gameVersion` 外可編輯。
+
+## Execution plan（階段 B 確認版）
+
+1. Rust：`build_data.rs` 加 `schemaVersion`、`save_build_info`；新 `bd_catalog.rs`（`load_areas_catalog_summary`、`load_modifier_families`）；`run_bd_manager()` 註冊 save + catalog IPC + `load_gem_data`。
+2. 前端 API：`tauri.ts` / `types.ts` 擴充；`useBuildEditor`、`useBdCatalog`；`BuildDetailView` + `BuildDetailForms`；列表列可點擊。
+3. Catalog 聯動：areas datalist + 右側面板；modFamily datalist；skill link gem autocomplete + 未知寶石警告。
+4. 文檔：ARCHITECTURE、BUILD_JSON、USER_GUIDE、SPRINTS。
 
 ## 成果
 
-（執行後填寫）
+### 主要改動
+
+| 區域 | 內容 |
+|------|------|
+| Rust | `build_data.rs`（`schemaVersion`、`save_build_info`、移除根 `gear`）、`bd_catalog.rs`、`lib.rs` commands + BD Manager handler |
+| 前端 | `src-bd-manager/`：`useBuildEditor`、`StageGearPanel`、`BuildDetailForms`（stage 分頁：skillLinks + gear）；`BuildDetailView`；基本資訊可編輯（除 id／gameVersion） |
+| Schema | `src/utils/buildSchema.ts`：`migrateBuildInfo`、`prepareBuildForSave`、`resolveStageGear`；`data/build/*.json` 遷移至 v2 |
+| 共用 | `src/api/tauri.ts`、`src/types.ts`；Overlay 載入時自動 migrate |
+
+### 驗證結果
+
+| 命令 | 結果 |
+|------|------|
+| `npm.cmd run build` | OK |
+| `npm.cmd run check:encoding` | OK |
+| `cargo clippy -- -D warnings` | OK |
+
+### Diagnostic logging（Step 5 已清理）
+
+- 已移除 `useBuildEditor` 的 `[bd-editor]` `console.debug`。
+- `save_build_info` 保留 `log::info!`；已移除寫入位元組的 `log::debug!`。
+
+## 驗收（2026-05-22）
+
+**結論：Accept**
+
+| 項目 | 結果 |
+|------|------|
+| 列表 → 詳情 → 結構化編輯 → 儲存 | 通過（`save_build_info`、schema v2 stage gear、Overlay 熱更新管線） |
+| Catalog 聯動 | 通過（areas datalist、gear catalog、gem 搜尋／屬性需求加總） |
+| 技能／裝備 UI | 通過（stage 分頁、主從選取、統一 add/edit/delete 按鈕） |
+| `npm.cmd run check:encoding` | OK |
+| `npm.cmd run build` | OK |
+| `cargo clippy -- -D warnings` | OK |
+
+**留給 I002-05**：完整錯誤狀態矩陣、`diskUpdated`、外部改檔衝突策略。

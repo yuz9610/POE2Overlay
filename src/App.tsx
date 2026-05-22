@@ -100,6 +100,7 @@ import { WindowControls } from "./components/WindowControls";
 import { ReminderStack, useReminders } from "./reminders";
 import { isOverlayHotkeyConflict } from "./utils/hotkeyFormat";
 import { displayableRewards } from "./utils/rewardDisplay";
+import { migrateBuildInfo } from "./utils/buildSchema";
 import type { AppSettings, AreaEvent, BuildInfo } from "./types";
 
 interface SavedWindowState extends MinimizeToBallResult {}
@@ -233,7 +234,7 @@ export default function App() {
     void (async () => {
       const loaded = await loadBuildInfo(ONBOARDING_SAMPLE_BUILD_FILE);
       if (!cancelled) {
-        setDemoBuildInfo(loaded);
+        setDemoBuildInfo(loaded ? migrateBuildInfo(loaded) : null);
       }
     })();
     return () => {

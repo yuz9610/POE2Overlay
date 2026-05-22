@@ -56,6 +56,7 @@ import type {
   ProfilesState,
   WatcherStatus,
 } from "../types";
+import { migrateBuildInfo } from "../utils/buildSchema";
 
 export { clampOpacity } from "./overlayState";
 
@@ -122,7 +123,7 @@ export function useOverlayData() {
     }
     try {
       const loaded = await loadBuildInfo(effectiveBuildFile);
-      setBuildInfo(loaded);
+      setBuildInfo(loaded ? migrateBuildInfo(loaded) : null);
     } catch {
       setBuildInfo(null);
     }
@@ -274,7 +275,7 @@ export function useOverlayData() {
             loadBuildInfo(profileBuildContext.effectiveBuildFile),
             reloadAreaHints(profileBuildContext.effectiveBuildFile),
           ]);
-          setBuildInfo(loaded);
+          setBuildInfo(loaded ? migrateBuildInfo(loaded) : null);
         } catch {
           setBuildInfo(null);
         }

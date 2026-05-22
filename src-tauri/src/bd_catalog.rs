@@ -1,0 +1,382 @@
+use std::collections::{HashMap, HashSet};
+
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::storage::{read_areas_catalog, read_catalog_json, CatalogResource};
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AreasCatalogSummary {
+    pub areas: Vec<AreaCatalogEntrySummary>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AreaCatalogEntrySummary {
+    pub name: String,
+    pub section: String,
+    pub is_town: bool,
+    pub hint: String,
+    pub town_hint: String,
+    pub rewards: Vec<AreaCatalogRewardSummary>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AreaCatalogRewardSummary {
+    pub label: String,
+    pub text: String,
+    pub priority: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModifierFamilyEntry {
+    pub mod_family: String,
+    pub label: String,
+    pub generation_type: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GearCatalogSummary {
+    pub slot_options: Vec<GearSlotOption>,
+    pub categories: Vec<GearCategoryCatalog>,
+}
+
+#[derive(Debug, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct GearSlotOption {
+    pub slot: String,
+    pub label: String,
+    pub group: String,
+    pub category: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GearCategoryCatalog {
+    pub category: String,
+    pub group: String,
+    pub base_names: Vec<String>,
+    pub affix_options: Vec<GearAffixOption>,
+}
+
+#[derive(Debug, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct GearAffixOption {
+    pub label: String,
+    pub mod_family: String,
+    pub generation_type: String,
+}
+
+const AFFIX_LABELS: &[(&str, &str)] = &[
+    ("PhysicalDamage", "物理點傷"),
+    ("ElementalDamage", "元素點傷"),
+    ("LocalPhysicalDamagePercent", "物理傷害提高"),
+    ("GemLevelProjectile", "投射物技能等級"),
+    ("LocalIncreasedAttackSpeed", "攻擊速度"),
+    ("IncreasedAttackSpeed", "攻擊速度"),
+    ("MovementVelocity", "移動速度"),
+    ("DamageWithWeaponTypeSkill", "弓技能傷害提高"),
+    ("LocalAddedLightningDamage", "閃電點傷"),
+    ("LocalAddedColdDamage", "冰冷點傷"),
+    ("LocalAddedFireDamage", "火焰點傷"),
+    ("IncreasedLife", "最大生命"),
+    ("FireResistance", "火焰抗性"),
+    ("ColdResistance", "冰冷抗性"),
+    ("LightningResistance", "閃電抗性"),
+    ("ChaosResistance", "混沌抗性"),
+    ("IncreasedEvasion", "閃避值"),
+    ("IncreasedArmour", "護甲值"),
+    ("IncreasedEnergyShield", "能量護盾"),
+];
+
+fn affix_label_for(mod_family: &str) -> String {
+    AFFIX_LABELS
+        .iter()
+        .find(|(family, _)| *family == mod_family)
+        .map(|(_, label)| (*label).to_string())
+        .unwrap_or_else(|| mod_family.to_string())
+}
+
+fn slots_for_group_category(group: &str, category: &str) -> Vec<&'static str> {
+    match group {
+        "雙手武器" => vec!["weapon"],
+        "單手武器" => vec!["weapon", "offhand"],
+        "副手" if category == "箭袋" => vec!["quiver"],
+        "副手" => vec!["offhand"],
+        "護甲" if category == "鞋子" => vec!["boots"],
+        "護甲" if category == "手套" => vec!["gloves"],
+        _ => Vec::new(),
+    }
+}
+
+fn slot_options_from_bases(bases: &[Value]) -> Vec<GearSlotOption> {
+    let mut options = Vec::new();
+    let mut seen = HashSet::new();
+
+    for entry in bases {
+        let group = entry
+            .get("group")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let category = entry
+            .get("category")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if category.is_empty() {
+            continue;
+        }
+        for slot in slots_for_group_category(group, category) {
+            let key = format!("{slot}\0{group}\0{category}");
+            if seen.insert(key) {
+                options.push(GearSlotOption {
+                    slot: slot.to_string(),
+                    label: category.to_string(),
+                    group: group.to_string(),
+                    category: category.to_string(),
+                });
+            }
+        }
+    }
+
+    for (slot, label) in [("ring", "戒指"), ("amulet", "項鍊")] {
+        options.push(GearSlotOption {
+            slot: slot.to_string(),
+            label: label.to_string(),
+            group: "飾品".to_string(),
+            category: label.to_string(),
+        });
+    }
+
+    options.sort_by(|left, right| {
+        left.slot
+            .cmp(&right.slot)
+            .then(left.label.cmp(&right.label))
+    });
+    options
+}
+
+fn bases_by_category(bases: &[Value]) -> HashMap<String, Vec<(String, i64)>> {
+    let mut map: HashMap<String, Vec<(String, i64)>> = HashMap::new();
+    for entry in bases {
+        let category = entry
+            .get("category")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let name = entry
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if category.is_empty() || name.is_empty() {
+            continue;
+        }
+        let level = entry
+            .get("requirement_level")
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        map.entry(category.to_string())
+            .or_default()
+            .push((name.to_string(), level));
+    }
+    for names in map.values_mut() {
+        names.sort_by(|left, right| left.1.cmp(&right.1).then(left.0.cmp(&right.0)));
+    }
+    map
+}
+
+fn affix_options_by_category(modifiers: &[Value]) -> HashMap<String, Vec<GearAffixOption>> {
+    let mut map: HashMap<String, HashMap<String, GearAffixOption>> = HashMap::new();
+    for entry in modifiers {
+        let category = entry
+            .get("category")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let mod_family = entry
+            .get("mod_families")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .trim();
+        if category.is_empty() || mod_family.is_empty() {
+            continue;
+        }
+        let generation_type = entry
+            .get("generation_type")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        let key = format!("{mod_family}\0{generation_type}");
+        map.entry(category.to_string())
+            .or_default()
+            .entry(key)
+            .or_insert_with(|| GearAffixOption {
+                label: affix_label_for(mod_family),
+                mod_family: mod_family.to_string(),
+                generation_type,
+            });
+    }
+
+    let mut result = HashMap::new();
+    for (category, affixes) in map {
+        let mut options: Vec<GearAffixOption> = affixes.into_values().collect();
+        options.sort_by(|left, right| left.label.cmp(&right.label));
+        result.insert(category, options);
+    }
+    result
+}
+
+pub fn load_areas_catalog_summary() -> Result<AreasCatalogSummary, String> {
+    log::debug!(target: "catalog", "load_areas_catalog_summary");
+    let catalog = read_areas_catalog().map_err(|error| error.to_string())?;
+    let mut areas = Vec::new();
+
+    for section in &catalog.book.sections {
+        areas.push(AreaCatalogEntrySummary {
+            name: section.town.name.clone(),
+            section: section.name.clone(),
+            is_town: true,
+            hint: section.town.default_hint.clone(),
+            town_hint: String::new(),
+            rewards: Vec::new(),
+        });
+        for map in &section.maps {
+            areas.push(AreaCatalogEntrySummary {
+                name: map.name.clone(),
+                section: section.name.clone(),
+                is_town: false,
+                hint: map.hint.clone(),
+                town_hint: map.town_hint.clone(),
+                rewards: map
+                    .rewards
+                    .iter()
+                    .map(|reward| AreaCatalogRewardSummary {
+                        label: reward.label.clone(),
+                        text: reward.text.clone(),
+                        priority: reward.priority.clone(),
+                    })
+                    .collect(),
+            });
+        }
+    }
+
+    areas.sort_by(|left, right| left.name.cmp(&right.name));
+    log::debug!(
+        target: "catalog",
+        "load_areas_catalog_summary ready areas={}",
+        areas.len()
+    );
+    Ok(AreasCatalogSummary { areas })
+}
+
+fn modifier_label_from_entry(entry: &Value, mod_family: &str) -> String {
+    entry
+        .get("mod_text")
+        .and_then(Value::as_str)
+        .or_else(|| entry.get("name_text").and_then(Value::as_str))
+        .map(|text| {
+            let trimmed = text.trim();
+            if trimmed.chars().count() > 48 {
+                format!("{}…", trimmed.chars().take(45).collect::<String>())
+            } else {
+                trimmed.to_string()
+            }
+        })
+        .unwrap_or_else(|| mod_family.to_string())
+}
+
+pub fn load_modifier_families() -> Result<Vec<ModifierFamilyEntry>, String> {
+    log::debug!(target: "catalog", "load_modifier_families");
+    let raw: Value = read_catalog_json(CatalogResource::Modifiers).map_err(|error| error.to_string())?;
+    let Some(array) = raw.as_array() else {
+        return Err("modifiers catalog is not an array".to_string());
+    };
+
+    let mut seen: HashMap<String, ModifierFamilyEntry> = HashMap::new();
+    for entry in array {
+        let mod_family = entry
+            .get("mod_families")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .trim();
+        if mod_family.is_empty() {
+            continue;
+        }
+        let generation_type = entry
+            .get("generation_type")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        let key = format!("{mod_family}\0{generation_type}");
+        seen.entry(key).or_insert_with(|| ModifierFamilyEntry {
+            mod_family: mod_family.to_string(),
+            label: modifier_label_from_entry(entry, mod_family),
+            generation_type,
+        });
+    }
+
+    let mut families: Vec<ModifierFamilyEntry> = seen.into_values().collect();
+    families.sort_by(|left, right| {
+        left.mod_family
+            .cmp(&right.mod_family)
+            .then(left.generation_type.cmp(&right.generation_type))
+    });
+    log::debug!(
+        target: "catalog",
+        "load_modifier_families ready families={}",
+        families.len()
+    );
+    Ok(families)
+}
+
+pub fn load_gear_catalog() -> Result<GearCatalogSummary, String> {
+    log::debug!(target: "catalog", "load_gear_catalog");
+    let bases_raw: Value =
+        read_catalog_json(CatalogResource::ItemBases).map_err(|error| error.to_string())?;
+    let modifiers_raw: Value =
+        read_catalog_json(CatalogResource::Modifiers).map_err(|error| error.to_string())?;
+    let bases = bases_raw.as_array().ok_or("item bases catalog is not an array")?;
+    let modifiers = modifiers_raw
+        .as_array()
+        .ok_or("modifiers catalog is not an array")?;
+
+    let slot_options = slot_options_from_bases(bases);
+    let base_map = bases_by_category(bases);
+    let affix_map = affix_options_by_category(modifiers);
+
+    let mut categories = Vec::new();
+    let mut seen_categories = HashSet::new();
+    for option in &slot_options {
+        if !seen_categories.insert(option.category.clone()) {
+            continue;
+        }
+        let base_names = base_map
+            .get(&option.category)
+            .map(|rows| rows.iter().map(|(name, _)| name.clone()).collect())
+            .unwrap_or_default();
+        let affix_options = affix_map
+            .get(&option.category)
+            .cloned()
+            .unwrap_or_default();
+        categories.push(GearCategoryCatalog {
+            category: option.category.clone(),
+            group: option.group.clone(),
+            base_names,
+            affix_options,
+        });
+    }
+
+    log::debug!(
+        target: "catalog",
+        "load_gear_catalog ready slots={} categories={}",
+        slot_options.len(),
+        categories.len()
+    );
+    Ok(GearCatalogSummary {
+        slot_options,
+        categories,
+    })
+}

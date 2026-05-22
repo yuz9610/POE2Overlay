@@ -23,6 +23,7 @@ import {
 import type {
   AreaEvent,
   AppSettings,
+  AreasCatalogSummary,
   BuildGearPlan,
   BuildInfo,
   CharacterInfo,
@@ -32,6 +33,8 @@ import type {
   FlaskReminderConfig,
   GemReminderConfig,
   CollectionTaskItem,
+  GearCatalogSummary,
+  ModifierFamilyEntry,
   OverlayHotkeyStatus,
   ProcessStats,
   ProfilesState,
@@ -163,6 +166,34 @@ export function listBuildFiles() {
 
 export function loadBuildInfo(buildFile: string) {
   return invoke<BuildInfo | null>("load_build_info", { buildFile });
+}
+
+export function saveBuildInfo(buildFile: string, build: BuildInfo) {
+  return invoke<void>("save_build_info", { buildFile, build });
+}
+
+export function loadAreasCatalogSummary() {
+  return invokeWithTimeout<AreasCatalogSummary>(
+    "load_areas_catalog_summary",
+    undefined,
+    CATALOG_INVOKE_TIMEOUT_MS,
+  );
+}
+
+export function loadModifierFamilies() {
+  return invokeWithTimeout<ModifierFamilyEntry[]>(
+    "load_modifier_families",
+    undefined,
+    CATALOG_INVOKE_TIMEOUT_MS,
+  );
+}
+
+export function loadGearCatalog() {
+  return invokeWithTimeout<GearCatalogSummary>(
+    "load_gear_catalog",
+    undefined,
+    CATALOG_INVOKE_TIMEOUT_MS,
+  );
 }
 
 export function loadFlaskReminders() {

@@ -177,7 +177,7 @@ PoE2 Area Overlay 是一個 **疊在遊戲上的透明視窗**。它讀取遊戲
 
 ## 裝備卡片（Equipment）
 
-需選 BD。依 **當前角色等級** 與 **當前 stage** 顯示各槽位建議（含 `gearOverrides` 武器替換）。
+需選 BD。依 **當前角色等級** 與 **當前 stage** 的 `gear[]`（含 `gearSameAsPrevious` 沿用）顯示各槽位建議。
 
 ### 標題列
 
@@ -355,17 +355,20 @@ Client.txt 偵測到新角色會自動切 profile；也可在設定中手動切�
 
 ---
 
-## PoE2 BD Manager（build 列表）
+## PoE2 BD Manager（build 列表與編輯）
 
-**PoE2 BD Manager** 是與 Overlay 同捆的**第二個桌面程式**（`poe2-bd-manager.exe`），用一般視窗瀏覽 `data/build/` 中的 build JSON。
+**PoE2 BD Manager** 是與 Overlay 同捆的**第二個桌面程式**（`poe2-bd-manager.exe`），用一般視窗瀏覽與編輯 `data/build/` 中的 build JSON。
 
 | 項目 | 說明 |
 |------|------|
 | 啟動 | 開發時 `npm.cmd run tauri -- dev` 會同時開 Overlay 與 BD Manager；正式打包後在便攜包目錄執行 `poe2-bd-manager.exe` |
-| 列表欄位 | 顯示名、檔名、職業／昇華、標籤、來源、語言／版本 |
+| 列表 | 顯示名、檔名、職業／昇華、標籤、來源、語言／版本；**點選列**進入詳情 |
+| 詳情／編輯 | 結構化表單：語言下拉；職業／昇華多選；stages **分頁**（標籤／等級、**技能**連結主從編輯 + 階段屬性需求、**裝備**槽位主從編輯、天賦占位）；底材／詞綴彈窗多選；寶石搜尋／更換；`extraHints` 雙欄編輯 |
+| Catalog 輔助 | areas datalist 校驗；裝備／技能／詞綴來自 `catalog.db` |
+| 儲存 | 詳情頁 **儲存** 寫回 `data/build/<檔名>.json`；成功後留在詳情頁。若 Overlay 某 Profile 正綁定該檔，存檔後 Overlay 會自動熱更新 |
 | 示範檔 | `onboarding-sample.json` 僅供 Overlay 首次引導，**不會**出現在 BD Manager 列表 |
 | 選用哪份 BD | 仍在 **Overlay 設定 → 角色 Profile → Build 提示（此角色）** 選擇；BD Manager 不提供「設為當前 BD」 |
-| 重新整理 | 列表上方 **重新整理** 可重新讀取目錄；詳情與編輯功能後續版本提供 |
+| 重新整理 | 列表上方 **重新整理** 可重新讀取目錄 |
 
 ---
 

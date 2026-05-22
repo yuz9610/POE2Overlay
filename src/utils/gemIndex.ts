@@ -187,6 +187,10 @@ export class GemIndex {
     return this.bySlug.get(slug);
   }
 
+  allGems(): GemRecord[] {
+    return [...this.bySlug.values()];
+  }
+
   getDisplayName(englishName: string) {
     return this.lookupByEnglishName(englishName)?.name ?? englishName;
   }

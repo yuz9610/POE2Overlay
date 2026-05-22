@@ -18,7 +18,7 @@ Overlay **不會** 複製整份網頁攻略，只抽取遊戲中即時輔助所�
 
 | 區塊 | Overlay 用途 |
 |------|----------------|
-| `gear[]` + `stages[].gearOverrides` | Equipment 卡片：依等級的底材／詞綴 tier（雙套裝 BD 用 override 換武器） |
+| `stages[].gear[]` + `gearSameAsPrevious` | Equipment 卡片：依等級的底材／詞綴 tier |
 | `stages[].skillLinks` | Skills 卡片：技能連結（繁中）+ 可選 **S1/S2** 套裝標籤 |
 | `stages[].mainSkills` | 主技能加粗、Transition 卡片等級提示 |
 | `stages` 相鄰差異 | Transition 卡片：下一階段新增寶石 |
@@ -68,8 +68,8 @@ flowchart LR
 
 | BD 類型 | 附加範例 | 關鍵欄位 |
 |---------|----------|----------|
-| 單武器（弓、法杖等） | `ice-shot-snipe-ranger-leveling.json` | 根 `gear[]` 含武器 + 箭袋；`skillLinks` 可用純字串 |
-| 雙武器套裝（長矛女獵／遊俠等） | `twister-huntress-leveling.json` | `skillLinks` 物件 + `weaponSet`；第二 stage 起 `gearOverrides`（雙長矛 + Set1 權杖 + Malice） |
+| 單武器（弓、法杖等） | `ice-shot-snipe-ranger-leveling.json` | 第一 stage `gear[]` 含武器 + 箭袋；後續 stage 可用 `gearSameAsPrevious` |
+| 雙武器套裝（長矛女獵／遊俠等） | `twister-huntress-leveling.json` | `skillLinks` 物件 + `weaponSet`；各 stage 獨立 `gear[]`（set1/set2 長矛 + set1 權杖） |
 
 ---
 
@@ -86,18 +86,17 @@ flowchart LR
 - 單顆、無連結的寶石仍可用純字串，例如 `"Frost Bomb"`。
 - **`mainSkills`**：只列該階段**值得持續升級**的主動技能，**越前越優先**；仍在 `skillLinks` 但只需 1 級／cut 級的（如 `Wind Dancer`）不要放進 `mainSkills`。
 
-### 裝備（`gear[]` / `gearOverrides`）
+### 裝備（`stages[].gear[]`）
 
 - 建模 **所有非生存向** 槽位：主武器（或雙套裝長矛 + Set1 權杖）、鞋、手套、戒指、項鍊；**不要**填頭盔／胸甲／腰帶。
-- **單武器 BD**（如弓）：根 `gear[]` 放一把武器 + 箭袋 + 飾品。
-- **雙武器套裝 BD**：根 `gear[]` 放 Act1 簡化長矛 + 飾品；**第二 stage 起** `gearOverrides` 含 set1 長矛（攻速）、set2 長矛（物傷／投射物等級）、set1 權杖（16 級後 Malice）。
+- **第一 stage** 寫完整 `gear[]`（單武器：武器 + 箭袋 + 飾品；雙套裝：Act1 簡化長矛 + 飾品）。
+- **後續 stage**：若裝備與上一 stage 相同，設 `"gearSameAsPrevious": true` 且 `"gear": []`；若需換武器套裝，寫完整 `gear[]`（如 set1 長矛 + set2 長矛 + set1 權杖）。
 - `basePool` 繁中名須命中 `poe2_item_bases_tw.json`；飾品／權杖可 `[]`。
 - `modFamily` 對照 `poe2_modifiers_tw.json`（別名見 BUILD_JSON § gear）。
 
 ### 等級階段（`stages[]`）
 
 - `levelRange` 閉區間、依等級遞增；轉換日可用窄區間 `[L,L]`（見 BUILD_JSON）。
-- `gearOverrides`：無雙套裝需求的 stage 填 `[]`；有 override 的 stage 會替換 Equipment 的武器部分。
 - `passives` / `transition` / `notes`：可留空 `[]`（UI 多未使用）。
 
 ### 區域提示（`extraHints`）
@@ -130,7 +129,7 @@ Overlay 用途：依 Client.txt 角色等級與區域，顯示裝備建議、技
 頂層必填結構：
 
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "<英文 kebab-case，與檔名一致>",
   "name": "<繁中 BD 顯示名>",
   "gameVersion": "<例如 0.4 TLotD>",
@@ -139,12 +138,11 @@ Overlay 用途：依 Client.txt 角色等級與區域，顯示裝備建議、技
   "character": { "classes": ["<繁中職業，可多個>"], "ascendancies": [] },
   "tags": [],
   "overview": "<一兩句繁中摘要>",
-  "gear": [ /* 見下方 gear 規則 */ ],
-  "stages": [ /* 見下方 stages 規則 */ ],
+  "stages": [ /* 見下方 stages 規則；每 stage 含 gear[] */ ],
   "extraHints": []
 }
 
-# gear[] 規則
+# stages[].gear[] 規則
 
 建模**所有非生存向**槽位（鞋、手套、戒指、項鍊 + 武器）；不要填頭盔／胸甲／腰帶。
 每個槽位物件：
@@ -156,8 +154,8 @@ Overlay 用途：依 Client.txt 角色等級與區域，顯示裝備建議、技
 - basePool: 繁中底材名陣列；飾品 / 權杖可 []
 - affixes: [{ "label", "modFamily", "generationType" }]
 
-單武器 BD：根 gear[] 含武器 + 箭袋（若適用）+ 飾品。
-雙武器套裝 BD：根 gear[] 放 Act1 簡化長矛 + 飾品；**第二 stage 起** gearOverrides 含 set1 長矛（攻速）、set2 長矛（物傷／點傷／投射物等級）、set1 權杖（Malice，16 級後）。
+第一 stage 寫完整 gear[]。
+後續 stage：與上一 stage 相同時設 gearSameAsPrevious: true 且 gear: []；需換武器套裝時寫完整 gear[]（set1 長矛 + set2 長矛 + set1 權杖等）。
 
 # stages[] 規則
 
@@ -166,7 +164,7 @@ Overlay 用途：依 Client.txt 角色等級與區域，顯示裝備建議、技
   - 攻略標 Set 1/2 的技能必須填 weaponSet
   - 16 級後若用權杖 + Malice：在 skillLinks 加 { "link": "Malice", "weaponSet": "set1" }
 - mainSkills: 英文主動技能，升級優先順序（不含 Whirling Slash 等只叠层不升的）
-- gearOverrides: 第二 stage 起可放雙長矛 + set1 權杖（見 gear 規則）；第一 stage 可 []
+- gear: 本 stage 裝備計畫（見上方 gear 規則）；與上一 stage 相同時 gearSameAsPrevious: true
 - passives / transition / notes: []
 
 # extraHints
@@ -214,7 +212,7 @@ Overlay 用途：依 Client.txt 角色等級與區域，顯示裝備建議、技
 | 底材名 | `basePool` 命中 `poe2_item_bases_tw.json` | 簡繁混用、group/category 不符 |
 | 詞綴 | `modFamily` 在 modifiers 表存在 | 拼錯 family |
 | 階段 | `levelRange` 覆蓋 BD 等級段、無矛盾重疊 | 轉換日未用 `[L,L]` |
-| 雙套裝 | Set1/2 技能有 `weaponSet`；15+ 有 Malice + gearOverrides | 僅字串 link、缺權杖槽 |
+| 雙套裝 | Set1/2 技能有 `weaponSet`；15+ 有 Malice + 各 stage `gear[]` | 僅字串 link、缺權杖槽 |
 | `extraHints` | 應為 `[]`（AI 不應填） | AI 臆造區域名 |
 
 ### 進 overlay 驗證

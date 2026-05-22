@@ -55,7 +55,7 @@
 | **PoE2 BD Manager** | `poe2-bd-manager.exe`（I002-02） | 一般桌面視窗 | **是** | **否** |
 
 - **共用 `data/`**：兩進程皆透過 `paths.rs` 解析同一目錄（exe 同級或 dev 時 `./data`）。
-- **共用 Rust library**：`poe2_area_overlay_lib` 提供 catalog、`list_build_files`、`load_build_info` 等；BD Manager 另需寫檔 command（I002-04）。
+- **共用 Rust library**：`poe2_area_overlay_lib` 提供 catalog、`list_build_files`、`load_build_info`、`save_build_info`（I002-04）等；BD Manager 註冊子集 IPC（含 catalog 查詢）。
 - **跨進程同步**：BD Manager 存檔後，Overlay 的 `build_watcher` 可 emit `build-changed`，使正在使用該檔的 profile 重載 build 與 area hints。
 - **前端分離**：Overlay 用 `index.html` + `src/`；BD Manager 用 `bd-manager.html` + `src-bd-manager/`。兩者共用 `src/api/tauri.ts`、`src/types.ts`。**勿**與 `useOverlayData.buildInfo` 共用編輯 state。
 
@@ -80,7 +80,7 @@ npm.cmd run tauri -- build
 ### BD Manager 界面（IA 摘要）
 
 1. **列表**（I002-03）：`src-bd-manager/useBuildList.ts` + `BuildListView.tsx` 顯示 `data/build/*.json` 縮略（name、檔名、職業、tags、來源、語言／版本）；單檔載入失敗仍列出行並標記錯誤；**不顯示** Overlay 引導專用的 `onboarding-sample.json`。
-2. **詳情／編輯**（I002-04）：點列表進入；同頁編輯並寫回 JSON；在編輯脈絡中查看區域 catalog，輔助編輯 `extraHints`。
+2. **詳情／編輯**（I002-04）：點列表進入 `BuildDetailView.tsx`；`useBuildEditor.ts` 載入／儲存（`migrateBuildInfo` / `prepareBuildForSave`）；結構化表單編輯核心欄位（`name`、`overview`、`character`、`tags`、`source`、`stages` 內 `skillLinks`／`gear`、`extraHints`）；`id`／`gameVersion` 唯讀；`save_build_info` 寫回 JSON（pretty-print、UTF-8 無 BOM、LF、`schemaVersion: 2`）。Catalog 聯動：`load_areas_catalog_summary`、`load_gear_catalog`、`load_gem_data`；stages 以 **分頁** 編輯，每 stage 含技能連結與裝備計畫（可「與上一階段相同」）。
 
 ---
 
@@ -97,7 +97,7 @@ POE2Overlay/
 │   ├── api/tauri.ts           # 【共用】invoke / listen（兩 app 皆用）
 │   ├── types.ts               # 【共用】TS 型別
 │   └── …
-├── src-bd-manager/            # 【BD Manager 前端】列表（useBuildList、BuildListView）；I002-04 起詳情／編輯 UI
+├── src-bd-manager/            # 【BD Manager 前端】列表 + 詳情／編輯（useBuildList、BuildListView、useBuildEditor、BuildDetailView、BuildDetailForms）
 │
 ├── src-tauri/
 │   ├── Cargo.toml             # [[bin]] poe2-area-overlay + poe2-bd-manager
@@ -156,7 +156,7 @@ POE2Overlay/
 
 | 位置 | 內容 |
 |------|------|
-| `useOverlayData` | settings、area、build、character、profiles、reminder 配置、watcher 狀態、`watcherStartError`、session 區域／角色事件、`watcherStatusView`、`clientTxtHealth`；**唯一** `collection-tasks-changed` 訂閱 |
+| `useOverlayData` | settings、area、build、character、profiles、reminder 配置、watcher 狀態、`watcherStartError`、session 區域／角色事件、`watcherStatusView`、`clientTxtHealth`；**唯一** `collection-tasks-changed` 訂閱；`load_build_info` 後 **`migrateBuildInfo`**（v1→v2、含 legacy 根 `gear`） |
 | `watcherStatusView.ts` | 依 I001 taxonomy 推導內部 watcher view model；`deriveClientTxtHealth` 提供玩家可見紅／黃／綠 health 文案；監聽中若超過 60s 無**任何新 tailed 日誌行**則降為黃燈（`CLIENT_TXT_LOG_STALE_MS`，由 `client-txt-activity` 更新） |
 | `App.tsx` walkthrough | 無 `settings.json`（`settingsFileMissing`）或設定頁 **重新查看功能引導**（`walkthroughReplay`）時進入 13 步旁注；完成寫入 `settings.json`。頂欄 **×** → `quit_application` 退出進程；**─** → 浮球 compact |
 | `App.tsx` compact toast | `isCompact` 時消費 `lastArea`；`buildCompactAreaToast` 組裝 hint、extraHint、`displayableRewards`；依 settings 與 `showWhenNoHint` 決定是否顯示；量測內容後自適應視窗大小；`floatingHintLayout.ts` 依 monitor work area 決定四角 placement；**Alt+Ctrl 拖曳**移動視窗／浮球、**Alt+點擊**還原浮球；完整 overlay 展開時抑制 toast |
@@ -168,7 +168,7 @@ POE2Overlay/
 | `WatcherStatusSection.tsx` | 設定頁 Client.txt 連線狀態診斷（healthy 極簡、problem 顯示可行動原因） |
 | `useCollectionTaskSync` | 將收集任務完成狀態同步到 `lastArea.rewards` |
 | `useCardStack` | 卡片折疊、高度、`localStorage` 面板布局（`src/cards/storage.ts`） |
-| `BuildEquipmentCard` | 裝備槽展開；visible gear id 按 **profile 名** 持久化至 `localStorage`（`poe2-overlay-gear-visibility:{profileName}`） |
+| `BuildEquipmentCard` | 依 `currentStage` + `gearPlansForStage`（`buildSchema.ts`）解析 `stages[].gear`／`gearSameAsPrevious`；visible gear id 按 **profile 名** 持久化至 `localStorage`（`poe2-overlay-gear-visibility:{profileName}`） |
 | `useReminders` | 依角色等級計算 active 提醒 |
 
 靜態配置（gem reminders 等）在 `useOverlayData` 啟動時載入一次，經 props 傳入子元件，避免重複 `invoke`。
@@ -226,7 +226,8 @@ flowchart LR
 | `get_overlay_hotkey_status` / `reapply_overlay_hotkey` | 查詢 global 熱鍵註冊狀態；手動重試 register |
 | `load_character` / `list_profiles` / `switch_profile` / `set_active_profile_build_file` | 角色與 profile；`ProfilesState` 含 `activeBuildFile` |
 | `detect_client_txt` | 自動偵測 PoE2 日誌路徑 |
-| `list_build_files` / `load_build_info` | BD 列表與內容 |
+| `list_build_files` / `load_build_info` / `save_build_info` | BD 列表、讀取、寫回（`save_build_info` 主要供 BD Manager） |
+| `load_areas_catalog_summary` / `load_gear_catalog` | BD Manager：areas 輔助；裝備槽位／底材／詞綴 catalog |
 | `load_flask_reminders` / `load_gem_reminders` / `load_gem_data` | 靜態提醒與寶石資料 |
 | `get_equipment_recommendation` | 裝備底材／詞綴建議 |
 | `reload_area_hints` | 依 build 檔重載 area hints |
@@ -341,9 +342,9 @@ Idea、sprint、task 與驗收流程見 **[PROJECT_WORKFLOW.md](./PROJECT_WORKFL
 |------|----------|
 | 新日誌欄位／區域解析 | `log_parser.rs`、`watcher.rs` |
 | 區域提示邏輯 | `area_hints.rs`、`data/areas.json` |
-| BD 卡片欄位（Overlay **只讀**） | `build_data.rs`、`BUILD_JSON.md`、`src/utils/buildGear.ts`、`src/cards/components/*` |
+| BD 卡片欄位（Overlay **只讀**） | `build_data.rs`、`BUILD_JSON.md`、`src/utils/buildSchema.ts`（載入 migrate、`gearPlansForStage`）、`src/cards/components/*` |
 | BD Manager UI（第二 exe） | `bd_manager_main.rs`、`run_bd_manager()`、`src-bd-manager/`、`tauri.bd-manager.conf.json` |
-| BD JSON 寫回 | （I002-04）`lib.rs` + BD Manager 前端 |
+| BD JSON 寫回 | `build_data.rs`（`save_build_info`）、`bd_catalog.rs`、`src-bd-manager/useBuildEditor.ts` |
 | 新 Tauri 命令 | `lib.rs` + `src/api/tauri.ts` + `types.ts` |
 | 新 UI 面板 | `CardStack.tsx`、`useCardStack.tsx` |
 | 提醒規則 | `reminders/`、`flask_reminders.json` / `gem_reminders.json` |

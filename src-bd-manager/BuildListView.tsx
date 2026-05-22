@@ -5,6 +5,7 @@ interface BuildListViewProps {
   listError: string | null;
   loading: boolean;
   onReload: () => void;
+  onSelect: (fileName: string) => void;
 }
 
 function formatCharacter(item: BuildListItem): string {
@@ -46,6 +47,7 @@ export default function BuildListView({
   listError,
   loading,
   onReload,
+  onSelect,
 }: BuildListViewProps) {
   const hasItems = items.length > 0;
   const showEmpty = !loading && !listError && !hasItems;
@@ -101,9 +103,21 @@ export default function BuildListView({
               {items.map((item) => (
                 <tr
                   key={item.fileName}
-                  className={
-                    item.status === "error" ? "bd-build-row--error" : undefined
-                  }
+                  className={[
+                    item.status === "error" ? "bd-build-row--error" : undefined,
+                    "bd-build-row--clickable",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  onClick={() => onSelect(item.fileName)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onSelect(item.fileName);
+                    }
+                  }}
+                  tabIndex={0}
+                  role="button"
                 >
                   <td className="bd-build-cell-name">
                     {item.status === "ok" && item.info

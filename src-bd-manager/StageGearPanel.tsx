@@ -1,0 +1,218 @@
+import { useEffect, useState } from "react";
+import type { BuildGearPlan, BuildInfo } from "../src/types";
+import type { GearCatalogSummary } from "../src/types";
+import { GearPlanEditForm } from "./GearPlanEditForm";
+import {
+  gearPlanHasContent,
+  gearPlanSummaryLabel,
+  indexGearCatalog,
+} from "./gearCatalogUtils";
+import {
+  gearSameAsPreviousStage,
+  resolveStageGear,
+  setStageGearSameAsPrevious,
+} from "../src/utils/buildSchema";
+
+interface StageGearPanelProps {
+  build: BuildInfo;
+  stageIndex: number;
+  gearCatalog: GearCatalogSummary | null;
+  onChange: (build: BuildInfo) => void;
+}
+
+function applyStageGear(
+  build: BuildInfo,
+  stageIndex: number,
+  gear: BuildGearPlan[],
+): BuildInfo {
+  const stages = [...build.stages];
+  stages[stageIndex] = {
+    ...stages[stageIndex],
+    gear,
+    gearSameAsPrevious: false,
+  };
+  return { ...build, stages };
+}
+
+function createDefaultGearPlan(
+  catalogIndex: ReturnType<typeof indexGearCatalog>,
+  existingCount: number,
+): BuildGearPlan {
+  const defaultOption =
+    catalogIndex.slotOptions.find((option) => option.slot === "weapon") ??
+    catalogIndex.slotOptions[0];
+  return {
+    id: `gear-${existingCount + 1}`,
+    slot: defaultOption?.slot ?? "weapon",
+    label: defaultOption?.label ?? "武器",
+    group: defaultOption?.group ?? "",
+    category: defaultOption?.category ?? "",
+    basePool: [],
+    affixes: [],
+  };
+}
+
+export function StageGearPanel({
+  build,
+  stageIndex,
+  gearCatalog,
+  onChange,
+}: StageGearPanelProps) {
+  const stage = build.stages[stageIndex];
+  const catalogIndex = gearCatalog ? indexGearCatalog(gearCatalog) : null;
+  const resolvedGear = resolveStageGear(build, stageIndex);
+  const sameAsPrevious = gearSameAsPreviousStage(build, stageIndex);
+  const [selectedGearIndex, setSelectedGearIndex] = useState(-1);
+
+  useEffect(() => {
+    setSelectedGearIndex(-1);
+  }, [stageIndex, stage?.id]);
+
+  useEffect(() => {
+    const firstVisible = resolvedGear.findIndex(gearPlanHasContent);
+    if (selectedGearIndex < 0 && firstVisible >= 0) {
+      setSelectedGearIndex(firstVisible);
+    }
+    if (selectedGearIndex >= resolvedGear.length) {
+      setSelectedGearIndex(Math.max(0, resolvedGear.length - 1));
+    }
+  }, [resolvedGear, selectedGearIndex]);
+
+  if (!stage) {
+    return null;
+  }
+
+  const updateGear = (gearIndex: number, plan: BuildGearPlan) => {
+    const gear = [...resolvedGear];
+    gear[gearIndex] = plan;
+    onChange(applyStageGear(build, stageIndex, gear));
+  };
+
+  const removeGear = (gearIndex: number) => {
+    const nextGear = resolvedGear.filter((_, index) => index !== gearIndex);
+    onChange(applyStageGear(build, stageIndex, nextGear));
+    if (nextGear.length === 0) {
+      setSelectedGearIndex(-1);
+      return;
+    }
+    if (gearIndex < selectedGearIndex) {
+      setSelectedGearIndex(selectedGearIndex - 1);
+    } else if (gearIndex === selectedGearIndex) {
+      setSelectedGearIndex(Math.min(gearIndex, nextGear.length - 1));
+    }
+  };
+
+  const addGear = () => {
+    if (!catalogIndex) {
+      return;
+    }
+    const nextIndex = resolvedGear.length;
+    onChange(
+      applyStageGear(build, stageIndex, [
+        ...resolvedGear,
+        createDefaultGearPlan(catalogIndex, resolvedGear.length),
+      ]),
+    );
+    setSelectedGearIndex(nextIndex);
+  };
+
+  const selectedPlan =
+    selectedGearIndex >= 0 ? resolvedGear[selectedGearIndex] : undefined;
+
+  return (
+    <section className="bd-stage-module bd-stage-module--gear">
+      <div className="bd-stage-module-header">
+        <h3 className="bd-stage-module-title">裝備</h3>
+        <div className="bd-stage-gear-meta">
+          {stageIndex > 0 && (
+            <span
+              className={
+                sameAsPrevious
+                  ? "bd-stage-gear-badge bd-stage-gear-badge--same"
+                  : "bd-stage-gear-badge bd-stage-gear-badge--diff"
+              }
+            >
+              {sameAsPrevious ? "與上一階段相同" : "與上一階段不同"}
+            </span>
+          )}
+          {stageIndex > 0 && (
+            <label className="bd-inline-check">
+              <input
+                type="checkbox"
+                checked={sameAsPrevious}
+                onChange={(event) =>
+                  onChange(
+                    setStageGearSameAsPrevious(
+                      build,
+                      stageIndex,
+                      event.target.checked,
+                    ),
+                  )
+                }
+              />
+              <span>沿用上一階段</span>
+            </label>
+          )}
+        </div>
+      </div>
+
+      {!catalogIndex ? (
+        <p className="bd-catalog-warning">裝備 catalog 載入中…</p>
+      ) : (
+        <>
+          <div className="bd-skill-link-selector">
+            {resolvedGear.map((plan, gearIndex) => {
+              const hasContent = gearPlanHasContent(plan);
+              if (!hasContent && gearIndex !== selectedGearIndex) {
+                return null;
+              }
+              return (
+                <button
+                  key={plan.id || `gear-tab-${gearIndex}`}
+                  type="button"
+                  className={
+                    gearIndex === selectedGearIndex
+                      ? "bd-skill-link-tab bd-skill-link-tab--active"
+                      : "bd-skill-link-tab"
+                  }
+                  onClick={() => setSelectedGearIndex(gearIndex)}
+                >
+                  {gearPlanSummaryLabel(plan)}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className="bd-skill-link-tab bd-btn-add"
+              onClick={addGear}
+            >
+              添加新裝備槽位
+            </button>
+          </div>
+
+          {selectedPlan ? (
+            <div className="bd-skill-link-detail">
+              <GearPlanEditForm
+                plan={selectedPlan}
+                slotOptions={catalogIndex.slotOptions}
+                categoryByName={catalogIndex.categoryByName}
+                onChange={(plan) => updateGear(selectedGearIndex, plan)}
+              />
+              <div className="bd-skill-link-detail-actions">
+                <button
+                  type="button"
+                  className="bd-btn-delete"
+                  onClick={() => removeGear(selectedGearIndex)}
+                >
+                  刪除此槽位
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="bd-stage-module-empty">尚未設定裝備。</p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

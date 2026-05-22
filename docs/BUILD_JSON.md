@@ -24,7 +24,7 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 
 | 功能 | 資料來源 | 使用者看到什麼 |
 |------|----------|----------------|
-| **裝備建議** | 根 `gear[]` + 當前 stage 的 `gearOverrides`（武器）+ 角色等級 | Equipment 卡片：底材、詞綴 tier |
+| **裝備建議** | 當前 stage 的 `gear[]`（或 `gearSameAsPrevious` 沿用上一 stage）+ 角色等級 | Equipment 卡片：底材、詞綴 tier |
 | **技能配置** | `stages[].skillLinks`（可含 `weaponSet`） | Skills 卡片：繁中連結 + **S1/S2** 標籤 |
 | **階段轉換** | 相鄰 `stages` 的技能差異 | Transition 卡片：下一階段新增的主動／輔助／精魂寶石與屬性需求變化 |
 | **天賦（部分）** | `stages[].passivePoints` | Passives 卡片標題列：已點／雙持套裝分配（**不含具體天賦節點**） |
@@ -50,13 +50,27 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 
 建議檔名與 JSON 內的 `id` 一致（例如 `ice-shot-snipe-ranger-leveling.json` ↔ `"id": "ice-shot-snipe-ranger-leveling"`）。
 
+### PoE2 BD Manager 可編輯範圍（I002-04）
+
+**PoE2 BD Manager**（第二 exe）可結構化編輯下列欄位並透過 `save_build_info` 寫回；存檔使用 pretty-print、UTF-8 無 BOM、LF。`schemaVersion` 讀寫保留。
+
+| 區塊 | BD Manager 第一版 |
+|------|-------------------|
+| `name`、`tags`、`source`、`character`（多選）、`language`（`zh-CN`／`zh-TW`／`en`）、`overview` | 可編輯 |
+| `id`、`gameVersion` | 唯讀 |
+| `stages[]` | 分頁編輯 label、levelRange、skillLinks、**gear**（含「與上一階段相同」） |
+| `stages[].passives` / `transition` / `notes` / `passivePoints` / `mainSkills` | 唯讀展示 |
+| `extraHints[]` | 可編輯；區域名對照 areas catalog |
+
+完整 raw JSON 編輯器不在第一版範圍；其餘欄位仍可直接編輯 JSON 檔。
+
 ---
 
 ## 頂層結構概覽
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "...",
   "name": "...",
   "gameVersion": "...",
@@ -65,13 +79,20 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
   "character": { ... },
   "tags": [ ... ],
   "overview": "...",
-  "gear": [ ... ],
-  "stages": [ ... ],
+  "stages": [
+    {
+      "id": "...",
+      "label": "...",
+      "levelRange": [1, 30],
+      "skillLinks": [ ... ],
+      "gear": [ ... ]
+    }
+  ],
   "extraHints": [ ... ]
 }
 ```
 
-`schemaVersion` 目前僅作版本標記，程式未強制校驗。
+`schemaVersion`：`2` 表示裝備在 `stages[].gear`（見下）；舊版根層 `gear[]` + `gearOverrides` 載入時由 `migrateBuildInfo`（`src/utils/buildSchema.ts`）自動升級。
 
 ### 元資料（`id` / `name` / `source` / `character` / `tags` / `overview`）
 
@@ -80,20 +101,20 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 | `id` | 唯一識別，建議等同檔名（不含 `.json`） | 間接（設定選檔） |
 | `name` | BD 顯示名稱（繁中） | **尚未**在 overlay 卡片顯示；供維護者辨識 |
 | `gameVersion` | 例如 `0.4 TLotD` | **尚未**顯示 |
-| `language` | 固定 `zh-TW` | 約定用語，非執行期切換 |
+| `language` | `zh-CN`／`zh-TW`／`en`（BD Manager 下拉） | 資料語系標記；Overlay 仍以繁中 catalog 為主 |
 | `source` | 出處（網站、作者、URL、更新日） | **尚未**顯示；追溯用 |
 | `character.classes` | 適用基底職業（繁中，可多個，如 `遊俠`、`女獵手`） | **尚未**直接顯示 |
 | `character.ascendancies` | 推薦昇華（繁中）；**升級 BD 可留空 `[]`** | **尚未**直接顯示 |
 | `tags` | 如 `開荒`、`速刷` | **尚未**顯示 |
 | `overview` | 一兩句 BD 摘要 | **尚未**顯示 |
 
-這些欄位現在主要是 **文件化與維護用途**；核心執行期行為來自 `gear`、`stages`、`extraHints`。
+這些欄位現在主要是 **文件化與維護用途**；核心執行期行為來自 `stages`（含 `gear`、`skillLinks`）與 `extraHints`。
 
 ---
 
-## `gear[]` — 裝備計畫
+## `stages[].gear[]` — 裝備計畫
 
-描述「這條 BD 在各槽位優先找什麼底材、什麼詞綴」。程式 **不** 存具體掉落的單件裝備，只存 **規則**。
+每個 stage 描述該等級段在各槽位優先找什麼底材、什麼詞綴。程式 **不** 存具體掉落的單件裝備，只存 **規則**。
 
 ### 每個槽位
 
@@ -123,17 +144,27 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 | `affixes[].generationType` | `前綴` 或 `後綴` |
 | `weaponSet` | 可選 `set1` / `set2`；雙武器套裝 BD 標示該槽屬哪套（長矛 S1/S2、權杖 S1 等） |
 
+### `gearSameAsPrevious`
+
+第二個 stage 起可設 `"gearSameAsPrevious": true`，表示本 stage **沿用上一 stage 的裝備計畫**。存檔時 `gear` 應為 `[]`；執行期由 `resolveStageGear`（`src/utils/buildSchema.ts`）遞迴解析。
+
+若與上一 stage 裝備相同但未設此旗標，載入／儲存仍會正規化；手寫 JSON 建議顯式標記以減少冗餘。
+
 ### 程式行為
 
-- 依 **Client.txt 解析出的角色等級** 選 stage，再合併裝備列表（`src/utils/buildGear.ts`：`gearOverrides` 武器 + 根 `gear` 飾品）。
+- 依 **Client.txt 解析出的角色等級** 選 stage，再取該 stage 的裝備列表（`gearPlansForStage` → `resolveStageGear`）。
 - 依角色等級查詞綴 tier（`item_mod_data.rs`）。
-- Equipment 卡片標題列可逐槽切換；空 `gear` 則顯示 *No equipment plan configured*。
+- Equipment 卡片標題列可逐槽切換；無裝備計畫則顯示 *No equipment plan configured*。
 
 ### 目前取捨
 
-- 實務上常只建模 **傷害相關** 槽位（弓、箭袋、鞋、手套、戒指、項鍊）。
+- 實務上常只建模 **傷害相關** 槽位（弓、箭袋、鞋、手套、戒指、項鍊；雙套裝 BD 另含 set1/set2 長矛與權杖）。
 - 生命、抗性、閃避等生存向詞綴 **可以** 寫進 JSON，但現有 BD 範例多未納入。
-- 根 `gear` 為 **全 BD 共用** 飾品與（可選）Act1 簡化武器；`stages[].gearOverrides` **已支援**：若某 stage 的 `gearOverrides` 含武器／權杖條目，Equipment 卡片在該等級段改顯示 override 武器 + 根 `gear` 飾品（見 `src/utils/buildGear.ts`）。
+- **第一 stage** 通常含完整槽位；後續 stage 若僅換武器套裝，可寫完整 `gear[]`，或與上一 stage 相同時用 `gearSameAsPrevious`。
+
+### 舊版 schema（v1，已棄用）
+
+v1 在根層放共用 `gear[]`，並以 `stages[].gearOverrides` 覆寫武器。repo 內 build 檔已遷移至 v2；若仍讀到 v1，前端載入時自動合併為各 stage 的 `gear`。
 
 ---
 
@@ -154,7 +185,8 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
   "mainSkills": ["Ice Shot", "Snipe"],
   "passivePoints": { "total": 12, "weaponSet1": 1, "weaponSet2": 1 },
   "passives": [],
-  "gearOverrides": [],
+  "gear": [],
+  "gearSameAsPrevious": true,
   "transition": [],
   "notes": []
 }
@@ -243,12 +275,6 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 - 型別：`{ "type", "name", "note?" }[]`。
 - Passives 卡片會列出項目，但 **目前所有 BD 均留空**；Mobalytics 天賦樹尚未導入。
 
-### `gearOverrides` — **已支援（武器套裝）**
-
-- 在特定 `stages[]` 列出該等級段專用的 **武器／權杖** 計畫（形狀同根 `gear[]` 元素，可含 `weaponSet`）。
-- 若某 stage 的 `gearOverrides` 含至少一件武器或權杖，Equipment 卡片 **只替換武器部分**，根 `gear` 的鞋／手套／戒指／項鍊仍共用。
-- 典型用法：Act1 根 `gear` 一把長矛；Act2+ override 為 `set1` 長矛 + `set2` 長矛 + `set1` 權杖（Malice）。
-
 ### `transition` / `notes` — **預留，UI 未顯示**
 
 - 設計給「轉換前要準備什麼」「本階段備註」等文字段落。
@@ -304,7 +330,7 @@ Build JSON **不** 複製上述大表內容，只引用其中的名稱與 family
 ```
 Area（areas.json + extraHints）
   ↓
-Equipment（gear + stage gearOverrides @ 當前等級）
+Equipment（stages[].gear @ 當前等級；含 gearSameAsPrevious 解析）
   ↓
 Skills（stages[].skillLinks @ 當前等級；可含 S1/S2）
   ↓
@@ -324,8 +350,8 @@ Transition 卡片在 **最後一個 stage** 之後自動隱藏。
 | 區塊 | 欄位 | 狀態 |
 |------|------|------|
 | 元資料 | `id`, `source`, … | 可寫；多數未在 UI 展示 |
-| 裝備 | `gear[]` | **已支援** |
-| 裝備 | `gear[].weaponSet`、`stages[].gearOverrides` | **已支援**（武器套裝） |
+| 裝備 | `stages[].gear[]`、`gear[].weaponSet` | **已支援** |
+| 裝備 | `stages[].gearSameAsPrevious` | **已支援** |
 | 技能 | `stages[].skillLinks`（含 `weaponSet`）、`mainSkills` | **已支援** |
 | 天賦 | `passivePoints` | **部分支援**（僅點數摘要） |
 | 天賦 | `passives[]` | 結構支援，**內容未使用** |
@@ -341,7 +367,7 @@ Transition 卡片在 **最後一個 stage** 之後自動隱藏。
 | 檔案 | 說明 |
 |------|------|
 | [`ice-shot-snipe-ranger-leveling.json`](../data/build/ice-shot-snipe-ranger-leveling.json) | 單武器（弓）+ 字串 `skillLinks` |
-| [`twister-huntress-leveling.json`](../data/build/twister-huntress-leveling.json) | 雙武器套裝 + `weaponSet` + `gearOverrides` |
+| [`twister-huntress-leveling.json`](../data/build/twister-huntress-leveling.json) | 雙武器套裝 + `weaponSet`；各 stage 獨立 `gear[]` |
 
 ### ice-shot-snipe-ranger-leveling
 
@@ -350,8 +376,8 @@ Transition 卡片在 **最後一個 stage** 之後自動隱藏。
 
 該檔展示了：
 
-- 三階段 `stages`（1–30、31 轉換、31–58）；
-- 弓系 `gear` 底材池與傷害向詞綴；
+- 三階段 `stages`（1–30、31 轉換、31–58）；第一 stage 含完整 `gear[]`；31 級轉換 stage 使用 `gearSameAsPrevious`；
+- 弓系底材池與傷害向詞綴；
 - 31 級後與 Mobalytics Skill Planner **幾乎一致** 的技能連結；
 - 1–30 階段為 **簡化核心配置**（非網頁 Level 30 的完整八連結快照）；
 - `passives` 留空；`extraHints` 預設 `[]`，使用者手動擴充。
@@ -365,7 +391,7 @@ Transition 卡片在 **最後一個 stage** 之後自動隱藏。
 
 - 三階段（1–14、15–28、29–58+），Mobalytics 各 level tab 技能表；
 - **雙武器套裝**：`skillLinks` 物件 + `weaponSet`；15 級起 `Malice`（set1）；
-- Act2+ `gearOverrides`：長矛 S1/S2 + 權杖 S1；根 `gear` 為 Act1 簡化長矛 + 飾品；
+- 三階段各含完整 `gear[]`：Act1 簡化長矛 + 飾品；15+ 起 set1/set2 長矛 + set1 權杖（Malice）；
 - 女獵手／遊俠通用開荒，`ascendancies: []`；`extraHints: []`。
 
 ---

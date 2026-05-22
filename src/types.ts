@@ -154,12 +154,14 @@ export interface BuildStage {
   mainSkills?: string[];
   passivePoints?: BuildPassivePoints;
   passives: BuildPassivePlan[];
-  gearOverrides?: BuildGearPlan[];
+  gear?: BuildGearPlan[];
+  gearSameAsPrevious?: boolean;
   transition?: BuildStageTextSection[];
   notes?: BuildStageTextSection[];
 }
 
 export interface BuildInfo {
+  schemaVersion?: number;
   id: string;
   name: string;
   gameVersion: string;
@@ -168,7 +170,6 @@ export interface BuildInfo {
   character?: BuildCharacter | null;
   tags: string[];
   overview: string;
-  gear: BuildGearPlan[];
   stages: BuildStage[];
   extraHints: BuildExtraHint[];
 }
@@ -201,4 +202,54 @@ export interface ProfilesState {
 export interface ProcessStats {
   cpuPercent: number;
   memoryMb: number;
+}
+
+export interface AreaCatalogRewardSummary {
+  label: string;
+  text: string;
+  priority: string;
+}
+
+export interface AreaCatalogEntrySummary {
+  name: string;
+  section: string;
+  isTown: boolean;
+  hint: string;
+  townHint: string;
+  rewards: AreaCatalogRewardSummary[];
+}
+
+export interface AreasCatalogSummary {
+  areas: AreaCatalogEntrySummary[];
+}
+
+export interface ModifierFamilyEntry {
+  modFamily: string;
+  label: string;
+  generationType: string;
+}
+
+export interface GearSlotOption {
+  slot: string;
+  label: string;
+  group: string;
+  category: string;
+}
+
+export interface GearAffixOption {
+  label: string;
+  modFamily: string;
+  generationType: string;
+}
+
+export interface GearCategoryCatalog {
+  category: string;
+  group: string;
+  baseNames: string[];
+  affixOptions: GearAffixOption[];
+}
+
+export interface GearCatalogSummary {
+  slotOptions: GearSlotOption[];
+  categories: GearCategoryCatalog[];
 }

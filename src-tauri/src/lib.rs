@@ -1,5 +1,6 @@
 mod app_log;
 mod area_hints;
+mod bd_catalog;
 mod build_data;
 mod build_watcher;
 mod client_log;
@@ -54,7 +55,8 @@ use std::time::Duration;
 
 use area_hints::{AreaEvent, AreaHints};
 use build_data::{
-    list_build_files as load_build_files, load_build_info as read_build_info, BuildInfo,
+    list_build_files as load_build_files, load_build_info as read_build_info,
+    save_build_info as write_build_info, BuildInfo,
 };
 use build_watcher::BuildWatcher;
 use client_log::CharacterInfo;
@@ -284,6 +286,26 @@ fn list_build_files() -> Vec<String> {
 #[tauri::command]
 fn load_build_info(build_file: String) -> Result<Option<BuildInfo>, String> {
     read_build_info(&build_file).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn save_build_info(build_file: String, build: BuildInfo) -> Result<(), String> {
+    write_build_info(&build_file, &build)
+}
+
+#[tauri::command]
+fn load_areas_catalog_summary() -> Result<bd_catalog::AreasCatalogSummary, String> {
+    bd_catalog::load_areas_catalog_summary()
+}
+
+#[tauri::command]
+fn load_modifier_families() -> Result<Vec<bd_catalog::ModifierFamilyEntry>, String> {
+    bd_catalog::load_modifier_families()
+}
+
+#[tauri::command]
+fn load_gear_catalog() -> Result<bd_catalog::GearCatalogSummary, String> {
+    bd_catalog::load_gear_catalog()
 }
 
 #[tauri::command]
@@ -922,7 +944,15 @@ pub fn run_bd_manager() {
     );
 
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![list_build_files, load_build_info,])
+        .invoke_handler(tauri::generate_handler![
+            list_build_files,
+            load_build_info,
+            save_build_info,
+            load_areas_catalog_summary,
+            load_gem_data,
+            load_modifier_families,
+            load_gear_catalog,
+        ])
         .setup(|_app| {
             log::info!(target: "bd_manager", "setup complete");
             Ok(())
