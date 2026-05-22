@@ -7,7 +7,7 @@
 | Task | I013-01 資料驗證腳本與命令整合 |
 | Parent item | I013 資料驗證 |
 | Sprint | Sprint 4 |
-| Status | Planned |
+| Status | Deferred |
 | Dependencies | 無 |
 
 ## 需求
@@ -63,7 +63,8 @@ Non-goals：
 ## 決策記錄
 
 - Sprint 4 planning：與 I002-04 / I002-05 同 sprint 並行（I013-01 無硬依賴）。
+- 2026-05-22：**Deferred**。多數 `data/` 內容預計遷移至 DB，全資料夾 `check:data` 投資報酬低；維護 build 時沿用既有 **`npm.cmd run check:build-schema`**（`scripts/check_build_schema.mjs`，schema v2 + stage gear 不變量）。待 DB 遷移路徑與驗證邊界定案後再 review 是否重開（可能縮為 build-only 或 DB 匯出校驗）。
 
 ## 成果
 
-（執行後填寫）
+（未實作 — Deferred）

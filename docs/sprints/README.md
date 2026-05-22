@@ -121,7 +121,7 @@ Step 6 寫入 `docs/sprints/Sprint X/SUMMARY.md` 時使用下列章節（標題�
 
 | Sprint | 說明 |
 |--------|------|
-| [Sprint 4](./Sprint%204/) | I002-04、I002-05、I013-01（進行中） |
+| [Sprint 4](./Sprint%204/) | I002-04、I002-05 Done；I013-01 Deferred |
 | [Sprint 3](./Sprint%203/) | I026-01、I009-01、I002-03、ad-hoc-001～003；[驗收報告](./Sprint%203/SUMMARY.md) |
 | [Sprint 2](./Sprint%202/) | I002-02、I008-02、I001-03、I010-01；[驗收報告](./Sprint%202/SUMMARY.md) |
 | [Sprint 1](./Sprint%201/) | I001 監聽狀態；I002 BD Manager IA；I008 Profile build 語意；[驗收報告](./Sprint%201/SUMMARY.md) |
