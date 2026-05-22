@@ -41,7 +41,7 @@ Review 只看兩件事：
 | ID | Idea | 描述 | 狀態 | Review 結果與理由 | 重開條件 |
 |----|------|------|------|--------------------|----------|
 | I001 | 監聽狀態 | 首次啟動與日常使用時，清楚顯示 `Client.txt` 是否已設定、路徑是否有效、是否正在監聽、最後讀到什麼事件。 | Above the line | 價值高：新用戶最容易卡在 `Client.txt`、遊戲未寫日誌、overlay 沒反應。可行：已有 watcher 狀態與設定頁，可在現有基礎上補顯示與引導。 | 已可移交 sprint planning |
-| I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；與 Overlay 共用 `data/`；Overlay 對 build 只讀。 | Above the line | 價值高：維護 BD 需專用工作台，不宜塞進穿透 overlay 或設定頁。可行：已有 build 讀取 IPC；I002-01 已定 IA。 | 已移交 sprint planning |
+| I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；與 Overlay 共用 `data/`；Overlay 對 build 只讀。 | Done | Sprint 4 已交付 I002-01～I002-05：列表、結構化編輯、`save_build_info`、錯誤 UX。 |
 | I003 | 區域查詢 | 原規劃為 BD 編輯時查看區域 catalog 與該 BD 的 override，輔助填 `extraHints`。最新 review 後不設獨立區域查詢 item；BD 編輯時需要的區域資訊併入 I002 BD 詳情／就地編輯。 | Rejected | 取消獨立 item：目前不計劃設立獨立區域查詢功能；BD 編輯時可在 I002 的詳情／編輯脈絡中查看必要區域資訊，避免多一條產品與 task 線。 | 若未來需要非 BD 編輯脈絡的獨立區域 catalog / search，再重新 review |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦（`passivePoints` 摘要已有；`passives[]` 未用）：第一版定案為文字步驟／關鍵節點名／等級段之一或組合，Passives 卡與 [BUILD_JSON.md](./BUILD_JSON.md) 同步更新；不做完整互動天賦樹。 | Above the line | 價值高：天賦是 BD 最大缺口。可行：第一版文字 + 等級段即可。 | 已可移交 sprint planning，需先定 schema（原 B05/06） |
 | I005 | 遺漏總覽 | 嘗試總覽當前角色還漏了哪些永久獎勵、支線或重要收集項。 | Below the line | 價值有限：現階段可靠缺漏只有 collections。可行性不足：若做成大型總覽會暗示能追蹤所有任務，但資料不支持。 | 若未來有可靠任務/獎勵資料來源，再重開 |
@@ -53,7 +53,7 @@ Review 只看兩件事：
 | I010 | Overlay 熱鍵 | 用快捷鍵快速顯示、隱藏或恢復 overlay。 | Above the line | 價值中高：玩家需要快速隱藏或恢復 overlay。可行：一般視窗熱鍵可做；遊戲焦點下生效需 global shortcut。 | 已可移交 sprint planning |
 | I011 | 區域資料 | 補全 `areas.json`：ACT 後續、終局、**Boss／關鍵戰機制**一句提示、**城鎮 vs 野外** hint（含既有 `townHint`／`defaultHint`，不另開模組）。 | Above the line | 價值高：內容完整度直接影響工具價值。可行：資料維護，schema 已有。 | 已可移交 sprint planning 或資料維護清單 |
 | I012 | 更多 BD | 在 `data/build/` 增加更多可選 build JSON。 | Above the line | 價值高：更多可用 BD 會擴大工具適用面。可行：現有 build JSON schema 已可承載技能與裝備內容。 | 已可移交 sprint planning 或資料維護清單 |
-| I013 | 資料驗證 | 用腳本檢查 build schema、區域名、文案長度、天賦段落等資料問題。 | Above the line | 價值中高：資料變多後能降低錯誤與維護成本。可行：可用本機腳本檢查 schema、區域名、文案長度、天賦段落。 | 已可移交 sprint planning，適合在 schema 穩定後做 |
+| I013 | 資料驗證 | 用腳本檢查 build schema、區域名、文案長度、天賦段落等資料問題。 | Above the line | Sprint 4 **I013-01 Deferred**（2026-05-22）：`data/` 預計遷 DB，全資料夾 `check:data` 暫緩；build 維護沿用 `npm run check:build-schema`。 | DB 遷移路徑與驗證邊界定案後 review |
 | I014 | 資料版本 | 顯示資料包、BD 作者、更新時間、適用 patch 或來源。 | Below the line | 價值中：長期有用，短期不是核心痛點。可行，但適合等 BD 管理與 schema 穩定後再做。 | 當資料包、BD 分享或多 patch 支持成為需求時重開 |
 | I015 | BD 分享 | 匯入或匯出 build JSON，方便玩家分享 BD。 | Below the line | 價值中高：分享 BD 有用。可行性依賴穩定 schema、BD 管理 UI 與驗證工具；現在做太早。 | BD schema 穩定、已有多份可分享 BD 後重開 |
 | I016 | 回城提醒 | 回城前提醒 Must collections 尚未勾選完成。 | Rejected | 價值低：收益不夠高。可行但會增加操作干擾。 | 無 |
@@ -105,3 +105,4 @@ Review 只看兩件事：
 | 2026-05-21 | 四個主方向判定為 Above the line：監聽狀態與首次設定優化、BD 管理 UI、區域搜尋整合進 BD 管理、天賦支持 |
 | 2026-05-21 | 對照 review 會議待辦：補 I026（S01）、強化 I008/I009/I011/I004 描述；新增「Review 會議確認項對照」 |
 | 2026-05-21 | 重新 review SPRINTS task split：I003 取消獨立 item，併入 I002 的 BD 編輯脈絡；I001、I008、I009、I010、I013、I026 收斂為單 task size；I004 保持大 scope 拆分 |
+| 2026-05-22 | Sprint 4 收尾：I002 Done（I002-04/05）；I013-01 Deferred（`data/` 遷 DB）；見 [Sprint 4 SUMMARY](./sprints/Sprint%204/SUMMARY.md) |
