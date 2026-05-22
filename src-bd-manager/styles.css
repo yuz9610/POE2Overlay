@@ -33,10 +33,15 @@ body,
 .bd-manager-subtitle {
   margin-top: 8px;
   color: #9aa0a6;
+  line-height: 1.5;
 }
 
 .bd-manager-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   margin-top: 24px;
+  min-height: 0;
   line-height: 1.6;
 }
 
@@ -46,5 +51,134 @@ body,
 }
 
 .bd-manager-error {
+  color: #f28b82;
+}
+
+.bd-build-list-section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.bd-build-list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.bd-build-list-summary {
+  color: #bdc1c6;
+}
+
+.bd-build-list-reload {
+  border: 1px solid #5f6368;
+  border-radius: 6px;
+  background: #2b2f36;
+  color: #e8eaed;
+  cursor: pointer;
+  font: inherit;
+  padding: 6px 12px;
+}
+
+.bd-build-list-reload:hover:not(:disabled) {
+  background: #353941;
+}
+
+.bd-build-list-reload:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.bd-build-empty {
+  border: 1px dashed #5f6368;
+  border-radius: 8px;
+  color: #bdc1c6;
+  padding: 20px;
+}
+
+.bd-build-empty p + p {
+  margin-top: 8px;
+}
+
+.bd-build-list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid #3c4043;
+  border-radius: 8px;
+}
+
+.bd-build-list {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.bd-build-list th,
+.bd-build-list td {
+  border-bottom: 1px solid #3c4043;
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.bd-build-list th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #242830;
+  color: #bdc1c6;
+  font-weight: 600;
+}
+
+.bd-build-list tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.bd-build-row--error {
+  background: rgba(242, 139, 130, 0.08);
+}
+
+.bd-build-cell-name {
+  font-weight: 600;
+}
+
+.bd-build-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bd-build-tag {
+  border-radius: 999px;
+  background: #353941;
+  color: #e8eaed;
+  font-size: 0.82rem;
+  padding: 2px 8px;
+}
+
+.bd-build-badge {
+  border-radius: 999px;
+  display: inline-block;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.bd-build-badge--ok {
+  background: rgba(129, 201, 149, 0.18);
+  color: #81c995;
+}
+
+.bd-build-badge--loading {
+  background: rgba(138, 180, 248, 0.18);
+  color: #8ab4f8;
+}
+
+.bd-build-badge--error {
+  background: rgba(242, 139, 130, 0.18);
   color: #f28b82;
 }

@@ -355,6 +355,20 @@ Client.txt 偵測到新角色會自動切 profile；也可在設定中手動切�
 
 ---
 
+## PoE2 BD Manager（build 列表）
+
+**PoE2 BD Manager** 是與 Overlay 同捆的**第二個桌面程式**（`poe2-bd-manager.exe`），用一般視窗瀏覽 `data/build/` 中的 build JSON。
+
+| 項目 | 說明 |
+|------|------|
+| 啟動 | 開發時 `npm.cmd run tauri -- dev` 會同時開 Overlay 與 BD Manager；正式打包後在便攜包目錄執行 `poe2-bd-manager.exe` |
+| 列表欄位 | 顯示名、檔名、職業／昇華、標籤、來源、語言／版本 |
+| 示範檔 | `onboarding-sample.json` 僅供 Overlay 首次引導，**不會**出現在 BD Manager 列表 |
+| 選用哪份 BD | 仍在 **Overlay 設定 → 角色 Profile → Build 提示（此角色）** 選擇；BD Manager 不提供「設為當前 BD」 |
+| 重新整理 | 列表上方 **重新整理** 可重新讀取目錄；詳情與編輯功能後續版本提供 |
+
+---
+
 ## 相關文件
 
 - [BUILD_JSON.md](./BUILD_JSON.md) — Build 檔字段說明（維護 BD 用）

@@ -13,7 +13,7 @@
 | Current Sprint | **Sprint 3** |
 | Last completed sprint | [Sprint 2](#sprint-2) — [summary](./sprints/Sprint%202/SUMMARY.md) |
 | In-progress tasks | — |
-| Active parent items | I002 繼續推進 BD Manager 列表 |
+| Active parent items | I002 詳情與編輯待排（I002-03 已完成） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
 | Task / summary format | [sprints/README.md](./sprints/README.md) |
 
@@ -27,10 +27,10 @@ Sprint 3 目標：完成首次啟動與最小化使用體驗，讓新玩家更�
 
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
-| I002-03 | BD 列表界面 | Planned | [Task doc](./sprints/Sprint%203/I002-03-bd-list-view.md) |
 | ad-hoc-001 | 裝備卡槽展開狀態持久化 | Planned | [Task doc](./sprints/Sprint%203/ad-hoc-001-gear-slot-visibility-persist.md) |
 | ad-hoc-002 | 裝備詞條 `/` 邊界換行 | Planned | [Task doc](./sprints/Sprint%203/ad-hoc-002-gear-affix-line-wrap.md) |
 | ad-hoc-003 | 浮球換區提示含區域獎勵 | Planned | [Task doc](./sprints/Sprint%203/ad-hoc-003-compact-toast-rewards.md) |
+| I002-03 | BD 列表界面 | Done | [Task doc](./sprints/Sprint%203/I002-03-bd-list-view.md) |
 | I026-01 | 首次啟動引導 | Done | [Task doc](./sprints/Sprint%203/I026-01-onboarding-wizard.md) |
 | I009-01 | 浮球換區 hint | Done | [Task doc](./sprints/Sprint%203/I009-01-compact-area-hint.md) |
 
@@ -44,7 +44,7 @@ Sprint 3 目標：完成首次啟動與最小化使用體驗，讓新玩家更�
 
 | ID | Parent | Task | Why available |
 |----|--------|------|---------------|
-| I002-03 | I002 | BD 列表界面 | I002-02 已完成，BD Manager shell 已具備 |
+| I002-04 | I002 | BD 詳情與就地編輯 | I002-03 已完成，列表可承接詳情入口 |
 | I013-01 | I013 | 資料驗證腳本與命令整合 | 無硬依賴，會解鎖 I011 / I012 多個資料 task |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | 無硬依賴，可作為天賦支持 foundation |
 
@@ -52,7 +52,7 @@ Sprint 3 目標：完成首次啟動與最小化使用體驗，讓新玩家更�
 
 | ID | Waiting for |
 |----|-------------|
-| I002-04 / I002-05 | I002-03 |
+| I002-05 | I002-04 |
 | I004-02 / I004-03 / I004-04 / I004-05 | I004-01（部分另依賴 I013-01） |
 | I011-01 / I012-01 | I013-01 |
 | I011-02 / I011-03a / I011-03b / I011-04 | I011-01 或後續區域資料前置 |
@@ -74,7 +74,7 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 
 | ID | Name | Description | Status | Priority |
 |----|------|-------------|--------|----------|
-| I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；編輯時可查看區域 catalog 輔助填 `extraHints`；Overlay 對 build 只讀。 | Planned | P0 |
+| I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；編輯時可查看區域 catalog 輔助填 `extraHints`；Overlay 對 build 只讀。 | Started | P0 |
 | I026 | 首次啟動引導 | 第一次啟動的分步引導：開遊戲寫入日誌、偵測或填 `Client.txt`、可選 BD、透明度與浮球說明等。 | Done | P1 |
 | I013 | 資料驗證 | 用腳本檢查 build schema、區域名、文案長度、天賦段落等資料問題。 | Unscheduled | P0 |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦；第一版只做文字步驟、關鍵節點或等級段，不做完整互動天賦樹。 | Unscheduled | P1 |
@@ -93,7 +93,7 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 |----|----------|------|--------|--------|--------------|-------|
 | I002-01 | I002 | BD 管理資訊架構 | Sprint 1 | Done | 無 | Task doc: [I002-01 BD management IA](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
 | I002-02 | I002 | BD Manager 雙 binary 與 dev 同啟 | Sprint 2 | Done | I002-01 | Task doc: [I002-02 BD Manager dual binary and dev startup](./sprints/Sprint%202/I002-02-bd-manager-dual-binary-dev.md)。第二 exe（如 `poe2-bd-manager`）、一般視窗配置、Vite 入口；`npm run tauri -- dev` 同時啟動 overlay + manager |
-| I002-03 | I002 | BD 列表界面 | Sprint 3 | Planned | I002-02 | Task doc: [I002-03 BD list view](./sprints/Sprint%203/I002-03-bd-list-view.md)。瀏覽所有 build 縮略；不含 active build 選擇 |
+| I002-03 | I002 | BD 列表界面 | Sprint 3 | Done | I002-02 | Task doc: [I002-03 BD list view](./sprints/Sprint%203/I002-03-bd-list-view.md)。瀏覽所有 build 縮略；不含 active build 選擇 |
 | I002-04 | I002 | BD 詳情與就地編輯 | Unscheduled | Unscheduled | I002-03 | 詳情展示、同頁編輯、寫回 `data/build/`（含 save IPC）；編輯時可查看區域 catalog 與本 BD 的 `extraHints` 脈絡，不另設 I003 區域查詢 task。 |
 | I002-05 | I002 | BD 載入與儲存錯誤狀態 | Unscheduled | Unscheduled | I002-03, I002-04 | 空目錄、JSON 解析失敗、儲存失敗等 |
 | I026-01 | I026 | 首次啟動引導 | Sprint 3 | Done | I001-03, I008-02 | Task doc: [I026-01 Onboarding wizard](./sprints/Sprint%203/I026-01-onboarding-wizard.md)。首次啟動 walkthrough、13 步旁注、裝備／技能／天賦分步、設定重播、視窗還原；同步 USER_GUIDE / ARCHITECTURE。 |

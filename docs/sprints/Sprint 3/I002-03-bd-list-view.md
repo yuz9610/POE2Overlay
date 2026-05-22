@@ -7,7 +7,7 @@
 | Task | I002-03 BD 列表界面 |
 | Parent item | I002 BD 管理 |
 | Sprint | Sprint 3 |
-| Status | Planned |
+| Status | Done |
 | Dependencies | I002-02 |
 
 ## 需求
@@ -60,7 +60,13 @@ Non-goals：
 ## 決策記錄
 
 - Sprint planning 確認本 task 只推進列表；I002-04 / I002-05 因依賴列表完成而不排入 Sprint 3。
+- 2026-05-22：BD Manager 列表**排除** `onboarding-sample.json`（Overlay 引導專用，非維護對象）；`useBuildList` 以本地常數過濾，避免依賴 Overlay 引導模組。
+- 2026-05-22：外部改檔自動刷新留待後續；本 task 提供手動「重新整理」，不啟動 `build_watcher`。
 
 ## 成果
 
-待 Step 4 execution 回填。
+- 新增 `src-bd-manager/useBuildList.ts`：呼叫 `listBuildFiles` + 平行 `loadBuildInfo`；過濾 `onboarding-sample.json`；per-file `ok` / `error` 狀態。
+- 新增 `src-bd-manager/BuildListView.tsx`：表格顯示 name、檔名、職業、tags、來源、語言／版本；空目錄與列表讀取失敗文案；重新整理按鈕。
+- 更新 `src-bd-manager/App.tsx`、`styles.css`：整合列表 UI；副標說明 active BD 仍在 Overlay Profile。
+- 同步 `docs/ARCHITECTURE.md`、`docs/USER_GUIDE.md`。
+- 驗證：`npm.cmd run check:encoding`、`npm.cmd run build` 通過；手動驗收 BD Manager 列表顯示 2 份 build，排除 `onboarding-sample.json`。

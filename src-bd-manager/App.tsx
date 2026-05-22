@@ -1,34 +1,25 @@
-import { useEffect, useState } from "react";
-import { listBuildFiles } from "../src/api/tauri";
+import BuildListView from "./BuildListView";
+import { useBuildList } from "./useBuildList";
 
 export default function App() {
-  const [buildCount, setBuildCount] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    listBuildFiles()
-      .then((files) => {
-        setBuildCount(files.length);
-      })
-      .catch((err: unknown) => {
-        const message = err instanceof Error ? err.message : String(err);
-        setError(message);
-      });
-  }, []);
+  const { items, listError, loading, reload } = useBuildList();
 
   return (
     <div className="bd-manager-app">
       <header className="bd-manager-header">
         <h1>PoE2 BD Manager</h1>
-        <p className="bd-manager-subtitle">Build JSON 瀏覽與編輯（開發中）</p>
+        <p className="bd-manager-subtitle">
+          瀏覽 <code>data/build/</code> 中的 build JSON。角色使用哪份 BD 請在 Overlay
+          設定頁的 Profile 區選擇。
+        </p>
       </header>
       <main className="bd-manager-main">
-        {buildCount !== null && (
-          <p>
-            已連線至共用 <code>data/build/</code>，共 {buildCount} 個 build 檔。
-          </p>
-        )}
-        {error !== null && <p className="bd-manager-error">{error}</p>}
+        <BuildListView
+          items={items}
+          listError={listError}
+          loading={loading}
+          onReload={reload}
+        />
       </main>
     </div>
   );

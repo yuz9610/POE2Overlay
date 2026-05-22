@@ -79,8 +79,8 @@ npm.cmd run tauri -- build
 
 ### BD Manager 界面（IA 摘要）
 
-1. **列表**：所有 build 縮略（name、檔名、職業、tags、來源）。
-2. **詳情／編輯**：點列表進入；同頁編輯並寫回 JSON；在編輯脈絡中查看區域 catalog，輔助編輯 `extraHints`。
+1. **列表**（I002-03）：`src-bd-manager/useBuildList.ts` + `BuildListView.tsx` 顯示 `data/build/*.json` 縮略（name、檔名、職業、tags、來源、語言／版本）；單檔載入失敗仍列出行並標記錯誤；**不顯示** Overlay 引導專用的 `onboarding-sample.json`。
+2. **詳情／編輯**（I002-04）：點列表進入；同頁編輯並寫回 JSON；在編輯脈絡中查看區域 catalog，輔助編輯 `extraHints`。
 
 ---
 
@@ -97,7 +97,7 @@ POE2Overlay/
 │   ├── api/tauri.ts           # 【共用】invoke / listen（兩 app 皆用）
 │   ├── types.ts               # 【共用】TS 型別
 │   └── …
-├── src-bd-manager/            # 【BD Manager 前端】I002-02 shell；I002-03 起列表／編輯 UI
+├── src-bd-manager/            # 【BD Manager 前端】列表（useBuildList、BuildListView）；I002-04 起詳情／編輯 UI
 │
 ├── src-tauri/
 │   ├── Cargo.toml             # [[bin]] poe2-area-overlay + poe2-bd-manager
