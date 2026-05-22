@@ -25,6 +25,7 @@ export interface CardStackProps {
   lastArea: AreaEvent | null;
   buildInfo: BuildInfo | null;
   character: CharacterInfo | null;
+  profileKey: string;
   showBuildCards: boolean;
   showTransitionCard: boolean;
   showCollection: boolean;
@@ -63,6 +64,7 @@ export function CardStack({
   lastArea,
   buildInfo,
   character,
+  profileKey,
   showBuildCards,
   showTransitionCard,
   showCollection,
@@ -120,6 +122,7 @@ export function CardStack({
           <BuildEquipmentCard
             build={buildInfo!}
             character={character}
+            profileKey={profileKey}
             collapsed
             onExpand={() => expandPanel("equipment")}
           />
@@ -135,6 +138,7 @@ export function CardStack({
           <BuildEquipmentCard
             build={buildInfo!}
             character={character}
+            profileKey={profileKey}
             walkthroughPreviewGearId={walkthroughPreviewGearId}
             expandOn={panelExpandToggles.equipment}
             onToggleExpand={() => togglePanelExpand("equipment")}

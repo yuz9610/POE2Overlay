@@ -4,16 +4,19 @@ import type { EquipmentRecommendation } from "../../api/tauri";
 import { currentStage } from "../../utils/buildStage";
 import { gearPlansForStage } from "../../utils/buildGear";
 import { BuildCardHeader, CollapsedBuildCard, type BuildCardProps } from "./BuildCardShared";
+import { loadGearVisibility, saveGearVisibility } from "../storage";
 import { affixClassName, affixRecommendationMap, loadGearRecommendation } from "./equipmentRecommendation";
 
 interface BuildEquipmentCardProps extends BuildCardProps {
   character: CharacterInfo | null;
+  profileKey: string;
   walkthroughPreviewGearId?: string;
 }
 
 export function BuildEquipmentCard({
   build,
   character,
+  profileKey,
   walkthroughPreviewGearId,
   collapsed = false,
   onExpand,
@@ -30,16 +33,20 @@ export function BuildEquipmentCard({
     Record<string, EquipmentRecommendation>
   >({});
   const [recommendationError, setRecommendationError] = useState<string | null>(null);
-  const [visibleGearIds, setVisibleGearIds] = useState<ReadonlySet<string>>(() =>
-    walkthroughPreviewGearId ? new Set([walkthroughPreviewGearId]) : new Set(),
-  );
+  const [visibleGearIds, setVisibleGearIds] = useState<ReadonlySet<string>>(() => {
+    if (walkthroughPreviewGearId) {
+      return new Set([walkthroughPreviewGearId]);
+    }
+    return loadGearVisibility(profileKey);
+  });
 
   useEffect(() => {
-    if (!walkthroughPreviewGearId) {
+    if (walkthroughPreviewGearId) {
+      setVisibleGearIds(new Set([walkthroughPreviewGearId]));
       return;
     }
-    setVisibleGearIds(new Set([walkthroughPreviewGearId]));
-  }, [walkthroughPreviewGearId, build.id]);
+    setVisibleGearIds(loadGearVisibility(profileKey));
+  }, [walkthroughPreviewGearId, profileKey]);
 
   function toggleGearVisibility(gearId: string) {
     setVisibleGearIds((current) => {
@@ -48,6 +55,9 @@ export function BuildEquipmentCard({
         next.delete(gearId);
       } else {
         next.add(gearId);
+      }
+      if (!walkthroughPreviewGearId) {
+        saveGearVisibility(profileKey, next);
       }
       return next;
     });

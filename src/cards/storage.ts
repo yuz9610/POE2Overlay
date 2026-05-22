@@ -2,6 +2,47 @@ import { ALL_CARD_PANEL_KEYS, type CardPanelKey } from "./types";
 
 export const CARD_PANEL_EXPAND_TOGGLES_KEY = "poe2-overlay-panel-expand-toggles";
 export const SMART_RESIZE_ENABLED_KEY = "poe2-overlay-smart-resize-enabled";
+export const GEAR_VISIBILITY_KEY_PREFIX = "poe2-overlay-gear-visibility";
+
+function gearVisibilityStorageKey(profileName: string): string {
+  return `${GEAR_VISIBILITY_KEY_PREFIX}:${profileName}`;
+}
+
+export function loadGearVisibility(profileName: string): ReadonlySet<string> {
+  if (!profileName) {
+    return new Set();
+  }
+  try {
+    const raw = window.localStorage.getItem(gearVisibilityStorageKey(profileName));
+    if (!raw) {
+      return new Set();
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return new Set();
+    }
+    return new Set(parsed.filter((id): id is string => typeof id === "string"));
+  } catch {
+    return new Set();
+  }
+}
+
+export function saveGearVisibility(
+  profileName: string,
+  visibleIds: ReadonlySet<string>,
+): void {
+  if (!profileName) {
+    return;
+  }
+  try {
+    window.localStorage.setItem(
+      gearVisibilityStorageKey(profileName),
+      JSON.stringify([...visibleIds]),
+    );
+  } catch {
+    // ignore quota / private mode errors
+  }
+}
 
 export function defaultCardPanelExpandToggles(): Record<CardPanelKey, boolean> {
   return {

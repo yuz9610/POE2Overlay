@@ -37,6 +37,7 @@ export interface UseCardStackOptions {
   settingsOpen: boolean;
   walkthroughMode?: boolean;
   walkthroughPreviewGearId?: string;
+  profileKey: string;
   isCompact: boolean;
   lastArea: AreaEvent | null;
   buildInfo: BuildInfo | null;
@@ -52,6 +53,7 @@ export function useCardStack({
   settingsOpen,
   walkthroughMode = false,
   walkthroughPreviewGearId,
+  profileKey,
   isCompact,
   lastArea,
   buildInfo,
@@ -543,6 +545,7 @@ export function useCardStack({
     lastArea,
     buildInfo,
     character,
+    profileKey,
     showBuildCards,
     showTransitionCard,
     showCollection,

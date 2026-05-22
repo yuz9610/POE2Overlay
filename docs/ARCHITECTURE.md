@@ -166,7 +166,8 @@ POE2Overlay/
 | `ClientTxtHealthIndicator.tsx` | Overlay header 狀態燈；紅燈可點擊開啟設定 |
 | `WatcherStatusSection.tsx` | 設定頁 Client.txt 連線狀態診斷（healthy 極簡、problem 顯示可行動原因） |
 | `useCollectionTaskSync` | 將收集任務完成狀態同步到 `lastArea.rewards` |
-| `useCardStack` | 卡片折疊、高度、localStorage 布局 |
+| `useCardStack` | 卡片折疊、高度、`localStorage` 面板布局（`src/cards/storage.ts`） |
+| `BuildEquipmentCard` | 裝備槽展開；visible gear id 按 **profile 名** 持久化至 `localStorage`（`poe2-overlay-gear-visibility:{profileName}`） |
 | `useReminders` | 依角色等級計算 active 提醒 |
 
 靜態配置（gem reminders 等）在 `useOverlayData` 啟動時載入一次，經 props 傳入子元件，避免重複 `invoke`。

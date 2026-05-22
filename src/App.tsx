@@ -481,6 +481,8 @@ export default function App() {
     settingsOpen: effectiveSettingsOpen,
     walkthroughMode: walkthroughOverlayMode,
     walkthroughPreviewGearId: ONBOARDING_SAMPLE_EXPAND_GEAR_ID,
+    profileKey:
+      displayProfilesState?.activeProfileName ?? displayCharacter?.name ?? "",
     isCompact,
     lastArea: displayLastArea,
     buildInfo: displayBuildInfo,
