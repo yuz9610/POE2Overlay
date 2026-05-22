@@ -77,8 +77,16 @@ export function setCompactWindowMode(compact: boolean) {
   return invoke("set_compact_window_mode", { compact });
 }
 
+export function setWalkthroughSessionActive(active: boolean) {
+  return invoke("set_walkthrough_session_active", { active });
+}
+
 export function persistOverlayWindowState() {
   return invoke("persist_overlay_window_state");
+}
+
+export function cancelPendingWindowStateSaves() {
+  return invoke("cancel_pending_window_state_saves");
 }
 
 export function saveCompactSession(
@@ -107,6 +115,10 @@ export async function loadPersistedOverlayWindowFrame(): Promise<WindowFrameStat
     position: new PhysicalPosition(state.x, state.y),
     size: new PhysicalSize(state.width, state.height),
   };
+}
+
+export function settingsFileExists() {
+  return invoke<boolean>("settings_file_exists");
 }
 
 export function loadSettings() {
@@ -288,8 +300,17 @@ export function onCollectionTasksChanged(callback: () => void) {
   return listen("collection-tasks-changed", callback);
 }
 
-export function onOverlayHotkeyShow(callback: () => void) {
-  return listen("overlay-hotkey-show", callback);
+export interface OverlayHotkeyVisiblePayload {
+  compact: boolean;
+}
+
+/** F6 顯示時還原隱藏前的模式（完整 Overlay 或浮球），不展開浮球。 */
+export function onOverlayHotkeyVisible(
+  callback: (payload: OverlayHotkeyVisiblePayload) => void,
+) {
+  return listen<OverlayHotkeyVisiblePayload>("overlay-hotkey-visible", (event) =>
+    callback(event.payload),
+  );
 }
 
 export function onOverlayHotkeyStatusChanged(
@@ -300,8 +321,9 @@ export function onOverlayHotkeyStatusChanged(
   );
 }
 
-export function hideOverlayWindow() {
-  return getCurrentWindow().hide();
+/** 退出 Overlay 進程（頂欄 ×）；無需依賴 window.close 事件。 */
+export function quitOverlayApplication() {
+  return invoke<void>("quit_application");
 }
 
 export function startOverlayResizeDragging() {

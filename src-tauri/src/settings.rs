@@ -94,6 +94,10 @@ fn settings_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
     Ok(paths::settings_file())
 }
 
+pub fn settings_file_exists() -> bool {
+    paths::settings_file().is_file()
+}
+
 pub fn load() -> Result<AppSettings, Box<dyn std::error::Error>> {
     let path = settings_path()?;
     if !path.is_file() {
@@ -114,13 +118,37 @@ pub fn save(settings: &AppSettings) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+fn log_window_state_option(event: &str, state: Option<&WindowState>) {
+    match state {
+        Some(state) => log::info!(
+            target: "wt-layout",
+            "{event} x={} y={} w={} h={}",
+            state.x,
+            state.y,
+            state.width,
+            state.height
+        ),
+        None => log::info!(target: "wt-layout", "{event} none"),
+    }
+}
+
 pub fn save_user_settings(mut settings: AppSettings) -> Result<(), Box<dyn std::error::Error>> {
     settings.build_file.clear();
     if let Ok(existing) = load() {
+        log_window_state_option(
+            "save_user_settings preserve window_state from disk",
+            existing.window_state.as_ref(),
+        );
+        log_window_state_option(
+            "save_user_settings preserve compact_ball_state from disk",
+            existing.compact_ball_state.as_ref(),
+        );
         settings.window_state = existing.window_state;
         settings.compact_mode = existing.compact_mode;
         settings.compact_ball_state = existing.compact_ball_state;
         settings.compact_overlay_anchor_offset = existing.compact_overlay_anchor_offset;
+    } else {
+        log::info!(target: "wt-layout", "save_user_settings no existing settings file");
     }
     save(&settings)
 }
@@ -145,6 +173,14 @@ pub fn clear_compact_session() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub fn save_window_state(window_state: WindowState) -> Result<(), Box<dyn std::error::Error>> {
+    log::info!(
+        target: "wt-layout",
+        "save_window_state write x={} y={} w={} h={}",
+        window_state.x,
+        window_state.y,
+        window_state.width,
+        window_state.height
+    );
     let mut settings = load().unwrap_or_default();
     settings.window_state = Some(window_state);
     save(&settings)

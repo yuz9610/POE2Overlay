@@ -16,9 +16,11 @@ import type { CardStackProps } from "./CardStack";
 import {
   allocateCardPanelHeights,
   applyCardSeparatorDragDelta,
+  buildNaturalWalkthroughPanelHeights,
   computeCardSeparatorDragLimits,
   measureDesiredCardPanelHeights,
 } from "./panelLayout";
+import { expandedCardPanelExpandToggles } from "./storage";
 import {
   loadCardPanelExpandToggles,
   loadSmartResizeEnabled,
@@ -33,6 +35,8 @@ import {
 
 export interface UseCardStackOptions {
   settingsOpen: boolean;
+  walkthroughMode?: boolean;
+  walkthroughPreviewGearId?: string;
   isCompact: boolean;
   lastArea: AreaEvent | null;
   buildInfo: BuildInfo | null;
@@ -46,6 +50,8 @@ export interface UseCardStackOptions {
 
 export function useCardStack({
   settingsOpen,
+  walkthroughMode = false,
+  walkthroughPreviewGearId,
   isCompact,
   lastArea,
   buildInfo,
@@ -56,9 +62,9 @@ export function useCardStack({
   syncAreaCompletions,
   devPanelProps,
 }: UseCardStackOptions) {
-  const [collapsedPanels, setCollapsedPanels] = useState<CardPanelKey[]>([
-    "collection",
-  ]);
+  const [collapsedPanels, setCollapsedPanels] = useState<CardPanelKey[]>(
+    walkthroughMode ? [] : ["collection"],
+  );
   const [panelHeights, setPanelHeights] = useState(DEFAULT_CARD_PANEL_HEIGHTS);
   const [panelExpandToggles, setPanelExpandToggles] = useState(
     loadCardPanelExpandToggles,
@@ -71,6 +77,47 @@ export function useCardStack({
   const pendingExpandPanelRef = useRef<CardPanelKey | null>(null);
   const preserveExpandPanelRef = useRef<CardPanelKey | null>(null);
   const didInitialStackFitRef = useRef(false);
+
+  useEffect(() => {
+    if (!walkthroughMode) {
+      return;
+    }
+    setCollapsedPanels([]);
+    pendingExpandPanelRef.current = null;
+    preserveExpandPanelRef.current = null;
+    didInitialStackFitRef.current = false;
+  }, [walkthroughMode]);
+
+  const applyWalkthroughNaturalPanelHeights = useCallback(() => {
+    const stack = stackRef.current;
+    if (!stack || !walkthroughMode) {
+      return;
+    }
+    const expandedPanels = readVisiblePanelKeys();
+    if (!expandedPanels.length) {
+      return;
+    }
+    const natural = buildNaturalWalkthroughPanelHeights(
+      stack,
+      expandedPanels,
+      panelHeights,
+    );
+    setPanelHeights(natural);
+  }, [panelHeights, walkthroughMode]);
+
+  const refitForWalkthrough = useCallback(() => {
+    if (!walkthroughMode) {
+      return;
+    }
+    setCollapsedPanels([]);
+    didInitialStackFitRef.current = true;
+    pendingExpandPanelRef.current = null;
+    preserveExpandPanelRef.current = null;
+    requestAnimationFrame(() => {
+      applyWalkthroughNaturalPanelHeights();
+      requestAnimationFrame(applyWalkthroughNaturalPanelHeights);
+    });
+  }, [applyWalkthroughNaturalPanelHeights, walkthroughMode]);
   const fitPanelsToStackRef = useRef<(mode?: CardPanelFitMode) => void>(() => {});
   const smartResizeFrameRef = useRef<number | null>(null);
 
@@ -81,7 +128,7 @@ export function useCardStack({
     shouldShowTransitionPanel(buildInfo, character?.level);
   const showCollection = !settingsOpen && !!lastArea;
   const hasStackedPanels = showBuildCards || showCollection;
-  const showDevPanel = devMode && !settingsOpen;
+  const showDevPanel = devMode && !settingsOpen && !walkthroughMode;
   const fillOverlayCard =
     !settingsOpen && !!lastArea && !showDevPanel && !hasStackedPanels;
 
@@ -375,7 +422,7 @@ export function useCardStack({
     let unlisten: (() => void) | undefined;
 
     void onOverlayWindowResized(() => {
-        if (!disposed) {
+        if (!disposed && !walkthroughMode) {
           fitPanelsToStackRef.current("preserve");
         }
       })
@@ -391,17 +438,17 @@ export function useCardStack({
       disposed = true;
       unlisten?.();
     };
-  }, [isCompact, settingsOpen]);
+  }, [isCompact, settingsOpen, walkthroughMode]);
 
   useLayoutEffect(() => {
-    if (isCompact || settingsOpen) {
+    if (isCompact || settingsOpen || walkthroughMode) {
       return;
     }
     fitPanelsToStackRef.current("auto");
-  }, [devMode, isCompact, settingsOpen]);
+  }, [devMode, isCompact, settingsOpen, walkthroughMode]);
 
   useLayoutEffect(() => {
-    if (isCompact || settingsOpen) {
+    if (isCompact || settingsOpen || walkthroughMode) {
       return;
     }
     if (pendingExpandPanelRef.current ?? preserveExpandPanelRef.current) {
@@ -409,10 +456,10 @@ export function useCardStack({
       return;
     }
     fitPanelsToStackRef.current("preserve");
-  }, [isCompact, settingsOpen, collapsedPanels]);
+  }, [isCompact, settingsOpen, collapsedPanels, walkthroughMode]);
 
   useLayoutEffect(() => {
-    if (isCompact || settingsOpen) {
+    if (isCompact || settingsOpen || walkthroughMode) {
       return;
     }
     if (!lastArea) {
@@ -423,10 +470,10 @@ export function useCardStack({
       didInitialStackFitRef.current = true;
       fitPanelsToStackRef.current("auto");
     }
-  }, [isCompact, settingsOpen, lastArea]);
+  }, [isCompact, settingsOpen, lastArea, walkthroughMode]);
 
   useEffect(() => {
-    if (isCompact || settingsOpen || !smartResizeEnabled) {
+    if (isCompact || settingsOpen || walkthroughMode || !smartResizeEnabled) {
       return;
     }
 
@@ -483,7 +530,12 @@ export function useCardStack({
     showBuildCards,
     showCollection,
     showDevPanel,
+    walkthroughMode,
   ]);
+
+  const effectivePanelExpandToggles = walkthroughMode
+    ? expandedCardPanelExpandToggles()
+    : panelExpandToggles;
 
   const cardStackProps: CardStackProps = {
     stackRef,
@@ -496,7 +548,7 @@ export function useCardStack({
     showCollection,
     isPanelCollapsed,
     panelStyle,
-    panelExpandToggles,
+    panelExpandToggles: effectivePanelExpandToggles,
     expandPanel,
     collapsePanel,
     togglePanelExpand,
@@ -509,6 +561,10 @@ export function useCardStack({
     collectionTasksRevision,
     syncAreaCompletions,
     refitExpandedPanels,
+    walkthroughPreviewGearId: walkthroughMode
+      ? walkthroughPreviewGearId
+      : undefined,
+    walkthroughMaxCollectionTasks: walkthroughMode ? 3 : undefined,
     showDevPanel,
     devPanelProps: showDevPanel ? devPanelProps : null,
   };
@@ -518,5 +574,7 @@ export function useCardStack({
     smartResizeEnabled,
     toggleSmartResize,
     collapseCollectionForSettings,
+    refitForWalkthrough,
+    applyWalkthroughNaturalPanelHeights,
   };
 }

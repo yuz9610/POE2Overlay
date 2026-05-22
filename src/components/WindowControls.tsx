@@ -1,5 +1,5 @@
 import type { MouseEvent } from "react";
-import { hideOverlayWindow } from "../api/tauri";
+import { quitOverlayApplication } from "../api/tauri";
 
 interface Props {
   onMinimize: (event: MouseEvent<HTMLButtonElement>) => void;
@@ -7,8 +7,8 @@ interface Props {
 
 export function WindowControls({ onMinimize }: Props) {
 
-  const closeToTray = () => {
-    void hideOverlayWindow();
+  const quitApplication = () => {
+    void quitOverlayApplication();
   };
 
   return (
@@ -16,6 +16,7 @@ export function WindowControls({ onMinimize }: Props) {
       <button
         type="button"
         className="chrome-btn"
+        data-walkthrough-target="floating-ball-minimize"
         onClick={onMinimize}
         title="最小化"
         aria-label="最小化"
@@ -25,9 +26,9 @@ export function WindowControls({ onMinimize }: Props) {
       <button
         type="button"
         className="chrome-btn chrome-btn--close"
-        onClick={closeToTray}
-        title="關閉到托盤"
-        aria-label="關閉到托盤"
+        onClick={quitApplication}
+        title="關閉"
+        aria-label="關閉"
       >
         ×
       </button>

@@ -8,11 +8,13 @@ import { affixClassName, affixRecommendationMap, loadGearRecommendation } from "
 
 interface BuildEquipmentCardProps extends BuildCardProps {
   character: CharacterInfo | null;
+  walkthroughPreviewGearId?: string;
 }
 
 export function BuildEquipmentCard({
   build,
   character,
+  walkthroughPreviewGearId,
   collapsed = false,
   onExpand,
   expandOn,
@@ -28,9 +30,16 @@ export function BuildEquipmentCard({
     Record<string, EquipmentRecommendation>
   >({});
   const [recommendationError, setRecommendationError] = useState<string | null>(null);
-  const [visibleGearIds, setVisibleGearIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
+  const [visibleGearIds, setVisibleGearIds] = useState<ReadonlySet<string>>(() =>
+    walkthroughPreviewGearId ? new Set([walkthroughPreviewGearId]) : new Set(),
   );
+
+  useEffect(() => {
+    if (!walkthroughPreviewGearId) {
+      return;
+    }
+    setVisibleGearIds(new Set([walkthroughPreviewGearId]));
+  }, [walkthroughPreviewGearId, build.id]);
 
   function toggleGearVisibility(gearId: string) {
     setVisibleGearIds((current) => {

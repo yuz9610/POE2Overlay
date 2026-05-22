@@ -1,6 +1,8 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type MouseEvent,
@@ -15,14 +17,60 @@ import {
   isValidOverlayFrame,
   loadPersistedOverlayWindowFrame,
   moveWindowToFloatingBall,
-  onOverlayHotkeyShow,
+  onOverlayHotkeyVisible,
+  persistOverlayWindowState,
   readWindowFrame,
   restoreWindowFrameFromBallAnchor,
   setCompactWindowMode,
+  setWalkthroughSessionActive,
+  cancelPendingWindowStateSaves,
   startOverlayDragging,
   startOverlayResizeDragging,
   type MinimizeToBallResult,
 } from "./api/tauri";
+import {
+  buildOnboardingSampleProfilesState,
+  ONBOARDING_SAMPLE_AREA,
+  ONBOARDING_SAMPLE_BUILD_FILE,
+  ONBOARDING_SAMPLE_BUILD_WARNING,
+  ONBOARDING_SAMPLE_CHARACTER,
+  ONBOARDING_SAMPLE_CLIENT_TXT_HEALTH,
+  ONBOARDING_SAMPLE_CLIENT_TXT_PATH,
+  ONBOARDING_SAMPLE_CLIENT_TXT_WARNING,
+  ONBOARDING_SAMPLE_COMPACT_TOAST,
+  ONBOARDING_SAMPLE_EXPAND_GEAR_ID,
+  ONBOARDING_SAMPLE_WATCHER_STATUS_VIEW,
+  withOnboardingExtraHint,
+} from "./app/onboardingSampleData";
+import {
+  applyWalkthroughCompactPreviewLayout,
+  applyWalkthroughOverlayLayoutCached,
+  bootstrapWalkthroughWindowLayout,
+  fitWalkthroughWindowAfterLayout,
+  getWalkthroughLayoutMode,
+  isWalkthroughCompactLayoutMode,
+  restoreWalkthroughWindowLayout,
+  type WalkthroughLayoutMode,
+  WALKTHROUGH_COMPACT_LAYOUT_HEIGHT,
+  WALKTHROUGH_COMPACT_PREVIEW_WIDTH,
+  WALKTHROUGH_INITIAL_OVERLAY_WIDTH,
+} from "./app/onboardingWalkthroughLayout";
+import { CALLOUT_LANE_WIDTH } from "./app/onboardingCalloutLayout";
+import {
+  isWalkthroughCompactPreviewStep,
+  WALKTHROUGH_FLOATING_BALL_HINT_STEP_INDEX,
+  WALKTHROUGH_REMINDERS_STEP_INDEX,
+} from "./app/onboardingWalkthroughSteps";
+import {
+  frameToLogPayload,
+  logWalkthroughLayout,
+} from "./app/walkthroughLayoutLog";
+import {
+  captureWalkthroughPreSessionSnapshot,
+  stabilizeWalkthroughRestoreFrame,
+  type WalkthroughPreSessionSnapshot,
+} from "./app/walkthroughSessionSnapshot";
+import { detectClientTxt, loadBuildInfo, loadSettings } from "./api/tauri";
 import { clampOpacity, useOverlayData } from "./app/useOverlayData";
 import { clampCompactAreaHintDurationMs } from "./app/overlayState";
 import { debugCompactMode } from "./app/compactModeDebug";
@@ -42,11 +90,16 @@ import {
 } from "./components/CompactAreaToastView";
 import { ClientTxtHealthIndicator } from "./components/ClientTxtHealthIndicator";
 import { OverlayHotkeyConflictBanner } from "./components/OverlayHotkeyConflictBanner";
+import { OnboardingCompactPreview } from "./components/OnboardingCompactPreview";
+import {
+  OnboardingWalkthroughCallout,
+  OnboardingWalkthroughOverlay,
+} from "./components/OnboardingWalkthrough";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { WindowControls } from "./components/WindowControls";
 import { ReminderStack, useReminders } from "./reminders";
 import { isOverlayHotkeyConflict } from "./utils/hotkeyFormat";
-import type { AppSettings, AreaEvent } from "./types";
+import type { AppSettings, AreaEvent, BuildInfo } from "./types";
 
 interface SavedWindowState extends MinimizeToBallResult {}
 
@@ -92,6 +145,25 @@ function buildCompactAreaToast(
 
 export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [walkthroughStep, setWalkthroughStep] = useState(0);
+  const [walkthroughDismissed, setWalkthroughDismissed] = useState(false);
+  const [walkthroughReplay, setWalkthroughReplay] = useState(false);
+  const [walkthroughPrimed, setWalkthroughPrimed] = useState(false);
+  const [walkthroughBootstrapReady, setWalkthroughBootstrapReady] = useState(false);
+  const [demoBuildInfo, setDemoBuildInfo] = useState<BuildInfo | null>(null);
+  const [walkthroughLayoutKey, setWalkthroughLayoutKey] = useState(0);
+  const [walkthroughOverlayWidth, setWalkthroughOverlayWidth] = useState(
+    WALKTHROUGH_INITIAL_OVERLAY_WIDTH,
+  );
+  const walkthroughSnapshotRef = useRef<WalkthroughPreSessionSnapshot | null>(
+    null,
+  );
+  const walkthroughLayoutModeRef = useRef<WalkthroughLayoutMode | null>(null);
+  const walkthroughLayoutRequestRef = useRef(0);
+  const walkthroughOverlayLayoutCacheRef = useRef<{
+    width: number;
+    height: number;
+  } | null>(null);
   const [isCompact, setIsCompact] = useState(false);
   const [compactAreaToast, setCompactAreaToast] =
     useState<CompactAreaToastData | null>(null);
@@ -108,6 +180,9 @@ export default function App() {
   const isRestoringFromBallRef = useRef(false);
   const restoreRequestIdRef = useRef(0);
   const compactSessionRestoredRef = useRef(false);
+  const prevWalkthroughActiveRef = useRef(false);
+  const walkthroughBootstrapPendingRef = useRef(false);
+  const walkthroughExitingRef = useRef(false);
 
   const {
     settings,
@@ -135,14 +210,281 @@ export default function App() {
     dismissHotkeyConflict,
     saveOverlayHotkeySettings,
     saveSettings,
+    settingsFileMissing,
   } = useOverlayData();
 
+  const walkthroughRequested =
+    !walkthroughDismissed &&
+    (settings.devMode || settingsFileMissing || walkthroughReplay);
+  const walkthroughSessionActive = walkthroughRequested && walkthroughPrimed;
+  const walkthroughCompactPreview =
+    walkthroughSessionActive && isWalkthroughCompactPreviewStep(walkthroughStep);
+  const walkthroughOverlayMode =
+    walkthroughSessionActive && !walkthroughCompactPreview && !isCompact;
+
+  useEffect(() => {
+    if (!walkthroughSessionActive) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const loaded = await loadBuildInfo(ONBOARDING_SAMPLE_BUILD_FILE);
+      if (!cancelled) {
+        setDemoBuildInfo(loaded);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [walkthroughSessionActive]);
+
+  const displayCharacter = walkthroughSessionActive
+    ? ONBOARDING_SAMPLE_CHARACTER
+    : character;
+  const displayBuildInfo = walkthroughSessionActive ? demoBuildInfo : buildInfo;
+  const displayLastArea = useMemo(() => {
+    if (!walkthroughSessionActive) {
+      return lastArea;
+    }
+    if (!demoBuildInfo) {
+      return null;
+    }
+    return withOnboardingExtraHint(demoBuildInfo, ONBOARDING_SAMPLE_AREA);
+  }, [walkthroughSessionActive, demoBuildInfo, lastArea]);
+  const displayProfilesState = walkthroughSessionActive
+    ? buildOnboardingSampleProfilesState(ONBOARDING_SAMPLE_BUILD_FILE)
+    : profilesState;
+  const displayClientTxtHealth = walkthroughSessionActive
+    ? ONBOARDING_SAMPLE_CLIENT_TXT_HEALTH
+    : clientTxtHealth;
+  const displayWatcherStatusView = walkthroughSessionActive
+    ? ONBOARDING_SAMPLE_WATCHER_STATUS_VIEW
+    : watcherStatusView;
+  const displaySettings = walkthroughSessionActive
+    ? { ...settings, clientTxtPath: ONBOARDING_SAMPLE_CLIENT_TXT_PATH }
+    : settings;
+  const displayBuildFileWarning = walkthroughSessionActive
+    ? null
+    : buildFileWarning;
+  const effectiveSettingsOpen = walkthroughSessionActive ? false : settingsOpen;
+
+  const handleWalkthroughStepChange = useCallback((nextIndex: number) => {
+    setSettingsOpen(false);
+    setWalkthroughStep(nextIndex);
+  }, []);
+
+  const restartWalkthrough = useCallback(() => {
+    logWalkthroughLayout("restartWalkthrough requested");
+    setSettingsOpen(false);
+    walkthroughBootstrapPendingRef.current = true;
+    void (async () => {
+      walkthroughSnapshotRef.current =
+        await captureWalkthroughPreSessionSnapshot(isCompact);
+      setWalkthroughReplay(true);
+      setWalkthroughDismissed(false);
+      setWalkthroughStep(0);
+      setWalkthroughPrimed(true);
+    })();
+  }, [isCompact]);
+
+  const logSettingsGeometry = useCallback(async (label: string) => {
+    try {
+      const saved = await loadSettings();
+      logWalkthroughLayout(label, {
+        windowState: saved.windowState ?? null,
+        compactMode: saved.compactMode,
+        compactBallState: saved.compactBallState ?? null,
+      });
+    } catch (error) {
+      logWalkthroughLayout(`${label} failed`, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }, []);
+
+  const restorePreWalkthroughLayout = useCallback(async () => {
+    const snapshot = walkthroughSnapshotRef.current;
+    if (!snapshot) {
+      const current = await readWindowFrame();
+      logWalkthroughLayout("restore skipped: snapshot missing", {
+        current: frameToLogPayload(current),
+      });
+      return;
+    }
+    logWalkthroughLayout("restore begin", {
+      snapshot: frameToLogPayload(snapshot.frame),
+      wasCompact: snapshot.wasCompact,
+    });
+    walkthroughSnapshotRef.current = null;
+    walkthroughLayoutModeRef.current = null;
+    walkthroughOverlayLayoutCacheRef.current = null;
+    await restoreWalkthroughWindowLayout(snapshot.frame);
+    await setCompactWindowMode(snapshot.wasCompact);
+    setIsCompact(snapshot.wasCompact);
+    const targetFrame = await readWindowFrame();
+    logWalkthroughLayout("restore after setSize/setPosition", {
+      target: frameToLogPayload(targetFrame),
+    });
+    await stabilizeWalkthroughRestoreFrame(targetFrame, "restore pass 1");
+    await cancelPendingWindowStateSaves();
+    await stabilizeWalkthroughRestoreFrame(targetFrame, "restore pass 2");
+    await cancelPendingWindowStateSaves();
+    logWalkthroughLayout("restore compact mode set", {
+      wasCompact: snapshot.wasCompact,
+    });
+    await persistOverlayWindowState();
+    await cancelPendingWindowStateSaves();
+    const afterPersist = await readWindowFrame();
+    await logSettingsGeometry("restore after persistOverlayWindowState");
+    logWalkthroughLayout("restore complete", {
+      actual: frameToLogPayload(afterPersist),
+    });
+  }, [logSettingsGeometry]);
+
+  const finishWalkthrough = useCallback(async () => {
+    logWalkthroughLayout("finishWalkthrough begin");
+    walkthroughExitingRef.current = true;
+    walkthroughBootstrapPendingRef.current = true;
+    await logSettingsGeometry("finish before restore settings");
+    const currentBeforeRestore = await readWindowFrame();
+    logWalkthroughLayout("finish current window before restore", {
+      frame: frameToLogPayload(currentBeforeRestore),
+      snapshot: frameToLogPayload(walkthroughSnapshotRef.current?.frame ?? null),
+    });
+    let clientTxtPath = settings.clientTxtPath;
+    try {
+      const detected = await detectClientTxt();
+      if (detected) {
+        clientTxtPath = detected;
+      }
+    } catch {
+      // keep existing path when detect fails
+    }
+    setSettingsOpen(false);
+    const postDismissTarget = walkthroughSnapshotRef.current
+      ? {
+          frame: walkthroughSnapshotRef.current.frame,
+          wasCompact: walkthroughSnapshotRef.current.wasCompact,
+        }
+      : null;
+    await restorePreWalkthroughLayout();
+    await logSettingsGeometry("finish after restore before saveSettings");
+    const saved = await saveSettings({
+      ...settings,
+      clientTxtPath,
+    });
+    await logSettingsGeometry("finish after saveSettings");
+    setWalkthroughStep(0);
+    walkthroughLayoutModeRef.current = null;
+    walkthroughOverlayLayoutCacheRef.current = null;
+    setWalkthroughDismissed(true);
+    setWalkthroughReplay(false);
+    setWalkthroughPrimed(false);
+    setWalkthroughBootstrapReady(false);
+    if (postDismissTarget) {
+      await stabilizeWalkthroughRestoreFrame(
+        postDismissTarget.frame,
+        "finish post-dismiss refit",
+      );
+      await persistOverlayWindowState();
+      await cancelPendingWindowStateSaves();
+    }
+    await setWalkthroughSessionActive(false);
+    await cancelPendingWindowStateSaves();
+    walkthroughExitingRef.current = false;
+    walkthroughBootstrapPendingRef.current = false;
+    const finalFrame = await readWindowFrame();
+    logWalkthroughLayout("finishWalkthrough end", {
+      saved,
+      frame: frameToLogPayload(finalFrame),
+    });
+    if (!saved && settings.devMode) {
+      appendOverlayDevLog("walkthrough ended but save_settings failed");
+    }
+  }, [logSettingsGeometry, restorePreWalkthroughLayout, saveSettings, settings]);
+
+  useEffect(() => {
+    if (!walkthroughRequested) {
+      setWalkthroughPrimed(false);
+      setWalkthroughBootstrapReady(false);
+      return;
+    }
+    if (walkthroughPrimed || walkthroughSnapshotRef.current) {
+      if (!walkthroughPrimed) {
+        setWalkthroughPrimed(true);
+      }
+      return;
+    }
+
+    logWalkthroughLayout("session priming snapshot");
+    walkthroughBootstrapPendingRef.current = true;
+    let cancelled = false;
+    void (async () => {
+      walkthroughSnapshotRef.current =
+        await captureWalkthroughPreSessionSnapshot(isCompact);
+      if (cancelled) {
+        walkthroughBootstrapPendingRef.current = false;
+        return;
+      }
+      logWalkthroughLayout("session primed", {
+        frame: frameToLogPayload(walkthroughSnapshotRef.current.frame),
+        wasCompact: isCompact,
+      });
+      setWalkthroughPrimed(true);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [walkthroughRequested, walkthroughPrimed, isCompact]);
+
+  useEffect(() => {
+    const entering =
+      walkthroughSessionActive && !prevWalkthroughActiveRef.current;
+    prevWalkthroughActiveRef.current = walkthroughSessionActive;
+
+    if (!entering) {
+      return;
+    }
+
+    logWalkthroughLayout("session entering");
+    walkthroughBootstrapPendingRef.current = true;
+    setWalkthroughBootstrapReady(false);
+    let cancelled = false;
+    void (async () => {
+      await setWalkthroughSessionActive(true);
+      if (cancelled) {
+        logWalkthroughLayout("session enter cancelled before bootstrap");
+        return;
+      }
+      await logSettingsGeometry("session enter settings before bootstrap");
+      setWalkthroughOverlayWidth(WALKTHROUGH_INITIAL_OVERLAY_WIDTH);
+      await bootstrapWalkthroughWindowLayout();
+      if (cancelled) {
+        return;
+      }
+      walkthroughBootstrapPendingRef.current = false;
+      setWalkthroughBootstrapReady(true);
+      const afterBootstrap = await readWindowFrame();
+      logWalkthroughLayout("session after bootstrapWalkthroughWindowLayout", {
+        frame: frameToLogPayload(afterBootstrap),
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+      logWalkthroughLayout("session enter effect cleanup");
+    };
+  }, [logSettingsGeometry, walkthroughSessionActive]);
+
   const cardStack = useCardStack({
-    settingsOpen,
+    settingsOpen: effectiveSettingsOpen,
+    walkthroughMode: walkthroughOverlayMode,
+    walkthroughPreviewGearId: ONBOARDING_SAMPLE_EXPAND_GEAR_ID,
     isCompact,
-    lastArea,
-    buildInfo,
-    character,
+    lastArea: displayLastArea,
+    buildInfo: displayBuildInfo,
+    character: displayCharacter,
     devMode: settings.devMode,
     gemReminderConfigs,
     collectionTasksRevision,
@@ -155,18 +497,120 @@ export default function App() {
     },
   });
   const { reminders, dismissFlaskReminder, dismissGemReminder } = useReminders(
-    profilesState?.activeProfileName ?? character?.name ?? "",
-    character,
+    displayProfilesState?.activeProfileName ?? displayCharacter?.name ?? "",
+    displayCharacter,
     flaskReminderConfigs,
     gemReminderConfigs,
   );
 
   useEffect(() => {
-    if (settings.devMode) {
-      appendOverlayDevLog("Dev mode enabled");
+    if (
+      !walkthroughSessionActive ||
+      !demoBuildInfo ||
+      !walkthroughBootstrapReady ||
+      walkthroughExitingRef.current ||
+      walkthroughBootstrapPendingRef.current
+    ) {
       return;
     }
-    clearOverlayDevLog();
+
+    const mode = getWalkthroughLayoutMode(walkthroughStep);
+    const prevMode = walkthroughLayoutModeRef.current;
+    const requestId = walkthroughLayoutRequestRef.current + 1;
+    walkthroughLayoutRequestRef.current = requestId;
+    let cancelled = false;
+
+    const completeLayout = () => {
+      if (!cancelled && walkthroughLayoutRequestRef.current === requestId) {
+        walkthroughLayoutModeRef.current = mode;
+        setWalkthroughLayoutKey((current) => current + 1);
+      }
+    };
+
+    if (mode === prevMode && mode === "overlay") {
+      return;
+    }
+
+    const enteringCompact = isWalkthroughCompactLayoutMode(mode);
+    const leavingCompact =
+      prevMode != null && isWalkthroughCompactLayoutMode(prevMode);
+
+    if (enteringCompact && leavingCompact) {
+      walkthroughLayoutModeRef.current = mode;
+      return;
+    }
+
+    if (enteringCompact) {
+      void (async () => {
+        await applyWalkthroughCompactPreviewLayout();
+        completeLayout();
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const cached = walkthroughOverlayLayoutCacheRef.current;
+    if (cached && leavingCompact) {
+      setWalkthroughOverlayWidth(cached.width);
+      void (async () => {
+        await applyWalkthroughOverlayLayoutCached(cached.width, cached.height);
+        completeLayout();
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    cardStack.refitForWalkthrough();
+    void (async () => {
+      const measured = await fitWalkthroughWindowAfterLayout(
+        cardStack.applyWalkthroughNaturalPanelHeights,
+        setWalkthroughOverlayWidth,
+      );
+      if (cancelled || walkthroughLayoutRequestRef.current !== requestId) {
+        return;
+      }
+      walkthroughOverlayLayoutCacheRef.current = {
+        width: measured.width,
+        height: measured.height,
+      };
+      completeLayout();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    walkthroughSessionActive,
+    walkthroughBootstrapReady,
+    demoBuildInfo,
+    walkthroughStep,
+    cardStack.applyWalkthroughNaturalPanelHeights,
+    cardStack.refitForWalkthrough,
+  ]);
+
+  useEffect(() => {
+    if (!settings.devMode) {
+      clearOverlayDevLog();
+      return;
+    }
+
+    appendOverlayDevLog("Dev mode enabled");
+    void (async () => {
+      try {
+        const frame = await readWindowFrame();
+        appendOverlayDevLog("startup window frame", {
+          x: frame.position.x,
+          y: frame.position.y,
+          width: frame.size.width,
+          height: frame.size.height,
+        });
+      } catch (error) {
+        appendOverlayDevLog("startup window frame read failed", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    })();
   }, [settings.devMode]);
 
   useEffect(() => {
@@ -504,11 +948,19 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    const unlistenPromise = onOverlayHotkeyShow(() => {
+    const unlistenPromise = onOverlayHotkeyVisible(async ({ compact }) => {
       if (cancelled) {
         return;
       }
-      void restoreFromFloatingBall("overlay-hotkey");
+      await setCompactWindowMode(compact);
+      setIsCompact(compact);
+      if (compact) {
+        return;
+      }
+      setCompactAreaToast(null);
+      setHintLayout(null);
+      hintExpandedRef.current = false;
+      savedWindowStateRef.current = null;
     });
     return () => {
       cancelled = true;
@@ -516,49 +968,14 @@ export default function App() {
     };
   }, []);
 
-  const startOverlayMove = async (event: MouseEvent<HTMLElement>) => {
+  const startMove = (event: MouseEvent<HTMLElement>) => {
     if (!event.altKey || !event.ctrlKey) {
       return;
     }
 
     event.preventDefault();
-    await startOverlayDragging();
-  };
-
-  const startMove = async (event: MouseEvent<HTMLDivElement>) => {
-    if (!event.altKey || !event.ctrlKey) {
-      return;
-    }
-
-    if (isCompact) {
-      await startOverlayMove(event);
-      return;
-    }
-
-    if (event.target !== event.currentTarget) {
-      return;
-    }
-
-    const app = event.currentTarget;
-    const rect = app.getBoundingClientRect();
-    const style = window.getComputedStyle(app);
-    const padTop = Number.parseFloat(style.paddingTop);
-    const padRight = Number.parseFloat(style.paddingRight);
-    const padBottom = Number.parseFloat(style.paddingBottom);
-    const padLeft = Number.parseFloat(style.paddingLeft);
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
-    const inPadding =
-      x < padLeft ||
-      x > rect.width - padRight ||
-      y < padTop ||
-      y > rect.height - padBottom;
-
-    if (!inPadding) {
-      return;
-    }
-
-    await startOverlayDragging();
+    event.stopPropagation();
+    void startOverlayDragging();
   };
 
   const handleFloatingBallPointerDown = (
@@ -658,23 +1075,53 @@ export default function App() {
     cardStack.collapseCollectionForSettings();
   };
 
-  const showOverlayToolbar = !settingsOpen;
-  const showReminders = !settingsOpen && reminders.length > 0;
+  const showOverlayToolbar = !effectiveSettingsOpen;
+  const showReminderRegion =
+    !effectiveSettingsOpen &&
+    ((!walkthroughSessionActive && reminders.length > 0) ||
+      (walkthroughSessionActive &&
+        walkthroughStep === WALKTHROUGH_REMINDERS_STEP_INDEX));
   const showHotkeyConflict =
-    !settingsOpen &&
+    !walkthroughSessionActive &&
+    !effectiveSettingsOpen &&
     !hotkeyConflictDismissed &&
     isOverlayHotkeyConflict(overlayHotkeyStatus);
-  const characterAscendency = buildInfo?.character?.ascendancies.find(Boolean);
+  const characterAscendency =
+    displayBuildInfo?.character?.ascendancies.find(Boolean);
 
-  return (
-    <div
-      className={isCompact ? "app app--compact" : "app"}
-      onMouseDown={startMove}
-      style={
-        { "--panel-alpha": String(clampOpacity(settings.opacity)) } as CSSProperties &
-          Record<"--panel-alpha", string>
-      }
-    >
+  const panelStyle = {
+    "--panel-alpha": String(clampOpacity(settings.opacity)),
+  } as CSSProperties & Record<"--panel-alpha", string>;
+
+  const walkthroughCompactTargetHeight = walkthroughCompactPreview
+    ? WALKTHROUGH_COMPACT_LAYOUT_HEIGHT
+    : null;
+
+  const walkthroughShellStyle = walkthroughSessionActive
+    ? ({
+        ...panelStyle,
+        "--walkthrough-overlay-width": `${
+          walkthroughCompactPreview
+            ? WALKTHROUGH_COMPACT_PREVIEW_WIDTH
+            : walkthroughOverlayWidth
+        }px`,
+        "--walkthrough-callout-lane-width": `${CALLOUT_LANE_WIDTH}px`,
+        ...(walkthroughCompactTargetHeight != null
+          ? {
+              "--walkthrough-compact-target-height": `${walkthroughCompactTargetHeight}px`,
+            }
+          : {}),
+      } as CSSProperties &
+        Record<
+          | "--walkthrough-overlay-width"
+          | "--walkthrough-callout-lane-width"
+          | "--walkthrough-compact-target-height",
+          string
+        >)
+    : panelStyle;
+
+  const overlayBody = (
+    <>
       {isCompact ? (
         <>
           {compactAreaToast ? (
@@ -716,20 +1163,26 @@ export default function App() {
       ) : (
         <>
           {showOverlayToolbar && (
-            <div className="overflow-menu-bar">
+            <div
+              className="overflow-menu-bar"
+              data-walkthrough-target="toolbar"
+            >
               <div className="overflow-menu-bar__leading">
                 <ClientTxtHealthIndicator
-                  health={clientTxtHealth}
+                  health={displayClientTxtHealth}
                   onOpenDiagnostics={
-                    clientTxtHealth.isActionRequired ? openSettingsPanel : undefined
+                    displayClientTxtHealth.isActionRequired &&
+                      !walkthroughSessionActive
+                      ? openSettingsPanel
+                      : undefined
                   }
                 />
-                {character && (
+                {displayCharacter && (
                   <div className="overflow-menu-bar__character">
-                    <strong>{character.name}</strong>
-                    <span>{character.className}</span>
+                    <strong>{displayCharacter.name}</strong>
+                    <span>{displayCharacter.className}</span>
                     {characterAscendency && <span>{characterAscendency}</span>}
-                    <span>Lv {character.level}</span>
+                    <span>Lv {displayCharacter.level}</span>
                   </div>
                 )}
               </div>
@@ -759,6 +1212,7 @@ export default function App() {
                 <button
                   type="button"
                   className="chrome-btn"
+                  data-walkthrough-target="settings-btn"
                   onClick={openSettingsPanel}
                   title="Settings"
                   aria-label="Settings"
@@ -776,34 +1230,65 @@ export default function App() {
               onDismiss={dismissHotkeyConflict}
             />
           ) : null}
-          {showReminders && (
-            <ReminderStack
-              reminders={reminders}
-              onDismissFlask={dismissFlaskReminder}
-              onDismissGem={dismissGemReminder}
-            />
+          {showReminderRegion && (
+            <div
+              className="walkthrough-alerts-region"
+              data-walkthrough-target="reminders-alerts"
+            >
+              {walkthroughSessionActive &&
+                walkthroughStep === WALKTHROUGH_REMINDERS_STEP_INDEX && (
+                  <>
+                    <div
+                      className="onboarding-demo-alert onboarding-demo-alert--client-txt"
+                      role="note"
+                    >
+                      {ONBOARDING_SAMPLE_CLIENT_TXT_WARNING}
+                    </div>
+                    <div className="onboarding-demo-alert" role="note">
+                      {ONBOARDING_SAMPLE_BUILD_WARNING}
+                    </div>
+                  </>
+                )}
+              {reminders.length > 0 &&
+                (!walkthroughSessionActive ||
+                  walkthroughStep === WALKTHROUGH_REMINDERS_STEP_INDEX) && (
+                  <ReminderStack
+                    reminders={reminders}
+                    onDismissFlask={dismissFlaskReminder}
+                    onDismissGem={dismissGemReminder}
+                  />
+                )}
+            </div>
           )}
-          {settingsOpen ? (
+          {effectiveSettingsOpen ? (
             <SettingsPanel
-              settings={settings}
+              settings={displaySettings}
               buildFiles={buildFiles}
               buildFileWarning={buildFileWarning}
-              clientTxtHealth={clientTxtHealth}
-              watcherStatusView={watcherStatusView}
-              profilesState={profilesState}
+              clientTxtHealth={displayClientTxtHealth}
+              watcherStatusView={displayWatcherStatusView}
+              profilesState={displayProfilesState}
               error={error}
               hotkeyStatus={overlayHotkeyStatus}
               onSaveHotkey={saveOverlayHotkeySettings}
               onSave={(next) => {
                 void handleSaveSettings(next);
               }}
-              onClose={() => setSettingsOpen(false)}
+              onClose={() => {
+                if (walkthroughSessionActive) {
+                  return;
+                }
+                setSettingsOpen(false);
+              }}
+              onRestartWalkthrough={
+                walkthroughSessionActive ? undefined : restartWalkthrough
+              }
               onProfileChange={switchProfile}
               onProfileBuildChange={setProfileBuildFile}
             />
           ) : (
             <>
-              {buildFileWarning && (
+              {displayBuildFileWarning && (
                 <div
                   className="confirm-dialog__backdrop"
                   onMouseDown={dismissBuildFileWarning}
@@ -827,7 +1312,9 @@ export default function App() {
                         ×
                       </button>
                     </div>
-                    <p className="confirm-dialog__message">{buildFileWarning}</p>
+                    <p className="confirm-dialog__message">
+                      {displayBuildFileWarning}
+                    </p>
                     <div className="confirm-dialog__actions">
                       <button type="button" onClick={openSettingsPanel}>
                         開啟設定
@@ -855,6 +1342,71 @@ export default function App() {
           />
         </>
       )}
+    </>
+  );
+
+  if (isCompact && !walkthroughSessionActive) {
+    return (
+      <div className="app app--compact" onMouseDownCapture={startMove} style={panelStyle}>
+        {overlayBody}
+      </div>
+    );
+  }
+
+  if (walkthroughSessionActive) {
+    return (
+      <div
+        className={[
+          "app-shell",
+          "app-shell--walkthrough",
+          walkthroughCompactPreview ? "app-shell--walkthrough-compact" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        style={walkthroughShellStyle}
+        onMouseDownCapture={startMove}
+      >
+        <div className="app-shell__overlay-pane">
+          {walkthroughCompactPreview ? (
+            <div
+              className="app app--walkthrough-compact-preview"
+              style={panelStyle}
+            >
+              <OnboardingCompactPreview
+                showHint={
+                  walkthroughStep === WALKTHROUGH_FLOATING_BALL_HINT_STEP_INDEX
+                }
+                toast={ONBOARDING_SAMPLE_COMPACT_TOAST}
+              />
+            </div>
+          ) : (
+            <div className="app app--walkthrough-body" style={panelStyle}>
+              {overlayBody}
+            </div>
+          )}
+          {demoBuildInfo ? (
+            <OnboardingWalkthroughOverlay
+              stepIndex={walkthroughStep}
+              layoutRefreshKey={walkthroughLayoutKey}
+            />
+          ) : null}
+        </div>
+        {demoBuildInfo ? (
+          <OnboardingWalkthroughCallout
+            stepIndex={walkthroughStep}
+            layoutRefreshKey={walkthroughLayoutKey}
+            onStepChange={handleWalkthroughStepChange}
+            onExit={() => void finishWalkthrough()}
+            onFinish={() => void finishWalkthrough()}
+          />
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="app" onMouseDownCapture={startMove} style={panelStyle}>
+      {overlayBody}
     </div>
   );
 }

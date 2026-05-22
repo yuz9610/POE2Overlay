@@ -204,7 +204,7 @@ export function OverlayHotkeySection({
       {feedback ? <p className={conflict ? "hint" : "msg"}>{feedback}</p> : null}
 
       <p className="hint">
-        修改或重設會<strong>立即儲存</strong>，無需關閉設定。預設 F6：可見時隱藏到托盤，隱藏後再按顯示（浮球會還原完整視窗）。
+        修改或重設會<strong>立即儲存</strong>，無需關閉設定。預設 F6：隱藏前是什麼模式（完整視窗或浮球），再按會在<strong>同一位置、同一模式</strong>顯示。
       </p>
     </section>
   );

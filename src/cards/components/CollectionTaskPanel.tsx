@@ -17,6 +17,8 @@ interface Props {
   onCollapse?: () => void;
   onTasksChanged: () => void;
   onLayoutChange?: () => void;
+  /** 引導示範時僅顯示前 N 筆任務。 */
+  maxVisibleTasks?: number;
 }
 
 function actSortKey(section: string) {
@@ -34,6 +36,7 @@ export function CollectionTaskPanel({
   onCollapse,
   onTasksChanged,
   onLayoutChange,
+  maxVisibleTasks,
 }: Props) {
   const [tasks, setTasks] = useState<CollectionTaskItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,9 +59,16 @@ export function CollectionTaskPanel({
     void loadTasks();
   }, [loadTasks, character?.name, collectionTasksRevision]);
 
+  const visibleTasks = useMemo(() => {
+    if (maxVisibleTasks == null || maxVisibleTasks <= 0) {
+      return tasks;
+    }
+    return tasks.slice(0, maxVisibleTasks);
+  }, [maxVisibleTasks, tasks]);
+
   const groupedTasks = useMemo(() => {
     const groups = new Map<string, CollectionTaskItem[]>();
-    for (const task of tasks) {
+    for (const task of visibleTasks) {
       const section = task.section.trim() || "其他";
       const list = groups.get(section) ?? [];
       list.push(task);
@@ -67,13 +77,13 @@ export function CollectionTaskPanel({
     return [...groups.entries()].sort(
       ([left], [right]) => actSortKey(left) - actSortKey(right),
     );
-  }, [tasks]);
+  }, [visibleTasks]);
 
   useLayoutEffect(() => {
     onLayoutChange?.();
   }, [loading, groupedTasks, onLayoutChange]);
 
-  const completedCount = tasks.filter((task) => task.completed).length;
+  const completedCount = visibleTasks.filter((task) => task.completed).length;
 
   const toggleTask = async (task: CollectionTaskItem) => {
     setSavingId(task.id);

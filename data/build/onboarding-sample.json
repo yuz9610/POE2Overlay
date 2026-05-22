@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "id": "onboarding-sample",
+  "name": "示範 BD（引導用）",
+  "gameVersion": "0.4",
+  "language": "zh-TW",
+  "character": {
+    "classes": ["遊俠"],
+    "ascendancies": []
+  },
+  "tags": ["示範"],
+  "overview": "首次引導用的精簡 BD，展示裝備、技能、天賦卡片與區域提示。",
+  "gear": [
+    {
+      "id": "demo-bow",
+      "slot": "weapon",
+      "label": "弓",
+      "group": "雙手武器",
+      "category": "弓",
+      "basePool": ["粗製弓", "短弓", "反曲弓"],
+      "affixes": [
+        {
+          "label": "物理點傷",
+          "modFamily": "PhysicalDamage",
+          "generationType": "前綴"
+        },
+        {
+          "label": "攻擊速度",
+          "modFamily": "LocalIncreasedAttackSpeed",
+          "generationType": "後綴"
+        }
+      ]
+    },
+    {
+      "id": "demo-quiver",
+      "slot": "quiver",
+      "label": "箭袋",
+      "group": "副手",
+      "category": "箭袋",
+      "basePool": [],
+      "affixes": [
+        {
+          "label": "投射物技能等級",
+          "modFamily": "GemLevelProjectile",
+          "generationType": "後綴"
+        }
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "id": "demo-act1",
+      "label": "1–30 級",
+      "levelRange": [1, 30],
+      "passivePoints": {
+        "total": 12,
+        "weaponSet1": 1,
+        "weaponSet2": 0
+      },
+      "skillLinks": [
+        {
+          "link": "Ice Shot - Elemental Armament I",
+          "weaponSet": "set1"
+        },
+        "Herald of Thunder"
+      ],
+      "mainSkills": ["Ice Shot"],
+      "passives": [],
+      "gearOverrides": []
+    }
+  ],
+  "extraHints": [
+    {
+      "name": "皆伐",
+      "hint": "示範：BD 可為此區域提供額外提示。"
+    }
+  ]
+}

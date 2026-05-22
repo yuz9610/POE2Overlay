@@ -46,6 +46,8 @@ export interface CardStackProps {
   collectionTasksRevision: number;
   syncAreaCompletions: () => void;
   refitExpandedPanels: () => void;
+  walkthroughPreviewGearId?: string;
+  walkthroughMaxCollectionTasks?: number;
   showDevPanel: boolean;
   devPanelProps: {
     clientLines: ClientLogEvent[];
@@ -79,6 +81,8 @@ export function CardStack({
   collectionTasksRevision,
   syncAreaCompletions,
   refitExpandedPanels,
+  walkthroughPreviewGearId,
+  walkthroughMaxCollectionTasks,
   showDevPanel,
   devPanelProps,
 }: CardStackProps) {
@@ -126,10 +130,12 @@ export function CardStack({
           className="resizable-panel"
           style={panelStyle("equipment")}
           data-panel-key="equipment"
+          data-walkthrough-target="build-equipment"
         >
           <BuildEquipmentCard
             build={buildInfo!}
             character={character}
+            walkthroughPreviewGearId={walkthroughPreviewGearId}
             expandOn={panelExpandToggles.equipment}
             onToggleExpand={() => togglePanelExpand("equipment")}
             onCollapse={() => collapsePanel("equipment")}
@@ -152,6 +158,7 @@ export function CardStack({
           className="resizable-panel"
           style={panelStyle("skills")}
           data-panel-key="skills"
+          data-walkthrough-target="build-skills"
         >
           <BuildSkillsCard
             build={buildInfo!}
@@ -178,6 +185,7 @@ export function CardStack({
           className="resizable-panel"
           style={panelStyle("passives")}
           data-panel-key="passives"
+          data-walkthrough-target="build-passives"
         >
           <BuildPassivesCard
             build={buildInfo!}
@@ -223,6 +231,7 @@ export function CardStack({
           className="resizable-panel"
           style={panelStyle("collection")}
           data-panel-key="collection"
+          data-walkthrough-target="collection"
         >
           <CollectionTaskPanel
             character={character}
@@ -232,6 +241,7 @@ export function CardStack({
             onCollapse={() => collapsePanel("collection")}
             onTasksChanged={syncAreaCompletions}
             onLayoutChange={refitExpandedPanels}
+            maxVisibleTasks={walkthroughMaxCollectionTasks}
           />
         </div>
       )}

@@ -215,7 +215,12 @@ flowchart LR
 
 | 命令 | 用途 |
 |------|------|
+| `quit_application` | 頂欄 **×** 退出進程（保存視窗狀態後 `app.exit`） |
+| `settings_file_exists` | 是否已有 `data/settings.json`（首次啟動 walkthrough 觸發） |
 | `load_settings` / `save_settings` | 讀寫 `data/settings.json`（含 `overlayHotkeyEnabled`、`overlayHotkey`、浮球換區 hint 設定） |
+| `set_walkthrough_session_active` | 引導進行中為 true 時，Rust 略過 resize debounce 寫入 `window_state` / `compact_ball_state` |
+| `cancel_pending_window_state_saves` | 作廢尚未執行的 debounced 視窗 geometry 寫入（引導結束 restore 後避免舊 seq 覆蓋） |
+| `persist_overlay_window_state` | 依目前模式將視窗 frame 寫入 settings |
 | `get_overlay_hotkey_status` / `reapply_overlay_hotkey` | 查詢 global 熱鍵註冊狀態；手動重試 register |
 | `load_character` / `list_profiles` / `switch_profile` / `set_active_profile_build_file` | 角色與 profile；`ProfilesState` 含 `activeBuildFile` |
 | `detect_client_txt` | 自動偵測 PoE2 日誌路徑 |
@@ -241,7 +246,7 @@ flowchart LR
 | `client-log-line` | `devMode` 下原始日誌行 | DevPanel |
 | `client-txt-activity` | 每讀到一筆新 tailed Client.txt 行（任意內容） | `useOverlayData`（健康狀態燈過期判斷） |
 | `build-changed` / `build-files-changed` | build JSON 變更 | `useOverlayData` |
-| `overlay-hotkey-show` | global 熱鍵顯示 overlay | `App.tsx`（還原浮球） |
+| `overlay-hotkey-visible` | F6 顯示 overlay；payload `{ compact }` 同步前端模式 | `App.tsx` |
 | `overlay-hotkey-status-changed` | 熱鍵 register 結果變更 | `useOverlayData` |
 
 ### 視窗 API（非 invoke）

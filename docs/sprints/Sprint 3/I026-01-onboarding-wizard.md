@@ -7,20 +7,19 @@
 | Task | I026-01 首次啟動引導 |
 | Parent item | I026 首次啟動引導 |
 | Sprint | Sprint 3 |
-| Status | Planned |
+| Status | Done |
 | Dependencies | I001-03, I008-02 |
 
 ## 需求
 
-第一次啟動時提供分步引導，幫助玩家完成最小可用設定：確認遊戲會寫入 `Client.txt`、偵測或手動填入 `Client.txt`、可選擇目前 profile 的 BD、理解透明度與浮球入口。完成或略過後寫入持久標記，避免每次啟動重複出現；設定頁需能重新開啟引導。
+第一次啟動（**尚無 `data/settings.json`**）時，在真實 Overlay 上以 **Sample profile + BD 示範資料** 進行 **walkthrough**（高亮目標區塊 + 旁側說明 + 上一步／下一步／退出）。涵蓋互動方式、頂欄、提醒與錯誤、**裝備／技能／天賦三卡各一步**、收集卡、設定入口、浮球與換區提示示範。完成或退出後寫入 `settings.json`，之後不再自動啟動；設定頁可手動重新開啟引導。
 
 ## Scope
 
-- 定義 `onboardingCompleted`、完成、略過、從設定重新開啟的語意與持久化位置。
-- 建立首次啟動 wizard shell 與必要步驟 UI。
-- 引導 Client.txt 設定流程，復用既有偵測與健康狀態語意。
-- 提供可選 BD 選擇入口，遵守 profile 擁有 `buildFile` 的 ownership。
-- 說明透明度與浮球入口。
+- 以 `settings_file_exists`（無 `settings.json`）觸發 walkthrough。
+- 示範態載入 `data/build/onboarding-sample.json` 與 Sample Ranger 角色／區域，不寫入真實 profile。
+- Overlay 內高亮 walkthrough，非獨立 wizard 視窗；右側旁注欄與 overlay 視窗分離。
+- 完成／退出時 `save_settings` 建立設定檔（含自動偵測 Client.txt 路徑若可找到）；退出前還原進入引導前的視窗尺寸。
 
 Non-goals：
 
@@ -62,7 +61,13 @@ Non-goals：
 ## 決策記錄
 
 - Sprint planning 確認本 task 與 I009-01 同 sprint，但 scope 分離：本 task 只說明浮球入口，不實作換區 hint toast。
+- 引導完成語意以「無 `settings.json` → 首次 walkthrough；之後僅設定頁手動重播 / Dev 模式每次啟動」為準，不另加 `onboardingCompleted` 欄位。
+- 裝備／技能／天賦旁注使用與左側卡片相同的 `build-card__*` 樣式片段，不複製整張卡片、不在左側卡片加標籤。
 
 ## 成果
 
-待 Step 4 execution 回填。
+- Rust：`settings_file_exists`；`set_walkthrough_session_active`、`cancel_pending_window_state_saves`、`persist_overlay_window_state`；無 settings 時 bootstrap 不啟動 watcher；`window_state.rs` 浮球 frame 驗證。
+- 前端：`OnboardingWalkthrough`（高亮 + 旁注欄）、`OnboardingWalkthroughCalloutBody`（13 步，裝備／技能／天賦分步圖例）、`onboarding-sample.json` 示範 BD、`walkthroughSessionSnapshot` 進／出還原視窗。
+- 設定頁 **重新查看功能引導**；Alt+Ctrl 全視窗拖曳；修正 `settingsFileMissing` 與 `settings_file_exists` 語意。
+- 文檔：`USER_GUIDE.md`、`ARCHITECTURE.md` IPC 表。
+- 驗證：`npm.cmd run build`、`cargo clippy -- -D warnings`；本機與 portable zip 換機測試通過。

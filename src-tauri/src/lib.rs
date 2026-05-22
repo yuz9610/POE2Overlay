@@ -18,6 +18,7 @@ mod settings;
 mod storage;
 mod sync_util;
 mod watcher;
+mod window_state;
 
 use std::sync::{
     atomic::{AtomicBool, AtomicU64, Ordering},
@@ -25,6 +26,30 @@ use std::sync::{
 };
 
 static COMPACT_WINDOW_MODE: AtomicBool = AtomicBool::new(false);
+static WALKTHROUGH_SESSION_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn is_compact_window_mode() -> bool {
+    COMPACT_WINDOW_MODE.load(Ordering::Relaxed)
+}
+
+fn should_persist_window_geometry() -> bool {
+    !WALKTHROUGH_SESSION_ACTIVE.load(Ordering::Relaxed)
+}
+
+fn log_window_frame(event: &str, window: &tauri::WebviewWindow, extra: &str) {
+    match (window.outer_position(), window.outer_size()) {
+        (Ok(position), Ok(size)) => log::info!(
+            target: "wt-layout",
+            "{event} x={} y={} w={} h={} mode={}",
+            position.x,
+            position.y,
+            size.width,
+            size.height,
+            extra
+        ),
+        _ => log::warn!(target: "wt-layout", "{event} frame unavailable {extra}"),
+    }
+}
 use std::time::Duration;
 
 use area_hints::{AreaEvent, AreaHints};
@@ -45,7 +70,7 @@ use settings::{AppSettings, WindowState};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position, Size, State,
+    AppHandle, Emitter, Manager, State,
     WindowEvent,
 };
 use watcher::LogWatcher;
@@ -58,6 +83,27 @@ struct AppState {
     collection_tasks: Mutex<CollectionTaskTracker>,
     process_monitor: SharedProcessMonitor,
     overlay_hotkey: OverlayHotkeyManager,
+    window_state_save_sequence: Arc<AtomicU64>,
+}
+
+/// 頂欄（狀態列與 ─／×）在未按 Alt 時仍可點擊，避免關閉鈕被穿透。
+const TOP_CHROME_CLICK_HEIGHT: f64 = 56.0;
+
+fn should_ignore_cursor_events(window: &tauri::WebviewWindow, alt_down: bool) -> bool {
+    if alt_down {
+        return false;
+    }
+    match window.cursor_position() {
+        Ok(position) if (0.0..TOP_CHROME_CLICK_HEIGHT).contains(&position.y) => false,
+        Ok(_) => true,
+        Err(error) => {
+            log::debug!(
+                target: "app",
+                "cursor_position unavailable for click-through gate: {error}"
+            );
+            true
+        }
+    }
 }
 
 #[cfg(windows)]
@@ -70,7 +116,7 @@ fn start_alt_click_gate(window: tauri::WebviewWindow) {
         let mut last_ignore_cursor_events = None;
         loop {
             let alt_down = unsafe { GetAsyncKeyState(VK_MENU as i32) } < 0;
-            let ignore_cursor_events = !alt_down;
+            let ignore_cursor_events = should_ignore_cursor_events(&window, alt_down);
             if last_ignore_cursor_events != Some(ignore_cursor_events) {
                 let _ = window.set_ignore_cursor_events(ignore_cursor_events);
                 last_ignore_cursor_events = Some(ignore_cursor_events);
@@ -82,11 +128,40 @@ fn start_alt_click_gate(window: tauri::WebviewWindow) {
 
 #[cfg(not(windows))]
 fn start_alt_click_gate(window: tauri::WebviewWindow) {
-    let _ = window.set_ignore_cursor_events(false);
+    use std::thread;
+    use std::time::Duration;
+
+    thread::spawn(move || {
+        let mut last_ignore_cursor_events = None;
+        loop {
+            let ignore_cursor_events = should_ignore_cursor_events(&window, false);
+            if last_ignore_cursor_events != Some(ignore_cursor_events) {
+                let _ = window.set_ignore_cursor_events(ignore_cursor_events);
+                last_ignore_cursor_events = Some(ignore_cursor_events);
+            }
+            thread::sleep(Duration::from_millis(40));
+        }
+    });
 }
 
 fn emit_profile_changed(app: &AppHandle, profiles: &ProfilesStore) {
     let _ = app.emit("profile-changed", profiles.list_state());
+}
+
+#[tauri::command]
+fn quit_application(app: AppHandle, window: tauri::WebviewWindow) {
+    log::info!(target: "app", "quit requested from UI");
+    if COMPACT_WINDOW_MODE.load(Ordering::Relaxed) {
+        persist_compact_ball_state(&window);
+    } else {
+        persist_current_window_state(&window);
+    }
+    app.exit(0);
+}
+
+#[tauri::command]
+fn settings_file_exists() -> bool {
+    settings::settings_file_exists()
 }
 
 #[tauri::command]
@@ -103,6 +178,7 @@ fn save_settings(
     state: State<AppState>,
     settings: AppSettings,
 ) -> Result<(), String> {
+    log::info!(target: "wt-layout", "save_settings invoked from frontend");
     settings::save_user_settings(settings.clone()).map_err(|e| {
         log::error!(target: "settings", "save failed: {e}");
         e.to_string()
@@ -414,11 +490,7 @@ pub(crate) fn show_main_window(app: &AppHandle) {
     }
 }
 
-fn valid_window_state(state: &WindowState) -> bool {
-    state.width >= 200 && state.height >= 120
-}
-
-fn current_window_state(window: &tauri::WebviewWindow) -> Option<WindowState> {
+pub(crate) fn current_window_state(window: &tauri::WebviewWindow) -> Option<WindowState> {
     let position = window.outer_position().ok()?;
     let size = window.outer_size().ok()?;
     let state = WindowState {
@@ -427,100 +499,185 @@ fn current_window_state(window: &tauri::WebviewWindow) -> Option<WindowState> {
         width: size.width,
         height: size.height,
     };
-    valid_window_state(&state).then_some(state)
+    window_state::valid_window_state(&state).then_some(state)
 }
 
 fn apply_startup_window_state(window: &tauri::WebviewWindow) {
     let Ok(settings) = settings::load() else {
+        log::warn!(target: "app", "startup window: settings load failed; using tauri defaults");
         return;
     };
 
     if settings.compact_mode {
         if let Some(ball) = settings.compact_ball_state {
-            if valid_window_state(&ball) {
-                let _ = window.set_size(Size::Physical(PhysicalSize {
-                    width: ball.width,
-                    height: ball.height,
-                }));
-                let _ = window.set_position(Position::Physical(PhysicalPosition {
-                    x: ball.x,
-                    y: ball.y,
-                }));
+            if window_state::is_compact_ball_state(&ball) || window_state::valid_window_state(&ball) {
+                window_state::apply_window_frame(window, ball, "compact-ball");
                 COMPACT_WINDOW_MODE.store(true, Ordering::Relaxed);
                 return;
             }
+            log::warn!(
+                target: "app",
+                "startup compact ball state invalid; falling back to overlay window state"
+            );
         }
     }
 
     let Some(state) = settings.window_state else {
+        log::info!(target: "app", "startup window: no saved window_state; using tauri defaults");
         return;
     };
-    if !valid_window_state(&state) {
-        return;
-    }
 
-    let _ = window.set_size(Size::Physical(PhysicalSize {
-        width: state.width,
-        height: state.height,
-    }));
-    let _ = window.set_position(Position::Physical(PhysicalPosition {
-        x: state.x,
-        y: state.y,
-    }));
+    window_state::apply_window_frame(window, state, "overlay");
 }
 
 const COMPACT_BALL_MAX_SIZE: u32 = 52;
 
 pub(crate) fn persist_compact_ball_state(window: &tauri::WebviewWindow) {
+    if !should_persist_window_geometry() {
+        log::info!(
+            target: "wt-layout",
+            "persist_compact_ball_state skipped: walkthrough active"
+        );
+        return;
+    }
     if !COMPACT_WINDOW_MODE.load(Ordering::Relaxed) {
+        log::info!(
+            target: "wt-layout",
+            "persist_compact_ball_state skipped: not compact mode"
+        );
         return;
     }
     let Some(state) = current_window_state(window) else {
+        log::warn!(target: "wt-layout", "persist_compact_ball_state skipped: invalid frame");
         return;
     };
     if state.width > COMPACT_BALL_MAX_SIZE || state.height > COMPACT_BALL_MAX_SIZE {
+        log::info!(
+            target: "wt-layout",
+            "persist_compact_ball_state skipped: size too large w={} h={}",
+            state.width,
+            state.height
+        );
         return;
     }
     let Ok(mut settings) = settings::load() else {
         return;
     };
     if !settings.compact_mode {
+        log::info!(
+            target: "wt-layout",
+            "persist_compact_ball_state skipped: settings.compact_mode=false"
+        );
         return;
     }
+    log::info!(
+        target: "wt-layout",
+        "persist_compact_ball_state write x={} y={} w={} h={}",
+        state.x,
+        state.y,
+        state.width,
+        state.height
+    );
     settings.compact_ball_state = Some(state);
     let _ = settings::save(&settings);
 }
 
 pub(crate) fn persist_current_window_state(window: &tauri::WebviewWindow) {
+    if !should_persist_window_geometry() {
+        log::info!(
+            target: "wt-layout",
+            "persist_current_window_state skipped: walkthrough active"
+        );
+        return;
+    }
     if COMPACT_WINDOW_MODE.load(Ordering::Relaxed) {
+        log::info!(
+            target: "wt-layout",
+            "persist_current_window_state skipped: compact mode"
+        );
         return;
     }
     if let Some(state) = current_window_state(window) {
         let _ = settings::save_window_state(state);
+    } else {
+        log::warn!(target: "wt-layout", "persist_current_window_state skipped: invalid frame");
     }
 }
 
 #[tauri::command]
 fn set_compact_window_mode(compact: bool) {
+    log::info!(target: "wt-layout", "set_compact_window_mode compact={compact}");
     COMPACT_WINDOW_MODE.store(compact, Ordering::Relaxed);
 }
 
 #[tauri::command]
+fn set_walkthrough_session_active(active: bool) {
+    WALKTHROUGH_SESSION_ACTIVE.store(active, Ordering::Relaxed);
+    log::info!(target: "wt-layout", "set_walkthrough_session_active active={active}");
+}
+
+#[tauri::command]
+fn cancel_pending_window_state_saves(state: State<'_, AppState>) {
+    let bumped = state
+        .window_state_save_sequence
+        .fetch_add(1_000_000, Ordering::Relaxed)
+        + 1_000_000;
+    log::info!(
+        target: "wt-layout",
+        "cancel_pending_window_state_saves bumped seq to {bumped}"
+    );
+}
+
+#[tauri::command]
 fn persist_overlay_window_state(window: tauri::WebviewWindow) -> Result<(), String> {
-    persist_current_window_state(&window);
+    let mode = if COMPACT_WINDOW_MODE.load(Ordering::Relaxed) {
+        "compact"
+    } else {
+        "overlay"
+    };
+    log_window_frame("persist_overlay_window_state begin", &window, mode);
+    if COMPACT_WINDOW_MODE.load(Ordering::Relaxed) {
+        persist_compact_ball_state(&window);
+    } else {
+        persist_current_window_state(&window);
+    }
+    log_window_frame("persist_overlay_window_state end", &window, mode);
     Ok(())
 }
 
 fn schedule_window_state_save(window: tauri::WebviewWindow, save_sequence: Arc<AtomicU64>) {
     let sequence = save_sequence.fetch_add(1, Ordering::Relaxed) + 1;
+    log::info!(
+        target: "wt-layout",
+        "schedule_window_state_save queued seq={sequence} walkthrough_active={}",
+        WALKTHROUGH_SESSION_ACTIVE.load(Ordering::Relaxed)
+    );
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(350));
-        if save_sequence.load(Ordering::Relaxed) == sequence {
-            if COMPACT_WINDOW_MODE.load(Ordering::Relaxed) {
-                persist_compact_ball_state(&window);
-            } else {
-                persist_current_window_state(&window);
-            }
+        let latest = save_sequence.load(Ordering::Relaxed);
+        let walkthrough = !should_persist_window_geometry();
+        if latest != sequence {
+            log::info!(
+                target: "wt-layout",
+                "schedule_window_state_save skipped seq={sequence} latest={latest} (superseded)"
+            );
+            return;
+        }
+        if walkthrough {
+            log::info!(
+                target: "wt-layout",
+                "schedule_window_state_save skipped seq={sequence} (walkthrough active)"
+            );
+            return;
+        }
+        log::info!(
+            target: "wt-layout",
+            "schedule_window_state_save executing seq={sequence}"
+        );
+        if COMPACT_WINDOW_MODE.load(Ordering::Relaxed) {
+            persist_compact_ball_state(&window);
+        } else {
+            persist_current_window_state(&window);
         }
     });
 }
@@ -601,6 +758,7 @@ pub fn run_overlay() {
         AreaHints::default()
     });
     let profiles = Arc::new(Mutex::new(ProfilesStore::empty_for_init()));
+    let window_state_save_sequence = Arc::new(AtomicU64::new(0));
 
     tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -612,11 +770,16 @@ pub fn run_overlay() {
             collection_tasks: Mutex::new(CollectionTaskTracker::new(profiles)),
             process_monitor: Mutex::new(process_stats::ProcessMonitor::new()),
             overlay_hotkey: OverlayHotkeyManager::new(),
+            window_state_save_sequence: window_state_save_sequence.clone(),
         })
         .invoke_handler(tauri::generate_handler![
+            quit_application,
+            settings_file_exists,
             load_settings,
             save_settings,
             set_compact_window_mode,
+            set_walkthrough_session_active,
+            cancel_pending_window_state_saves,
             persist_overlay_window_state,
             save_compact_session,
             clear_compact_session,
@@ -650,9 +813,10 @@ pub fn run_overlay() {
             log::info!(target: "app", "setup started");
             let window = app.get_webview_window("main").expect("main window");
             apply_startup_window_state(&window);
+            window_state::ensure_main_window_visible(&window);
             start_alt_click_gate(window.clone());
             let window_for_close = window.clone();
-            let save_sequence = Arc::new(AtomicU64::new(0));
+            let save_sequence = app.state::<AppState>().window_state_save_sequence.clone();
             let save_sequence_for_events = save_sequence.clone();
             window.on_window_event(move |event| match event {
                 WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
@@ -662,9 +826,13 @@ pub fn run_overlay() {
                     );
                 }
                 WindowEvent::CloseRequested { api, .. } => {
-                    persist_current_window_state(&window_for_close);
+                    if COMPACT_WINDOW_MODE.load(Ordering::Relaxed) {
+                        persist_compact_ball_state(&window_for_close);
+                    } else {
+                        persist_current_window_state(&window_for_close);
+                    }
                     api.prevent_close();
-                    let _ = window_for_close.hide();
+                    window_for_close.app_handle().exit(0);
                 }
                 _ => {}
             });

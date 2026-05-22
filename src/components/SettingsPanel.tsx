@@ -25,6 +25,7 @@ interface Props {
   onClose: () => void;
   onProfileChange: (name: string) => Promise<void>;
   onProfileBuildChange: (buildFile: string) => Promise<void>;
+  onRestartWalkthrough?: () => void;
 }
 
 function isSettingsDirty(draft: AppSettings, saved: AppSettings) {
@@ -53,6 +54,7 @@ export function SettingsPanel({
   onClose,
   onProfileChange,
   onProfileBuildChange,
+  onRestartWalkthrough,
 }: Props) {
   const [draft, setDraft] = useState(settings);
   const [detectMsg, setDetectMsg] = useState<string | null>(null);
@@ -295,6 +297,13 @@ export function SettingsPanel({
         <p className="hint">
           提示：按住 Alt 才能點擊 overlay；**Alt+Ctrl+拖曳** 可移動視窗（浮球模式相同）；按住 Alt 拖右下角手柄可調整大小；鬆開 Alt 後視窗會穿透。
         </p>
+        {onRestartWalkthrough ? (
+          <div className="row">
+            <button type="button" className="ghost" onClick={onRestartWalkthrough}>
+              重新查看功能引導
+            </button>
+          </div>
+        ) : null}
         {error && <p className="error">{error}</p>}
       </div>
 

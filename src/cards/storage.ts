@@ -15,6 +15,16 @@ export function defaultCardPanelExpandToggles(): Record<CardPanelKey, boolean> {
   };
 }
 
+export function expandedCardPanelExpandToggles(): Record<CardPanelKey, boolean> {
+  return ALL_CARD_PANEL_KEYS.reduce<Record<CardPanelKey, boolean>>(
+    (next, panel) => {
+      next[panel] = true;
+      return next;
+    },
+    { ...defaultCardPanelExpandToggles() },
+  );
+}
+
 export function loadCardPanelExpandToggles(): Record<CardPanelKey, boolean> {
   const defaults = defaultCardPanelExpandToggles();
   try {

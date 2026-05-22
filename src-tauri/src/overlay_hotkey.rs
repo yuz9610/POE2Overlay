@@ -1,9 +1,10 @@
 use std::sync::Mutex;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
+use crate::settings::{self, WindowState};
 use crate::settings::{default_overlay_hotkey, AppSettings};
 
 fn emit_status(app: &AppHandle, status: &OverlayHotkeyStatus) {
@@ -25,6 +26,69 @@ pub struct OverlayHotkeyStatus {
     pub registered: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+struct HotkeyHiddenSnapshot {
+    compact: bool,
+    frame: WindowState,
+}
+
+static HOTKEY_HIDDEN_SNAPSHOT: Mutex<Option<HotkeyHiddenSnapshot>> = Mutex::new(None);
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlayHotkeyVisiblePayload {
+    pub compact: bool,
+}
+
+fn capture_hotkey_hidden_snapshot(window: &WebviewWindow) -> Option<HotkeyHiddenSnapshot> {
+    let frame = crate::current_window_state(window)?;
+    Some(HotkeyHiddenSnapshot {
+        compact: crate::is_compact_window_mode(),
+        frame,
+    })
+}
+
+fn persist_hotkey_hidden_snapshot(snapshot: &HotkeyHiddenSnapshot) {
+    if snapshot.compact {
+        let Ok(mut settings) = settings::load() else {
+            return;
+        };
+        settings.compact_mode = true;
+        settings.compact_ball_state = Some(snapshot.frame.clone());
+        let _ = settings::save(&settings);
+        return;
+    }
+
+    let _ = settings::save_window_state(snapshot.frame.clone());
+}
+
+fn restore_hotkey_hidden_snapshot(window: &WebviewWindow, snapshot: &HotkeyHiddenSnapshot) {
+    let source = if snapshot.compact {
+        "hotkey-show-compact"
+    } else {
+        "hotkey-show-overlay"
+    };
+    crate::window_state::apply_window_frame(window, snapshot.frame.clone(), source);
+    crate::set_compact_window_mode(snapshot.compact);
+}
+
+fn load_hotkey_hidden_snapshot_from_settings() -> Option<HotkeyHiddenSnapshot> {
+    let settings = settings::load().ok()?;
+    if settings.compact_mode {
+        let frame = settings.compact_ball_state?;
+        return Some(HotkeyHiddenSnapshot {
+            compact: true,
+            frame,
+        });
+    }
+
+    let frame = settings.window_state?;
+    Some(HotkeyHiddenSnapshot {
+        compact: false,
+        frame,
+    })
 }
 
 pub struct OverlayHotkeyManager {
@@ -121,7 +185,7 @@ impl OverlayHotkeyManager {
     }
 
     pub fn retry(&self, app: &AppHandle) -> OverlayHotkeyStatus {
-        let settings = crate::settings::load().unwrap_or_default();
+        let settings = settings::load().unwrap_or_default();
         self.apply(app, &settings)
     }
 
@@ -152,13 +216,63 @@ pub fn toggle_overlay(app: &AppHandle) {
 
     let visible = window.is_visible().unwrap_or(true);
     if visible {
-        crate::persist_current_window_state(&window);
+        let Some(snapshot) = capture_hotkey_hidden_snapshot(&window) else {
+            log::warn!(
+                target: "overlay_hotkey",
+                "hide skipped snapshot: invalid current window frame"
+            );
+            let _ = window.hide();
+            return;
+        };
+
+        persist_hotkey_hidden_snapshot(&snapshot);
+        if let Ok(mut hidden) = HOTKEY_HIDDEN_SNAPSHOT.lock() {
+            *hidden = Some(snapshot.clone());
+        }
+
+        log::info!(
+            target: "overlay_hotkey",
+            "overlay hidden compact={} x={} y={} w={} h={}",
+            snapshot.compact,
+            snapshot.frame.x,
+            snapshot.frame.y,
+            snapshot.frame.width,
+            snapshot.frame.height
+        );
         let _ = window.hide();
-        log::debug!(target: "overlay_hotkey", "toggle hide");
         return;
     }
 
+    let snapshot = HOTKEY_HIDDEN_SNAPSHOT
+        .lock()
+        .ok()
+        .and_then(|mut hidden| hidden.take())
+        .or_else(load_hotkey_hidden_snapshot_from_settings);
+
+    let Some(snapshot) = snapshot else {
+        crate::show_main_window(app);
+        log::warn!(
+            target: "overlay_hotkey",
+            "overlay shown without snapshot; using current frame"
+        );
+        return;
+    };
+
+    restore_hotkey_hidden_snapshot(&window, &snapshot);
     crate::show_main_window(app);
-    let _ = app.emit("overlay-hotkey-show", ());
-    log::debug!(target: "overlay_hotkey", "toggle show");
+    let _ = app.emit(
+        "overlay-hotkey-visible",
+        OverlayHotkeyVisiblePayload {
+            compact: snapshot.compact,
+        },
+    );
+    log::info!(
+        target: "overlay_hotkey",
+        "overlay shown compact={} x={} y={} w={} h={}",
+        snapshot.compact,
+        snapshot.frame.x,
+        snapshot.frame.y,
+        snapshot.frame.width,
+        snapshot.frame.height
+    );
 }

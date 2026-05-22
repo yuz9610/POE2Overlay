@@ -8,6 +8,7 @@ import {
   loadFlaskReminders,
   loadGemReminders,
   loadSettings,
+  settingsFileExists,
   onAreaChanged,
   onBuildChanged,
   onBuildFilesChanged,
@@ -93,6 +94,7 @@ export function useOverlayData() {
   const [overlayHotkeyStatus, setOverlayHotkeyStatus] =
     useState<OverlayHotkeyStatus | null>(null);
   const [hotkeyConflictDismissed, setHotkeyConflictDismissed] = useState(false);
+  const [settingsFileMissing, setSettingsFileMissing] = useState(false);
   const [collectionTasksRevision, setCollectionTasksRevision] = useState(0);
   const processStats = useDevProcessStats(settings.devMode);
   const syncAreaCompletions = useCollectionTaskSync(setLastArea);
@@ -167,8 +169,14 @@ export function useOverlayData() {
   useEffect(() => {
     void (async () => {
       try {
-        const [loadedSettings, loadedCharacter, loadedProfiles] =
-          await Promise.all([loadSettings(), loadCharacter(), listProfiles()]);
+        const [settingsFilePresent, loadedSettings, loadedCharacter, loadedProfiles] =
+          await Promise.all([
+            settingsFileExists(),
+            loadSettings(),
+            loadCharacter(),
+            listProfiles(),
+          ]);
+        setSettingsFileMissing(!settingsFilePresent);
         const [builds, loadedFlaskReminders, loadedGemReminders] =
           await Promise.all([
             listBuildFiles(),
@@ -205,7 +213,7 @@ export function useOverlayData() {
           // hotkey status optional at bootstrap
         }
         bootstrapDoneRef.current = true;
-        if (nextSettings.clientTxtPath) {
+        if (settingsFilePresent && nextSettings.clientTxtPath) {
           try {
             const initialArea = await startWatcher(
               nextSettings.clientTxtPath,
@@ -395,6 +403,7 @@ export function useOverlayData() {
     };
     try {
       await saveAppSettings(normalized);
+      setSettingsFileMissing(false);
       setBuildFiles(await listBuildFiles());
       setSettings(normalized);
       try {
@@ -495,5 +504,6 @@ export function useOverlayData() {
     dismissHotkeyConflict,
     saveOverlayHotkeySettings,
     saveSettings,
+    settingsFileMissing,
   };
 }

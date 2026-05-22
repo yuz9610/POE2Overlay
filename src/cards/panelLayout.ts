@@ -2,6 +2,44 @@ import type { CardPanelKey, CardPanelFitMode } from "./types";
 import { defaultCardPanelExpandToggles } from "./storage";
 
 export const CARD_PANEL_MIN_HEIGHT = 78;
+const PANEL_RESIZER_HEIGHT = 10;
+
+export function cardPanelDesiredHeight(
+  panel: CardPanelKey,
+  desiredHeights: Record<CardPanelKey, number>,
+) {
+  return Math.max(CARD_PANEL_MIN_HEIGHT, desiredHeights[panel] ?? CARD_PANEL_MIN_HEIGHT);
+}
+
+export function buildNaturalWalkthroughPanelHeights(
+  stack: HTMLElement,
+  expandedPanels: CardPanelKey[],
+  fallback: Record<CardPanelKey, number>,
+): Record<CardPanelKey, number> {
+  const desired = measureDesiredCardPanelHeights(stack, expandedPanels, fallback);
+  const next = { ...fallback };
+  for (const panel of expandedPanels) {
+    next[panel] = cardPanelDesiredHeight(panel, desired);
+  }
+  return next;
+}
+
+/** 依卡片內容自然高度加總（不受當前視窗高度壓縮）。 */
+export function measureWalkthroughStackNaturalHeight(stack: HTMLElement): number {
+  let total = 0;
+
+  stack.querySelectorAll<HTMLElement>(".resizable-panel--auto").forEach((panel) => {
+    total += Math.ceil(panel.getBoundingClientRect().height);
+  });
+
+  stack.querySelectorAll<HTMLElement>("[data-panel-key]").forEach((panel) => {
+    total += measureCardPanelNaturalHeight(panel);
+  });
+
+  total += stack.querySelectorAll(".panel-resizer").length * PANEL_RESIZER_HEIGHT;
+
+  return total;
+}
 
 function measureCardPanelNaturalHeight(panelEl: HTMLElement): number {
   const content = panelEl.firstElementChild as HTMLElement | null;
@@ -118,13 +156,6 @@ function distributeByHeadroom(
     remaining: extra - allocated,
     changed,
   };
-}
-
-function cardPanelDesiredHeight(
-  panel: CardPanelKey,
-  desiredHeights: Record<CardPanelKey, number>,
-) {
-  return Math.max(CARD_PANEL_MIN_HEIGHT, desiredHeights[panel] ?? CARD_PANEL_MIN_HEIGHT);
 }
 
 function shrinkPanelOverflow(
