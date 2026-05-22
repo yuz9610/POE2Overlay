@@ -12,7 +12,7 @@
     "format": "npm run format:text && npm run format:rust",
     "check:format": "npm run check:encoding && cargo fmt --manifest-path src-tauri/Cargo.toml -- --check",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "node scripts/dev/tauri-cli.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.5.0",

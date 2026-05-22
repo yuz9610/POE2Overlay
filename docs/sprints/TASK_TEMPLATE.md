@@ -131,7 +131,10 @@ Acceptance 通過後確認：
 - 暫時性 diagnostic log 已適當清理。
 - `SPRINTS.md` 的 Task List 狀態已更新為 `Done`。
 - 本文件 `Status` 已更新為 `Done`。
-- 已建立 git commit；first line 使用 [PROJECT_WORKFLOW.md § Commit Message](../PROJECT_WORKFLOW.md#commit-message) 的 Step 5 pattern：`Ixxx Item Name Ixxx-yy Accept task`。
+- 已建立 git commit；格式見 [PROJECT_WORKFLOW.md § Commit Message](../PROJECT_WORKFLOW.md#commit-message)：
+  - First line：`Ixxx Item Name Ixxx-yy Accept task`
+  - Body：Step 5、Updated files、Acceptance summary（含 log 清理）
+  - Trailer：`Co-authored-by: CursorAgent` 或 `Co-authored-by: CodexAgent`
 
 ## 決策記錄
 

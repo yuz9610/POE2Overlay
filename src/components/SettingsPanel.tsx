@@ -72,22 +72,6 @@ export function SettingsPanel({
     onClose();
   }, [dirty, onClose]);
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "F10") {
-        return;
-      }
-      event.preventDefault();
-      if (confirmOpen) {
-        setConfirmOpen(false);
-        return;
-      }
-      requestClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [confirmOpen, requestClose]);
-
   const detectPath = async () => {
     setDetectMsg(null);
     try {

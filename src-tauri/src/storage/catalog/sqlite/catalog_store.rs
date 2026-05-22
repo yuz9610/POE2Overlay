@@ -1,4 +1,4 @@
-//! SQLite backend for skills, item bases, and modifiers (`catalog-sqlite` feature).
+//! SQLite backend for skills, item bases, and modifiers.
 
 use std::fs;
 use std::time::SystemTime;

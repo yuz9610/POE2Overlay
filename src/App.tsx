@@ -78,17 +78,6 @@ export default function App() {
   );
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "F10") {
-        event.preventDefault();
-        setSettingsOpen((open) => (open ? open : true));
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  useEffect(() => {
     const log = devLogRef.current;
     if (log) {
       log.scrollTop = log.scrollHeight;

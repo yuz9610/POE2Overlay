@@ -1,11 +1,22 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 const host = process.env.TAURI_DEV_HOST;
+const repoRoot = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(repoRoot, "index.html"),
+        bdManager: path.resolve(repoRoot, "bd-manager.html"),
+      },
+    },
+  },
   server: {
     port: 1420,
     strictPort: true,

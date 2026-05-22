@@ -512,6 +512,40 @@ Initial commit 或純人工 commit 不需要 co-author trailer。
 
 此 trailer 只作為本專案內的協作標記，不期待 GitHub 自動 attribution。若要使用 GitHub attribution，請改用標準 `Co-authored-by: Name <email>` 格式。
 
+### Agent commit checklist（Step 5 / workflow 文件 commit）
+
+Agent 建立 commit 前必須逐項確認：
+
+1. **第一行**符合上表 pattern（Step 5：`Ixxx Item Name Ixxx-yy Accept task`；Item 名稱取自 `SPRINTS.md` Above The Line Items）。
+2. **Body**含 workflow step、主要寫回文件、Step 5 驗收摘要（含 diagnostic log 是否已清理）。
+3. **最後一行**為 `Co-authored-by: CursorAgent`（Cursor）或 `Co-authored-by: CodexAgent`（Codex）；**不可省略**。
+4. 使用 **UTF-8 無 BOM** 的 message 檔或腳本，勿在 PowerShell 一行命令內嵌入含 `<` 的 GitHub 標準 trailer（Cursor Shell 自動注入會導致解析失敗）。
+
+Step 5 完整範例（對齊 repo 既有 Accept commit，如 `I008-02`）：
+
+```text
+I002 BD 管理 I002-02 Accept task
+
+Step 5 Accept: PoE2 BD Manager second exe, dev dual startup, release dual build,
+and portable suite packaging. Sync ARCHITECTURE and README; trim diagnostic logs;
+mark task Done.
+
+Co-authored-by: CursorAgent
+```
+
+Body 用一段或數段 prose 涵蓋上列三點即可；**不要**自創 `Updated:` / `Acceptance:` 等英文標籤行（除非人類另有要求）。
+
+### Windows / Cursor agent 建議 commit 方式
+
+在 Windows 上，**不要**依賴 Cursor Shell 對 `git commit` 自動附加 `Co-authored-by: Cursor <email>`（PowerShell 會因 `<` 失敗）。建議：
+
+```pwsh
+# 1. 寫入 UTF-8 無 BOM message 檔（含 Co-authored-by: CursorAgent）
+# 2. 提交
+git commit -F .git-commit-msg.txt
+# 3. 刪除暫存 message 檔
+```
+
 ## 狀態回填
 
 Task execution 完成後：

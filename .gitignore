@@ -17,8 +17,11 @@ data/settings.json
 data/profile/*
 !data/profile/.gitkeep
 
-# Generated from catalog JSON (catalog-sqlite): areas, skills, item bases, modifiers
+# Generated from catalog JSON: areas, skills, item bases, modifiers
 data/catalog.db
 
 # Runtime application logs (see src-tauri/src/app_log.rs)
 logs/*.log
+
+# Local git commit message drafts (agent Step 5; see PROJECT_WORKFLOW.md)
+.git-commit-msg.txt

@@ -103,7 +103,7 @@ Execute task：
 Accept task：
 
 ```text
-驗收 task I008-02。使用預設 Step 5 prompt，先輸出 acceptance review，不要直接標 Done 或 commit。我確認 Accept 後再清理暫時性 log、更新狀態並 commit（Step 5 pattern）。
+驗收 task I008-02。使用預設 Step 5 prompt，先輸出 acceptance review，不要直接標 Done 或 commit。我確認 Accept 後再清理暫時性 log、更新狀態並 commit（Step 5 pattern：first line + body + Co-authored-by: CursorAgent；Windows 用 git commit -F）。
 ```
 
 Sprint summary：

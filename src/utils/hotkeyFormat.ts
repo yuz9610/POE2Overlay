@@ -5,9 +5,6 @@ export function keyboardEventToShortcut(event: KeyboardEvent): string | null {
   if (MODIFIER_KEYS.has(event.key)) {
     return null;
   }
-  if (event.key === "F10") {
-    return null;
-  }
 
   const parts: string[] = [];
   if (event.ctrlKey) {

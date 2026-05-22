@@ -6,7 +6,7 @@
 |------|------|
 | Parent item | I002 BD 管理 |
 | Sprint | Sprint 2 |
-| Status | In progress |
+| Status | Done |
 | Dependencies | I002-01 |
 
 ## 需求
@@ -59,22 +59,66 @@ I002 要建立獨立 **PoE2 BD Manager** 第二 exe，用一般桌面視窗瀏�
 
 [I002-01 BD 管理資訊架構](../Sprint%201/I002-01-bd-management-ia.md) 已完成：已定案 BD Manager 為獨立第二 exe、一般視窗、列表與詳情／編輯 IA；Overlay 對 build JSON 只讀。
 
-## 實作要點
+## 實作計劃（階段 A，已確認）
 
-- 優先維持 I002-01 決策：雙 exe，而不是單 binary 多 window。
-- BD Manager shell 只需要可啟動、可辨識與可供後續列表頁掛載。
-- 若 Tauri dev / build 配置有多種可行方案，先在執行計劃中明確提出選擇，經確認後再實作。
+1. **Rust 雙 binary**：`Cargo.toml` 兩個 `[[bin]]`；`main.rs` → `run_overlay()`；新增 `bd_manager_main.rs` → `run_bd_manager()`；`app_log::init_for(BdManager)` → `logs/bd_manager.log`。
+2. **Tauri 配置**：`tauri.bd-manager.conf.json`（960×640、一般視窗）；`capabilities/bd-manager.json`；Overlay `tauri.conf.json` 限定 `capabilities: ["default"]`。
+3. **前端**：`bd-manager.html` + `src-bd-manager/` 最小 shell；Vite 雙入口；共用 `src/api/tauri.ts`。
+4. **Dev 編排**：`scripts/dev/tauri-cli.mjs`（`npm run tauri` 入口）；`tauri-dev-dual.mjs` 先 Vite 再雙 `--no-dev-server` tauri dev。
+5. **Build**：`scripts/build/tauri-build-dual.mjs`；`npm run tauri -- build` 預設產出雙 exe；更新 `build_portable_zip.ps1` → `PoE2-Overlay-Suite-<version>-win64`。
+6. **文檔**：`ARCHITECTURE.md` 七層目錄地圖；`README.md` dev／打包說明。
 
 ## 決策記錄
 
 | 日期 | 決策 | 理由 |
 |------|------|------|
-| YYYY-MM-DD | ... | ... |
+| 2026-05-21 | Dev 編排用 Node script（`scripts/dev/`），不加 npm 依賴 | 一鍵 `tauri dev` 協調 Vite + 雙 Tauri，避免 port 衝突 |
+| 2026-05-21 | 前端 `bd-manager.html` + `src-bd-manager/`；共用 `src/api/`、`types.ts` | 符合 I002-01 IA，Overlay 與 Manager UI 分離 |
+| 2026-05-21 | BD Manager 視窗 960×640 | 人類確認 |
+| 2026-05-21 | Log 檔 `logs/bd_manager.log`（與 overlay.log 同目錄） | 人類確認 |
+| 2026-05-21 | `npm run tauri -- build` 預設雙 exe；便攜包含兩 exe | 人類確認 |
+| 2026-05-21 | 便攜包目錄命名 `PoE2-Overlay-Suite-<version>-win64` | 反映雙 app 產物 |
 
 ## 成果
 
-完成後回填：
+### 主要改動
 
-- 主要改動
-- 驗證結果
-- 後續注意事項
+- **Rust**：`run_overlay()` / `run_bd_manager()`；BD Manager 僅註冊 `list_build_files`、`load_build_info`；`app_log::AppLogKind::BdManager`。
+- **Tauri**：`tauri.bd-manager.conf.json`、`capabilities/bd-manager.json`。
+- **前端**：`bd-manager.html`、`src-bd-manager/` shell（mount 時列出 build 檔數量）。
+- **腳本**：`scripts/dev/tauri-cli.mjs`、`tauri-dev-dual.mjs`；`scripts/build/tauri-build-dual.mjs`；`build_portable_zip.ps1` 雙 exe。
+- **文檔**：`ARCHITECTURE.md` 目錄七層劃分與 dev/build 說明；`README.md` 本地執行與打包。
+
+### Diagnostic logging（驗收時觀察）
+
+| 位置 | 關鍵字 / target | 觀察方式 |
+|------|-----------------|----------|
+| Rust BD Manager 啟動 | `target: bd_manager`、`startup data_dir=` | `$env:POE2OVERLAY_LOG='debug'; npm.cmd run tauri -- dev`，查看 `logs/bd_manager.log` |
+| Rust setup | `bd_manager setup complete` | 同上 |
+| 前端 shell | `[bd-manager] mounted, build files:` | BD Manager 視窗 DevTools Console |
+
+驗收 Accept 後依 workflow 清理上述 diagnostic log（已完成）。
+
+### 驗證結果
+
+| 命令 | 結果 |
+|------|------|
+| `npm.cmd run check:encoding` | OK（197 files） |
+| `npm.cmd run check:format` | OK |
+| `npm.cmd run build` | OK（`dist/index.html` + `dist/bd-manager.html`） |
+| `cargo check` | OK（雙 binary） |
+| `cargo clippy -- -D warnings` | OK |
+| 手動 `tauri dev` 同啟 | 通過（Step 5 驗收） |
+| 手動打包 portable | 通過（雙 exe 視窗／入口正確） |
+
+### Step 5 驗收（2026-05-21）
+
+- **Accept**；功能、dev 同啟、打包、目錄結構（以 ARCHITECTURE § 目录地图为准）均 OK。
+- Diagnostic log 已清理：`lib.rs` build 列表 `debug`、前端 `console.debug`。
+- 目錄结构：`src-bd-manager/`、`scripts/dev/`、`scripts/build/` 等已按 task 落地；共用 IPC 仍在 `src/api/`（未另建 `src/shared/`）。
+
+### 後續注意事項
+
+- I002-03 在 `src-bd-manager/` 實作列表 UI；可擴充 `run_bd_manager()` 註冊的 IPC。
+- BD Manager 目前不跑 `build_watcher`；I002-04 存檔後 Overlay 仍靠既有 watcher 重載。
+- `USER_GUIDE.md` 待 Manager 有玩家可見功能後再寫。

@@ -15,7 +15,6 @@ pub enum StorageError {
         resource: String,
         timeout_secs: u64,
     },
-    #[cfg(feature = "catalog-sqlite")]
     Sqlite(rusqlite::Error),
 }
 
@@ -36,7 +35,6 @@ impl fmt::Display for StorageError {
                 resource,
                 timeout_secs,
             } => write!(f, "{resource} timed out after {timeout_secs}s"),
-            #[cfg(feature = "catalog-sqlite")]
             StorageError::Sqlite(error) => write!(f, "sqlite error: {error}"),
         }
     }
@@ -47,6 +45,7 @@ impl std::error::Error for StorageError {
         match self {
             StorageError::Io(error) => Some(error),
             StorageError::Json(error) => Some(error),
+            StorageError::Sqlite(error) => Some(error),
             _ => None,
         }
     }
@@ -64,7 +63,6 @@ impl From<serde_json::Error> for StorageError {
     }
 }
 
-#[cfg(feature = "catalog-sqlite")]
 impl From<rusqlite::Error> for StorageError {
     fn from(error: rusqlite::Error) -> Self {
         StorageError::Sqlite(error)

@@ -506,7 +506,7 @@ fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
+pub fn run_overlay() {
     if let Err(message) = paths::init_data_dir() {
         eprintln!("{message}");
         std::process::exit(1);
@@ -650,6 +650,34 @@ pub fn run() {
             log::info!(target: "app", "setup complete");
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(tauri::generate_context!("tauri.conf.json"))
         .expect("error while running tauri application");
+}
+
+pub fn run_bd_manager() {
+    if let Err(message) = paths::init_data_dir() {
+        eprintln!("{message}");
+        std::process::exit(1);
+    }
+
+    if let Err(error) = app_log::init_for(app_log::AppLogKind::BdManager, false) {
+        eprintln!("failed to initialize logging: {error}");
+    }
+
+    let build_files = load_build_files();
+    log::info!(
+        target: "bd_manager",
+        "startup data_dir={} build_files={}",
+        paths::data_dir().display(),
+        build_files.len()
+    );
+
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![list_build_files, load_build_info,])
+        .setup(|_app| {
+            log::info!(target: "bd_manager", "setup complete");
+            Ok(())
+        })
+        .run(tauri::generate_context!("tauri.bd-manager.conf.json"))
+        .expect("error while running BD Manager");
 }

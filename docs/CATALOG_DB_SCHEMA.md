@@ -3,7 +3,7 @@
 **DDL 單一真相來源**：[`src-tauri/src/storage/catalog/sqlite/schema.sql`](../src-tauri/src/storage/catalog/sqlite/schema.sql)  
 **目前版本**：**v2**（正規化 gems / item bases / modifiers；v1 的 `catalog_documents` JSON blob 已移除）
 
-啟用：`--features catalog-sqlite`。啟用與驗證流程見 [CATALOG_SQLITE.md](./CATALOG_SQLITE.md)。
+Catalog 由 SQLite（`data/catalog.db`）提供；匯入與驗證見 [CATALOG_SQLITE.md](./CATALOG_SQLITE.md)。
 
 | 項目 | 說明 |
 |------|------|
@@ -181,7 +181,7 @@ v1 → v2：Rust [`migrate.rs`](../src-tauri/src/storage/catalog/sqlite/migrate.
 - `idx_item_bases_group_norm` — `(group_name, category_norm)`
 - `idx_item_bases_group_level` — `(group_name, requirement_level)`
 
-裝備推薦（`catalog-sqlite`）：[`equipment_query.rs`](../src-tauri/src/storage/catalog/sqlite/equipment_query.rs) 依 `group` + `name IN (basePool)` 查詢，category 比對在 Rust（[`category_norm.rs`](../src-tauri/src/storage/catalog/category_norm.rs)）。
+裝備推薦：[`equipment_query.rs`](../src-tauri/src/storage/catalog/sqlite/equipment_query.rs) 依 `group` + `name IN (basePool)` 查詢，category 比對在 Rust（[`category_norm.rs`](../src-tauri/src/storage/catalog/category_norm.rs)）。
 
 ---
 
@@ -279,7 +279,7 @@ sqlite3 .\data\catalog.db "SELECT level, life_flask FROM flask_reminders LIMIT 5
 sqlite3 .\data\catalog.db "SELECT req_level, skill_level, message FROM gem_reminders LIMIT 5;"
 ```
 
-舊 v1 DB：刪除 `data/catalog.db` 後以 `--features catalog-sqlite` 重啟，或依賴自動 migration + JSON re-import。
+舊 v1 DB：刪除 `data/catalog.db` 後重啟 app，或依賴自動 migration + JSON re-import。
 
 ---
 
@@ -288,4 +288,4 @@ sqlite3 .\data\catalog.db "SELECT req_level, skill_level, message FROM gem_remin
 1. 改 `schema.sql` + `migrate.rs`
 2. **更新本文件**
 3. 更新 migration 指南
-4. `npm.cmd run check:encoding`，並以 `--features catalog-sqlite` 啟動驗證
+4. `npm.cmd run check:encoding`，並啟動 app 驗證

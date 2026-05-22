@@ -21,25 +21,35 @@ function Get-TauriVersion {
 }
 
 $version = Get-TauriVersion
-$productSlug = "PoE2-Area-Overlay-$version-win64"
-$exeSource = Join-Path $RepoRoot "src-tauri\target\release\poe2-area-overlay.exe"
+$productSlug = "PoE2-Overlay-Suite-$version-win64"
+$overlayExeSource = Join-Path $RepoRoot "src-tauri\target\release\poe2-area-overlay.exe"
+$managerExeSource = Join-Path $RepoRoot "src-tauri\target\release\poe2-bd-manager.exe"
 $stageRoot = Join-Path $RepoRoot $OutputRoot
 $stageDir = Join-Path $stageRoot $productSlug
 $zipPath = Join-Path $stageRoot "$productSlug.zip"
 
 if (-not $SkipBuild) {
-    Write-Host "Running release build (npm run tauri -- build)..."
+    Write-Host "Running dual release build (npm run tauri -- build)..."
     npm.cmd run tauri -- build
     if ($LASTEXITCODE -ne 0) {
         throw "Tauri build failed with exit code $LASTEXITCODE"
     }
 }
 
-if (-not (Test-Path -LiteralPath $exeSource)) {
+if (-not (Test-Path -LiteralPath $overlayExeSource)) {
     throw @"
-Release exe not found:
-  $exeSource
+Release overlay exe not found:
+  $overlayExeSource
 Close any running overlay, then rerun without -SkipBuild, or run:
+  npm.cmd run tauri -- build
+"@
+}
+
+if (-not (Test-Path -LiteralPath $managerExeSource)) {
+    throw @"
+Release BD Manager exe not found:
+  $managerExeSource
+Close any running BD Manager, then rerun without -SkipBuild, or run:
   npm.cmd run tauri -- build
 "@
 }
@@ -50,7 +60,8 @@ if (Test-Path -LiteralPath $stageDir) {
 }
 New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
 
-Copy-Item -LiteralPath $exeSource -Destination (Join-Path $stageDir "poe2-area-overlay.exe")
+Copy-Item -LiteralPath $overlayExeSource -Destination (Join-Path $stageDir "poe2-area-overlay.exe")
+Copy-Item -LiteralPath $managerExeSource -Destination (Join-Path $stageDir "poe2-bd-manager.exe")
 
 $dataDest = Join-Path $stageDir "data"
 New-Item -ItemType Directory -Force -Path $dataDest | Out-Null
@@ -72,14 +83,23 @@ New-Item -ItemType Directory -Force -Path (Join-Path $stageDir "logs") | Out-Nul
 
 $readmePath = Join-Path $stageDir "README.txt"
 @(
-    "PoE2 Area Overlay $version (Windows x64, portable)"
+    "PoE2 Overlay Suite $version (Windows x64, portable)"
     ""
-    "1. Enable game logging: Settings > Interface > Write log file"
-    "2. Run poe2-area-overlay.exe"
-    "3. Press F10, detect or set Client.txt path, save"
+    "Includes:"
+    "  poe2-area-overlay.exe  - in-game transparent overlay (reads Client.txt)"
+    "  poe2-bd-manager.exe    - desktop app to browse/edit data/build/*.json (WIP UI)"
+    ""
+    "Overlay:"
+    "  1. Enable game logging: Settings > Interface > Write log file"
+    "  2. Run poe2-area-overlay.exe"
+    "  3. Click the gear button (hold Alt if the overlay ignores the mouse), detect or set Client.txt path, save"
+    ""
+    "BD Manager:"
+    "  1. Run poe2-bd-manager.exe (shares the data/ folder beside the exes)"
     ""
     "Full guide (online): docs/USER_GUIDE.md in the source repository."
     "User settings are stored in data/settings.json (created on first save)."
+    "App logs: logs/overlay.log and logs/bd_manager.log"
 ) | Set-Content -LiteralPath $readmePath -Encoding utf8
 
 if (Test-Path -LiteralPath $zipPath) {
@@ -98,3 +118,4 @@ Write-Host ""
 Write-Host "Local test:"
 Write-Host "  cd `"$stageDir`""
 Write-Host "  .\poe2-area-overlay.exe"
+Write-Host "  .\poe2-bd-manager.exe"

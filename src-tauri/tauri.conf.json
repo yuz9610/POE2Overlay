@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "com.poe2.area-overlay",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "",
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "npm run build",
     "frontendDist": "../dist"
@@ -14,6 +14,7 @@
       {
         "label": "main",
         "title": "PoE2 Area Overlay",
+        "url": "index.html",
         "width": 420,
         "height": 340,
         "x": 40,
@@ -27,7 +28,8 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "capabilities": ["default"]
     }
   },
   "bundle": {

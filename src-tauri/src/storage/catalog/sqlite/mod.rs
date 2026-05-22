@@ -1,4 +1,4 @@
-//! SQLite backend for catalog data (`catalog-sqlite` feature).
+//! SQLite backend for catalog data.
 
 mod catalog_store;
 mod db;

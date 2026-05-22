@@ -9,6 +9,14 @@ edition = "2021"
 name = "poe2_area_overlay_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[[bin]]
+name = "poe2-area-overlay"
+path = "src/main.rs"
+
+[[bin]]
+name = "poe2-bd-manager"
+path = "src/bd_manager_main.rs"
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -22,11 +30,7 @@ chrono = "0.4"
 sysinfo = "0.33"
 notify = "6.1"
 log = "0.4"
-rusqlite = { version = "0.32", features = ["bundled"], optional = true }
-
-[features]
-default = []
-catalog-sqlite = ["rusqlite"]
+rusqlite = { version = "0.32", features = ["bundled"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_UI_Input_KeyboardAndMouse"] }

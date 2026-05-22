@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "PoE2 BD Manager",
+  "version": "0.1.0",
+  "identifier": "com.poe2.bd-manager",
+  "build": {
+    "beforeDevCommand": "",
+    "devUrl": "http://localhost:1420/bd-manager.html",
+    "beforeBuildCommand": "",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "PoE2 BD Manager",
+        "url": "bd-manager.html",
+        "width": 960,
+        "height": 640,
+        "transparent": false,
+        "decorations": true,
+        "alwaysOnTop": false,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null,
+      "capabilities": ["bd-manager"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": ["icons/icon.ico"],
+    "targets": "all"
+  }
+}

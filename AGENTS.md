@@ -44,6 +44,8 @@ Tauri 2 桌面：**PoE2 Area Overlay**（Rust 讀 `Client.txt` → 區域／BD �
 
 **Task commit 與 log**：Step 4 不 commit；Step 5 `Accept` 且人類確認後才 commit（含程式、文檔、`Done`、暫時性 log 清理）。Execute 期間加 diagnostic log；Accept 後清理。見 `PROJECT_WORKFLOW.md` § Diagnostic logging、§ Commit Message。
 
+**Commit message（agent 必做）**：Step 5 第一行 `Ixxx Item Name Ixxx-yy Accept task`；body 用 prose 涵蓋 step、主要文件、驗收與 log 清理（見 `I008-02` 等既有 commit）；**最後一行** `Co-authored-by: CursorAgent`（不可省略）。Windows 用 `git commit -F` 寫 UTF-8 無 BOM message 檔，勿依賴 Shell 自動注入含 `<email>` 的 trailer。
+
 **Sprint planning（Step 3）**：確認後寫入 `SPRINTS.md` **Current Sprint**（`Planned`，不用 `Next Sprint`）；格式見 `docs/SPRINTS.md` § Sprint 區塊格式。
 
 | 使用者短命令 | 使用 prompt |

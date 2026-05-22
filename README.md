@@ -40,7 +40,7 @@ npm.cmd install
 npm.cmd run tauri -- dev
 ```
 
-> **I002-02 完成後**：`tauri dev` 會同時啟動 **Overlay** 與 **PoE2 BD Manager**；兩者共用 repo 下 `data/`。詳見 [I002-01 BD 管理 IA](docs/sprints/Sprint%201/I002-01-bd-management-ia.md)。
+`tauri dev` 會同時啟動 **Overlay** 與 **PoE2 BD Manager**（共用 repo 下 `data/`）。架構見 [ARCHITECTURE.md](docs/ARCHITECTURE.md) § 雙應用架構；IA 見 [I002-01](docs/sprints/Sprint%201/I002-01-bd-management-ia.md)。
 
 > 請在 **pwsh** 終端執行。Windows 建議使用 `npm.cmd`，避免直接用 PowerShell 的 `npm` shim。
 
@@ -123,7 +123,7 @@ npm.cmd install
 pwsh -File scripts/build_portable_zip.ps1
 ```
 
-腳本會執行 `npm run tauri -- build`，並在 `release/` 產生含 `poe2-area-overlay.exe` 與完整 `data/` 的資料夾與 `.zip`（不含本機 `settings.json`、`profile/*.json`）。
+腳本會執行 `npm run tauri -- build`（產出 **兩個 exe**），並在 `release/` 產生含 `poe2-area-overlay.exe`、`poe2-bd-manager.exe` 與完整 `data/` 的資料夾與 `.zip`（不含本機 `settings.json`、`profile/*.json`）。
 
 若 exe 已編譯過，可跳過 build：
 
@@ -131,7 +131,7 @@ pwsh -File scripts/build_portable_zip.ps1
 pwsh -File scripts/build_portable_zip.ps1 -SkipBuild
 ```
 
-本地测试：解压或进入 `release/PoE2-Area-Overlay-<version>-win64/`，执行 `poe2-area-overlay.exe`。
+本地测试：解压或进入 `release/PoE2-Overlay-Suite-<version>-win64/`，执行 `poe2-area-overlay.exe` 或 `poe2-bd-manager.exe`。
 
 ### 僅 Tauri 安裝包
 
@@ -139,7 +139,7 @@ pwsh -File scripts/build_portable_zip.ps1 -SkipBuild
 npm.cmd run tauri -- build
 ```
 
-MSI/NSIS 在 `src-tauri/target/release/bundle/`。目前 installer **不會**自帶 `data/`，需自行將 `data/` 放在 exe 同級，或改用上方 Portable ZIP。
+產物：`src-tauri/target/release/poe2-area-overlay.exe`、`poe2-bd-manager.exe`；MSI/NSIS 在 `src-tauri/target/release/bundle/`（各 app 各一份）。Installer **不會**自帶 `data/`，需自行將 `data/` 放在 exe 同級，或改用上方 Portable ZIP。
 
 ## 授權
 

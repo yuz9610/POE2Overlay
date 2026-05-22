@@ -220,7 +220,7 @@ Sprint 1 後，本專案明確把「做完 task」與「驗收通過」拆成兩
 
 | 範圍 | 做法 |
 |------|------|
-| Catalog 靜態資料 | `CatalogStore` / `CatalogResource`，可由 JSON 或 `catalog-sqlite` 提供 |
+| Catalog 靜態資料 | `CatalogStore` / `CatalogResource` → `data/catalog.db`（由 JSON 匯入） |
 | Areas + season rewards | `read_areas_catalog()` 統一合併讀取 |
 | 使用者資料 | `settings`、`profile`、`build` 不進 Catalog，避免 migration 阻塞產品功能 |
 

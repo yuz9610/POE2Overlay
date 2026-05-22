@@ -1,4 +1,4 @@
-//! Indexed SQL lookups for equipment recommendations (`catalog-sqlite`).
+//! Indexed SQL lookups for equipment recommendations.
 
 use super::db::CatalogDb;
 use super::import_catalog::ensure_resource_imported;

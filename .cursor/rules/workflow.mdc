@@ -44,6 +44,7 @@ Vague urgency (`快点做`, `帮我做完`) or task status **`In progress`** / *
 
 - First response = **acceptance review only** (`Accept` / `Needs changes` / `Blocked` recommendation).
 - **No** `Done`, **no** log cleanup, **no** git commit until human confirms **`Accept`** (or skip-confirmation phrase).
+- After Accept commit: follow [PROJECT_WORKFLOW.md § Commit Message](docs/PROJECT_WORKFLOW.md#commit-message) — first line `Ixxx Item Name Ixxx-yy Accept task`, body (step / files / acceptance), **`Co-authored-by: CursorAgent` trailer** (mandatory for agent commits). On Windows use `git commit -F` with a UTF-8 message file; do not rely on Shell-injected `Co-authored-by: … <email>` trailers.
 
 ## Other steps (1–3, 6)
 

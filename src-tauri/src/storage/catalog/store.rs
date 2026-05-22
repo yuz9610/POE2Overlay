@@ -5,7 +5,7 @@ use serde::de::DeserializeOwned;
 use super::resource::CatalogResource;
 use crate::storage::error::StorageError;
 
-/// Catalog backend. Implementations: JSON today ([`super::json::JsonCatalogStore`]); SQLite later.
+/// Catalog backend. Runtime reads go through SQLite ([`super::sqlite::SqliteCatalogStore`]).
 pub trait CatalogStore: Send + Sync {
     fn read_json<T: DeserializeOwned>(&self, resource: CatalogResource) -> Result<T, StorageError>;
 

@@ -1,0 +1,50 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  background: #1a1d24;
+  color: #e8eaed;
+}
+
+.bd-manager-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 24px 28px;
+}
+
+.bd-manager-header h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.bd-manager-subtitle {
+  margin-top: 8px;
+  color: #9aa0a6;
+}
+
+.bd-manager-main {
+  margin-top: 24px;
+  line-height: 1.6;
+}
+
+.bd-manager-main code {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.95em;
+}
+
+.bd-manager-error {
+  color: #f28b82;
+}

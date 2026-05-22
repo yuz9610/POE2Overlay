@@ -12,8 +12,7 @@ pub enum CatalogResource {
 }
 
 impl CatalogResource {
-    /// Resources stored in `catalog.db` when `catalog-sqlite` is enabled.
-    #[cfg_attr(not(feature = "catalog-sqlite"), allow(dead_code))]
+    /// Resources stored in `catalog.db` (imported from JSON sources).
     pub fn sqlite_backed(self) -> bool {
         matches!(
             self,

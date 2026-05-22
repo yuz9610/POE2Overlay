@@ -42,6 +42,14 @@
 | Step 5 Accept task | `Accept` 確認後（含程式、Done、log 清理） | `Ixxx Item Name Ixxx-yy Accept task` |
 | Step 6 Sprint summary | 確認寫回後 | `Workflow Step 6 Sprint X summary` |
 
+**Agent 必做（不可只寫 first line）：**
+
+1. Body：workflow step、主要文件、Step 5 驗收摘要（含 log 清理）；用 prose 段落，對齊 repo 既有 Accept commit（如 `I008 Profile Build I008-02 Accept task`）。
+2. 最後一行 co-author trailer（無 email）：
+   - Cursor → `Co-authored-by: CursorAgent`
+   - Codex → `Co-authored-by: CodexAgent`
+3. Windows：用 `git commit -F` 寫入 UTF-8 無 BOM message 檔；勿依賴 Shell 自動注入含 `<email>` 的 trailer。見 PROJECT_WORKFLOW § Windows / Cursor agent 建議 commit 方式。
+
 若使用的 AI 工具不會讀取 repo 文件，請手動複製下方對應 prompt。
 
 ---
@@ -359,9 +367,12 @@
    - SPRINTS.md status changes
    - git commit (Step 5 only; includes code + docs + Done)
    - follow-up notes if not accepted
-12. Suggested commit first line after confirmed Accept writeback
-   - `Ixxx Item Name Ixxx-yy Accept task`
+12. Suggested full commit message after confirmed Accept writeback
+   - First line: `Ixxx Item Name Ixxx-yy Accept task`（Item 名稱取自 SPRINTS.md Above The Line）
+   - Body: Step 5、Updated files、Acceptance summary（含 log 清理）
+   - Trailer: `Co-authored-by: CursorAgent` 或 `Co-authored-by: CodexAgent`
    - Reminder: do not commit until I confirm Accept
+   - Reminder: on Windows use `git commit -F` with UTF-8 message file; include co-author trailer manually
 ```
 
 ---

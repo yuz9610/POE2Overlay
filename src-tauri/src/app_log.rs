@@ -66,10 +66,25 @@ fn level_from_env() -> Option<LevelFilter> {
         })
 }
 
-pub fn init(dev_mode: bool) -> Result<(), SetLoggerError> {
+#[derive(Debug, Clone, Copy)]
+pub enum AppLogKind {
+    Overlay,
+    BdManager,
+}
+
+impl AppLogKind {
+    fn log_filename(self) -> &'static str {
+        match self {
+            Self::Overlay => "overlay.log",
+            Self::BdManager => "bd_manager.log",
+        }
+    }
+}
+
+pub fn init_for(kind: AppLogKind, dev_mode: bool) -> Result<(), SetLoggerError> {
     let dir = paths::log_dir();
     let _ = create_dir_all(&dir);
-    let log_path = dir.join("overlay.log");
+    let log_path = dir.join(kind.log_filename());
 
     if let Ok(mut guard) = LOG_PATH.lock() {
         *guard = Some(log_path.clone());
@@ -84,9 +99,13 @@ pub fn init(dev_mode: bool) -> Result<(), SetLoggerError> {
     log::set_max_level(level);
     log::info!(
         target: "app",
-        "logging initialized data_dir={} path={} level={level}",
+        "logging initialized kind={kind:?} data_dir={} path={} level={level}",
         paths::data_dir().display(),
         log_path.display()
     );
     Ok(())
+}
+
+pub fn init(dev_mode: bool) -> Result<(), SetLoggerError> {
+    init_for(AppLogKind::Overlay, dev_mode)
 }
