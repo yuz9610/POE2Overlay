@@ -10,16 +10,28 @@
 
 | Area | Status |
 |------|--------|
-| Current Sprint | **無** |
+| Current Sprint | **Sprint 3** |
 | Last completed sprint | [Sprint 2](#sprint-2) — [summary](./sprints/Sprint%202/SUMMARY.md) |
-| In-progress tasks | 無 |
-| Active parent items | I002 已完成 foundation 並待後續列表／編輯；I013 / I026 是下一輪常見候選方向 |
+| In-progress tasks | 無（Sprint 3 tasks are Planned：I026-01、I009-01、I002-03） |
+| Active parent items | I002 繼續推進 BD Manager 列表；I026 / I009 排入 Sprint 3 改善首次啟動與浮球換區體驗 |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
 | Task / summary format | [sprints/README.md](./sprints/README.md) |
 
 ## Current Sprint
 
-無
+#### Sprint 3
+
+Sprint 3 目標：完成首次啟動與最小化使用體驗，讓新玩家更容易開始使用，也讓浮球模式能在換區時提供提示；同時把 BD Manager 從 shell 推進到可瀏覽 build 的列表界面。
+
+並行方式：I026-01、I009-01、I002-03 沒有互相硬依賴，可並行。I026-01 可提到透明度與浮球入口，但不承擔 I009-01 的換區 toast 細節；I002-03 只做列表，不提前做詳情、編輯或儲存錯誤狀態。
+
+| ID | Item | Progress | Notes |
+|----|------|----------|-------|
+| I026-01 | 首次啟動引導 | Planned | [Task doc](./sprints/Sprint%203/I026-01-onboarding-wizard.md) |
+| I009-01 | 浮球換區 hint | Planned | [Task doc](./sprints/Sprint%203/I009-01-compact-area-hint.md) |
+| I002-03 | BD 列表界面 | Planned | [Task doc](./sprints/Sprint%203/I002-03-bd-list-view.md) |
+
+本 sprint 刻意不包含：I002-04 / I002-05（依賴 I002-03，列表完成後再做詳情、編輯、錯誤狀態）；I013-01（本輪改以 onboarding / compact UX / BD Manager 推進為主）；I004-*（天賦 schema 線先不開）；I011-* / I012-*（資料擴張仍建議等驗證工具或批次範圍更清楚後再排）。
 
 ## Planning Pool
 
@@ -61,13 +73,13 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 
 | ID | Name | Description | Status | Priority |
 |----|------|-------------|--------|----------|
-| I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；編輯時可查看區域 catalog 輔助填 `extraHints`；Overlay 對 build 只讀。 | Started | P0 |
+| I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；編輯時可查看區域 catalog 輔助填 `extraHints`；Overlay 對 build 只讀。 | Planned | P0 |
+| I026 | 首次啟動引導 | 第一次啟動的分步引導：開遊戲寫入日誌、偵測或填 `Client.txt`、可選 BD、透明度與浮球說明等。 | Planned | P1 |
+| I009 | 浮球 Hint | Overlay 最小化為浮球時，每次換區短暫彈出當前地圖 hint，並可設定開關與顯示時長。 | Planned | P2 |
 | I013 | 資料驗證 | 用腳本檢查 build schema、區域名、文案長度、天賦段落等資料問題。 | Unscheduled | P0 |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦；第一版只做文字步驟、關鍵節點或等級段，不做完整互動天賦樹。 | Unscheduled | P1 |
 | I011 | 區域資料 | Long-running item：逐步補全 `areas.json`，包含 ACT 後續、終局、Boss／關鍵戰機制一句提示、城鎮與野外 hint；每批資料需可獨立驗收。 | Unscheduled | P1 |
 | I012 | 更多 BD | Long-running item：在 `data/build/` 持續增加更多可選 build JSON；每份 build 單獨追蹤、驗證與驗收。 | Unscheduled | P1 |
-| I026 | 首次啟動引導 | 第一次啟動的分步引導：開遊戲寫入日誌、偵測或填 `Client.txt`、可選 BD、透明度與浮球說明等。 | Unscheduled | P1 |
-| I009 | 浮球 Hint | Overlay 最小化為浮球時，每次換區短暫彈出當前地圖 hint，並可設定開關與顯示時長。 | Unscheduled | P2 |
 | I001 | Client.txt 連線健康狀態 | 首次啟動與日常使用時，用主畫面紅／黃／綠狀態點讓使用者一眼知道 `Client.txt` 是否正常；有問題時點擊進設定頁，只顯示未設定、路徑無效或需重啟／重新儲存等可行動原因，技術性的 watcher 狀態留給 log / Dev。 | Done | P0 |
 | I008 | Profile Build | 每個 profile 綁定自己的 `buildFile`，換角或手動切 profile 時自動載入對應 build 並重載 area hints。 | Done | P0 |
 | I010 | Overlay 熱鍵 | 用快捷鍵快速顯示、隱藏或恢復 overlay。 | Done | P2 |
@@ -80,9 +92,11 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 |----|----------|------|--------|--------|--------------|-------|
 | I002-01 | I002 | BD 管理資訊架構 | Sprint 1 | Done | 無 | Task doc: [I002-01 BD management IA](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
 | I002-02 | I002 | BD Manager 雙 binary 與 dev 同啟 | Sprint 2 | Done | I002-01 | Task doc: [I002-02 BD Manager dual binary and dev startup](./sprints/Sprint%202/I002-02-bd-manager-dual-binary-dev.md)。第二 exe（如 `poe2-bd-manager`）、一般視窗配置、Vite 入口；`npm run tauri -- dev` 同時啟動 overlay + manager |
-| I002-03 | I002 | BD 列表界面 | Unscheduled | Unscheduled | I002-02 | 瀏覽所有 build 縮略；不含 active build 選擇 |
+| I002-03 | I002 | BD 列表界面 | Sprint 3 | Planned | I002-02 | Task doc: [I002-03 BD list view](./sprints/Sprint%203/I002-03-bd-list-view.md)。瀏覽所有 build 縮略；不含 active build 選擇 |
 | I002-04 | I002 | BD 詳情與就地編輯 | Unscheduled | Unscheduled | I002-03 | 詳情展示、同頁編輯、寫回 `data/build/`（含 save IPC）；編輯時可查看區域 catalog 與本 BD 的 `extraHints` 脈絡，不另設 I003 區域查詢 task。 |
 | I002-05 | I002 | BD 載入與儲存錯誤狀態 | Unscheduled | Unscheduled | I002-03, I002-04 | 空目錄、JSON 解析失敗、儲存失敗等 |
+| I026-01 | I026 | 首次啟動引導 | Sprint 3 | Planned | I001-03, I008-02 | Task doc: [I026-01 Onboarding wizard](./sprints/Sprint%203/I026-01-onboarding-wizard.md)。單一 task：定義 `onboardingCompleted`、略過、完成與從設定重新開啟語意；建立 wizard shell；包含 Client.txt 設定、可選 BD、透明度說明；完成/略過持久化；避免複製日常排查精靈。浮球換區 hint 說明不在本 task scope。 |
+| I009-01 | I009 | 浮球換區 hint | Sprint 3 | Planned | 無 | Task doc: [I009-01 Compact area hint](./sprints/Sprint%203/I009-01-compact-area-hint.md)。單一 task：定義 enabled、duration、是否包含 BD `extraHints`、完整 overlay 展開時抑制 toast；新增 settings schema/UI；`isCompact` 時收到 `area-changed` 短暫彈出 hint；定義無 hint 與 `showWhenNoHint` 行為；同步玩家與架構文檔。 |
 | I013-01 | I013 | 資料驗證腳本與命令整合 | Unscheduled | Unscheduled | 無 | 單一 task：檢查 JSON parse、UTF-8/LF/無 BOM、基本檔案存在、area 名稱/文案/priority、build schema/stages/gear/skillLinks/`extraHints` 指向區域；整合 npm script；同步 README / ARCHITECTURE。 |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | Unscheduled | Unscheduled | 無 | 定義第一版語意並同步 `BUILD_JSON.md`，必要時同步 `CREATE_BUILD.md` |
 | I004-02 | I004 | Passives 型別與 build parsing | Unscheduled | Unscheduled | I004-01 | 更新 Rust / TS 型別與讀取路徑，保持與 build JSON schema 對齊 |
@@ -97,8 +111,6 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I012-01 | I012 | Build 候選清單與優先順序 | Unscheduled | Unscheduled | I013-01 | 決定要新增哪些 build archetype、語言、來源與最低內容標準 |
 | I012-02 | I012 | 新增單份 build JSON | Unscheduled | Unscheduled | I012-01, I013-01 | 模板列；新增 build 時複製為 I012-02a、I012-02b 等並改名稱，每份 build 單獨追蹤且需通過 schema 與文案檢查 |
 | I012-03 | I012 | Build 生成流程回饋 | Unscheduled | Unscheduled | I012-02 | 將新增 build 過程中發現的 schema / prompt 問題回寫 `BUILD_JSON.md` 或 `CREATE_BUILD.md`；排 sprint 時依賴實際複製出的 I012-02a / I012-02b 等 build task。 |
-| I026-01 | I026 | 首次啟動引導 | Unscheduled | Unscheduled | I001-03, I008-02 | 單一 task：定義 `onboardingCompleted`、略過、完成與從設定重新開啟語意；建立 wizard shell；包含 Client.txt 設定、可選 BD、透明度說明；完成/略過持久化；避免複製日常排查精靈。浮球換區 hint 說明不在本 task scope。 |
-| I009-01 | I009 | 浮球換區 hint | Unscheduled | Unscheduled | 無 | 單一 task：定義 enabled、duration、是否包含 BD `extraHints`、完整 overlay 展開時抑制 toast；新增 settings schema/UI；`isCompact` 時收到 `area-changed` 短暫彈出 hint；定義無 hint 與 `showWhenNoHint` 行為；同步玩家與架構文檔。 |
 | I001-01 | I001 | Watcher 狀態與錯誤 taxonomy | Sprint 1 | Done | 無 | Task doc: [I001-01 Watcher status taxonomy](./sprints/Sprint%201/I001-01-watcher-status-taxonomy.md) |
 | I001-02 | I001 | 設定頁監聽狀態顯示 | Sprint 1 | Done | I001-01 | Task doc: [I001-02 Settings watcher status](./sprints/Sprint%201/I001-02-settings-watcher-status.md)。已完成第一版；依最新產品方向重新評估後，不 rollback，但後續需簡化 UI 與文案。 |
 | I001-03 | I001 | Client.txt 健康狀態指示器與診斷簡化 | Sprint 2 | Done | I001-01, I001-02 | Task doc: [I001-03 Client.txt health indicator](./sprints/Sprint%202/I001-03-client-txt-health-indicator.md)。單一後續 task：Overlay header 左上角紅／黃／綠 indicator；紅色點擊開啟設定頁診斷；設定頁正常狀態極簡、有問題時只顯示可行動原因；最近事件降噪；同步 `USER_GUIDE.md` 與必要的 `ARCHITECTURE.md`。 |
