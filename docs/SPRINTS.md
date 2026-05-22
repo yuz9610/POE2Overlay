@@ -27,12 +27,12 @@ Sprint 3 目標：完成首次啟動與最小化使用體驗，讓新玩家更�
 
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
-| ad-hoc-002 | 裝備詞條 `/` 邊界換行 | Planned | [Task doc](./sprints/Sprint%203/ad-hoc-002-gear-affix-line-wrap.md) |
 | ad-hoc-003 | 浮球換區提示含區域獎勵 | Planned | [Task doc](./sprints/Sprint%203/ad-hoc-003-compact-toast-rewards.md) |
 | I002-03 | BD 列表界面 | Done | [Task doc](./sprints/Sprint%203/I002-03-bd-list-view.md) |
 | I026-01 | 首次啟動引導 | Done | [Task doc](./sprints/Sprint%203/I026-01-onboarding-wizard.md) |
 | I009-01 | 浮球換區 hint | Done | [Task doc](./sprints/Sprint%203/I009-01-compact-area-hint.md) |
 | ad-hoc-001 | 裝備卡槽展開狀態持久化 | Done | [Task doc](./sprints/Sprint%203/ad-hoc-001-gear-slot-visibility-persist.md) |
+| ad-hoc-002 | 裝備詞條 `/` 邊界換行 | Done | [Task doc](./sprints/Sprint%203/ad-hoc-002-gear-affix-line-wrap.md) |
 
 本 sprint 刻意不包含：I002-04 / I002-05（依賴 I002-03，列表完成後再做詳情、編輯、錯誤狀態）；I013-01（本輪改以 onboarding / compact UX / BD Manager 推進為主）；I004-*（天賦 schema 線先不開）；I011-* / I012-*（資料擴張仍建議等驗證工具或批次範圍更清楚後再排）。
 
@@ -98,9 +98,9 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I002-05 | I002 | BD 載入與儲存錯誤狀態 | Unscheduled | Unscheduled | I002-03, I002-04 | 空目錄、JSON 解析失敗、儲存失敗等 |
 | I026-01 | I026 | 首次啟動引導 | Sprint 3 | Done | I001-03, I008-02 | Task doc: [I026-01 Onboarding wizard](./sprints/Sprint%203/I026-01-onboarding-wizard.md)。首次啟動 walkthrough、13 步旁注、裝備／技能／天賦分步、設定重播、視窗還原；同步 USER_GUIDE / ARCHITECTURE。 |
 | I009-01 | I009 | 浮球換區 hint | Sprint 3 | Done | 無 | Task doc: [I009-01 Compact area hint](./sprints/Sprint%203/I009-01-compact-area-hint.md)。浮球換區短暫 hint、設定 enabled/duration、BD extraHints 隨 BD 指定自動顯示、Alt 互動、compact session 重啟持久化；同步 USER_GUIDE / ARCHITECTURE。 |
-| ad-hoc-002 | — | 裝備詞條 `/` 邊界換行 | Sprint 3 | Planned | 無 | Task doc: [ad-hoc-002](./sprints/Sprint%203/ad-hoc-002-gear-affix-line-wrap.md)。詞綴只在 `/` 分隔處換行，單一詞綴內不斷字。 |
 | ad-hoc-003 | — | 浮球換區提示含區域獎勵 | Sprint 3 | Planned | 無 | Task doc: [ad-hoc-003](./sprints/Sprint%203/ad-hoc-003-compact-toast-rewards.md)。浮球 toast 與 overlay 區域卡一致顯示 hint、extraHint、rewards；同步 USER_GUIDE / ARCHITECTURE。 |
 | ad-hoc-001 | — | 裝備卡槽展開狀態持久化 | Sprint 3 | Done | 無 | Task doc: [ad-hoc-001](./sprints/Sprint%203/ad-hoc-001-gear-slot-visibility-persist.md)。裝備卡 header 槽位點開狀態寫入 localStorage（按 profile 名分桶）；重啟／換角還原；同角換 BD 共用展開狀態。 |
+| ad-hoc-002 | — | 裝備詞條 `/` 邊界換行 | Sprint 3 | Done | 無 | Task doc: [ad-hoc-002](./sprints/Sprint%203/ad-hoc-002-gear-affix-line-wrap.md)。詞綴只在 `/` 分隔處換行，單一詞綴內不斷字。 |
 | I013-01 | I013 | 資料驗證腳本與命令整合 | Unscheduled | Unscheduled | 無 | 單一 task：檢查 JSON parse、UTF-8/LF/無 BOM、基本檔案存在、area 名稱/文案/priority、build schema/stages/gear/skillLinks/`extraHints` 指向區域；整合 npm script；同步 README / ARCHITECTURE。 |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | Unscheduled | Unscheduled | 無 | 定義第一版語意並同步 `BUILD_JSON.md`，必要時同步 `CREATE_BUILD.md` |
 | I004-02 | I004 | Passives 型別與 build parsing | Unscheduled | Unscheduled | I004-01 | 更新 Rust / TS 型別與讀取路徑，保持與 build JSON schema 對齊 |

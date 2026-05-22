@@ -7,7 +7,7 @@
 | Task | ad-hoc-002 裝備詞條 `/` 邊界換行 |
 | Parent item | —（Sprint 3 ad-hoc，無 parent item） |
 | Sprint | Sprint 3 |
-| Status | Planned |
+| Status | Done |
 | Dependencies | 無 |
 
 ## 需求
@@ -64,10 +64,38 @@ Non-goals：
 - 現況：`.build-card__affix-line` 設 `nowrap`（`src/styles.css` 約 1007–1014 行）。
 - 渲染：`src/cards/components/BuildEquipmentCard.tsx` 內 `gear.affixes.map` + `build-card__affix-sep`。
 
+## Execution plan（已確認）
+
+1. 每個詞綴包在 `.build-card__affix-unit`（首個無 `/`；其後 `sep + affix` 同單元）。
+2. `.build-card__affix-line` 改 `flex-wrap`；移除 ellipsis／整行 nowrap。
+3. `.build-card__affix-unit`、`.build-card__affix` 設 `inline-flex` + `white-space: nowrap`。
+4. onboarding legend CSS 補 `.build-card__affix-unit` 字級繼承。
+
 ## 決策記錄
 
 - Sprint 3 ad-hoc 插入；無 parent item、不更新 BRAINSTORM。
 
 ## 成果
 
-（執行後填寫）
+### 程式變更
+
+| 檔案 | 變更 |
+|------|------|
+| `src/cards/components/BuildEquipmentCard.tsx` | `.build-card__affix-unit` 包裝 |
+| `src/styles.css` | flex wrap；新增 `.build-card__affix-unit` |
+
+### 驗證
+
+- `npm.cmd run check:encoding` — OK
+- `npm.cmd run build` — OK
+
+### 手動驗收
+
+- [x] 窄 overlay：換行僅在 `/` 之間
+- [x] 長單詞綴不在中間斷字
+- [x] Onboarding 裝備圖例正常
+
+### Step 5 驗收（2026-05-22）
+
+Accept。人類手動驗收通過。無暫時性 diagnostic log 需清理。
+

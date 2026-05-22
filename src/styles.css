@@ -1005,16 +1005,24 @@ body {
 }
 
 .build-card__affix-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   margin: 0;
   font-size: 13px;
   line-height: 1.4;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.build-card__affix-unit {
+  display: inline-flex;
+  align-items: baseline;
+  max-width: 100%;
   white-space: nowrap;
 }
 
 .build-card__affix {
-  display: inline;
+  display: inline-flex;
+  align-items: baseline;
   font-size: inherit;
   line-height: inherit;
   white-space: nowrap;
@@ -1940,6 +1948,7 @@ button.chrome-btn--expand-toggle.is-active {
 }
 
 .onboarding-walkthrough__legend-ui .build-card__affix-line,
+.onboarding-walkthrough__legend-ui .build-card__affix-unit,
 .onboarding-walkthrough__legend-ui .build-card__affix {
   font-size: 13px;
 }

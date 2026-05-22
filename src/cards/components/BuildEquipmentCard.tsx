@@ -193,7 +193,10 @@ export function BuildEquipmentCard({
                         const tierLabel =
                           affixRecommendations.get(affix.modFamily)?.tierLabel ?? "";
                         return (
-                          <Fragment key={`${gear.id}-${affix.modFamily}`}>
+                          <span
+                            className="build-card__affix-unit"
+                            key={`${gear.id}-${affix.modFamily}`}
+                          >
                             {index > 0 && (
                               <span className="build-card__affix-sep" aria-hidden="true">
                                 /
@@ -203,7 +206,7 @@ export function BuildEquipmentCard({
                               <span>{affix.label}</span>
                               {tierLabel && <strong>{tierLabel}</strong>}
                             </span>
-                          </Fragment>
+                          </span>
                         );
                       })}
                     </p>
