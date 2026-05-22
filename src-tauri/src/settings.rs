@@ -24,6 +24,23 @@ pub struct AppSettings {
     pub overlay_hotkey_enabled: bool,
     #[serde(default = "default_overlay_hotkey")]
     pub overlay_hotkey: String,
+    #[serde(default = "default_true")]
+    pub compact_area_hint_enabled: bool,
+    #[serde(default = "default_compact_area_hint_duration_ms")]
+    pub compact_area_hint_duration_ms: u32,
+    #[serde(default)]
+    pub compact_mode: bool,
+    #[serde(default)]
+    pub compact_ball_state: Option<WindowState>,
+    #[serde(default)]
+    pub compact_overlay_anchor_offset: Option<CompactOverlayAnchorOffset>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompactOverlayAnchorOffset {
+    pub x: f64,
+    pub y: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -47,6 +64,10 @@ pub fn default_overlay_hotkey() -> String {
     "F6".to_string()
 }
 
+fn default_compact_area_hint_duration_ms() -> u32 {
+    4_000
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -58,6 +79,11 @@ impl Default for AppSettings {
             window_state: None,
             overlay_hotkey_enabled: true,
             overlay_hotkey: default_overlay_hotkey(),
+            compact_area_hint_enabled: true,
+            compact_area_hint_duration_ms: default_compact_area_hint_duration_ms(),
+            compact_mode: false,
+            compact_ball_state: None,
+            compact_overlay_anchor_offset: None,
         }
     }
 }
@@ -90,7 +116,31 @@ pub fn save(settings: &AppSettings) -> Result<(), Box<dyn std::error::Error>> {
 
 pub fn save_user_settings(mut settings: AppSettings) -> Result<(), Box<dyn std::error::Error>> {
     settings.build_file.clear();
-    settings.window_state = load().ok().and_then(|existing| existing.window_state);
+    if let Ok(existing) = load() {
+        settings.window_state = existing.window_state;
+        settings.compact_mode = existing.compact_mode;
+        settings.compact_ball_state = existing.compact_ball_state;
+        settings.compact_overlay_anchor_offset = existing.compact_overlay_anchor_offset;
+    }
+    save(&settings)
+}
+
+pub fn save_compact_session(
+    ball_state: WindowState,
+    anchor_offset: CompactOverlayAnchorOffset,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut settings = load().unwrap_or_default();
+    settings.compact_mode = true;
+    settings.compact_ball_state = Some(ball_state);
+    settings.compact_overlay_anchor_offset = Some(anchor_offset);
+    save(&settings)
+}
+
+pub fn clear_compact_session() -> Result<(), Box<dyn std::error::Error>> {
+    let mut settings = load().unwrap_or_default();
+    settings.compact_mode = false;
+    settings.compact_ball_state = None;
+    settings.compact_overlay_anchor_offset = None;
     save(&settings)
 }
 

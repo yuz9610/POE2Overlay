@@ -53,6 +53,16 @@ export interface AppSettings {
   windowState?: WindowState | null;
   overlayHotkeyEnabled: boolean;
   overlayHotkey: string;
+  compactAreaHintEnabled: boolean;
+  compactAreaHintDurationMs: number;
+  compactMode?: boolean;
+  compactBallState?: WindowState | null;
+  compactOverlayAnchorOffset?: CompactOverlayAnchorOffset | null;
+}
+
+export interface CompactOverlayAnchorOffset {
+  x: number;
+  y: number;
 }
 
 export interface OverlayHotkeyStatus {

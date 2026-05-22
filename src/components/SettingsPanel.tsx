@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { clampCompactAreaHintDurationMs } from "../app/overlayState";
 import { detectClientTxt } from "../api/tauri";
 import type {
   ClientTxtHealthViewModel,
@@ -31,7 +32,10 @@ function isSettingsDirty(draft: AppSettings, saved: AppSettings) {
     draft.clientTxtPath !== saved.clientTxtPath ||
     draft.showWhenNoHint !== saved.showWhenNoHint ||
     draft.devMode !== saved.devMode ||
-    Math.round(draft.opacity * 100) !== Math.round(saved.opacity * 100)
+    Math.round(draft.opacity * 100) !== Math.round(saved.opacity * 100) ||
+    draft.compactAreaHintEnabled !== saved.compactAreaHintEnabled ||
+    clampCompactAreaHintDurationMs(draft.compactAreaHintDurationMs) !==
+      clampCompactAreaHintDurationMs(saved.compactAreaHintDurationMs)
   );
 }
 
@@ -240,6 +244,43 @@ export function SettingsPanel({
           />
         </label>
 
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.compactAreaHintEnabled}
+            onChange={(e) =>
+              setDraft((d) => ({
+                ...d,
+                compactAreaHintEnabled: e.target.checked,
+              }))
+            }
+          />
+          浮球模式換區時顯示提示
+        </label>
+        <label className="field">
+          <span>
+            浮球提示時長：
+            {(clampCompactAreaHintDurationMs(draft.compactAreaHintDurationMs) / 1000)
+              .toFixed(1)
+              .replace(/\.0$/, "")}
+            秒
+          </span>
+          <input
+            type="range"
+            min="1500"
+            max="10000"
+            step="500"
+            disabled={!draft.compactAreaHintEnabled}
+            value={clampCompactAreaHintDurationMs(draft.compactAreaHintDurationMs)}
+            onChange={(e) =>
+              setDraft((d) => ({
+                ...d,
+                compactAreaHintDurationMs: Number(e.target.value),
+              }))
+            }
+          />
+        </label>
+
         <OverlayHotkeySection
           settings={settings}
           hotkeyStatus={hotkeyStatus}
@@ -252,7 +293,7 @@ export function SettingsPanel({
           <code>M/H/O</code> priority（Must / High / Optional），Must 會顯示在收集卡片。
         </p>
         <p className="hint">
-          提示：按住 Alt 才能點擊、拖曳移動或調整視窗大小；鬆開 Alt 後視窗會穿透。
+          提示：按住 Alt 才能點擊 overlay；**Alt+Ctrl+拖曳** 可移動視窗（浮球模式相同）；按住 Alt 拖右下角手柄可調整大小；鬆開 Alt 後視窗會穿透。
         </p>
         {error && <p className="error">{error}</p>}
       </div>

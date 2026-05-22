@@ -6,10 +6,20 @@ import {
 } from "./invokeTimeout";
 import { listen } from "@tauri-apps/api/event";
 import {
+  currentMonitor,
   getCurrentWindow,
   PhysicalPosition,
   PhysicalSize,
 } from "@tauri-apps/api/window";
+import type { FloatingHintPlacement } from "../app/floatingHintLayout";
+import {
+  computeCompactBallFrame,
+  computeExpandedHintFrame,
+  DEFAULT_FLOATING_HINT_PLACEMENT,
+  getBallScreenRect,
+  type ScreenRect,
+  type WorkAreaRect,
+} from "../app/floatingHintLayout";
 import type {
   AreaEvent,
   AppSettings,
@@ -26,6 +36,7 @@ import type {
   ProcessStats,
   ProfilesState,
   WatcherStatus,
+  WindowState,
 } from "../types";
 import type { GemData } from "../utils/gemIndex";
 
@@ -40,6 +51,62 @@ export interface EquipmentRecommendation {
 export interface WindowFrameState {
   position: PhysicalPosition;
   size: PhysicalSize;
+}
+
+export interface FloatingBallAnchorOffset {
+  x: number;
+  y: number;
+}
+
+export interface MinimizeToBallResult {
+  frame: WindowFrameState;
+  anchorOffset: FloatingBallAnchorOffset;
+}
+
+const MIN_OVERLAY_WIDTH = 200;
+const MIN_OVERLAY_HEIGHT = 120;
+
+export function isValidOverlayFrame(frame: WindowFrameState): boolean {
+  return (
+    frame.size.width >= MIN_OVERLAY_WIDTH &&
+    frame.size.height >= MIN_OVERLAY_HEIGHT
+  );
+}
+
+export function setCompactWindowMode(compact: boolean) {
+  return invoke("set_compact_window_mode", { compact });
+}
+
+export function persistOverlayWindowState() {
+  return invoke("persist_overlay_window_state");
+}
+
+export function saveCompactSession(
+  ballState: WindowState,
+  anchorOffset: FloatingBallAnchorOffset,
+) {
+  return invoke("save_compact_session", { ballState, anchorOffset });
+}
+
+export function clearCompactSession() {
+  return invoke("clear_compact_session");
+}
+
+export async function loadPersistedOverlayWindowFrame(): Promise<WindowFrameState | null> {
+  const settings = await loadSettings();
+  const state = settings.windowState;
+  if (
+    !state ||
+    state.width < MIN_OVERLAY_WIDTH ||
+    state.height < MIN_OVERLAY_HEIGHT
+  ) {
+    return null;
+  }
+
+  return {
+    position: new PhysicalPosition(state.x, state.y),
+    size: new PhysicalSize(state.width, state.height),
+  };
 }
 
 export function loadSettings() {
@@ -250,32 +317,194 @@ export function onOverlayWindowResized(callback: () => void) {
 }
 
 export async function moveWindowToFloatingBall(
-  clientX: number,
-  clientY: number,
+  anchorClientX: number,
+  anchorClientY: number,
   ballSize: number,
-): Promise<WindowFrameState> {
+): Promise<MinimizeToBallResult> {
   const appWindow = getCurrentWindow();
+  await persistOverlayWindowState();
   const [position, size, scaleFactor] = await Promise.all([
     appWindow.outerPosition(),
     appWindow.outerSize(),
     appWindow.scaleFactor(),
   ]);
-  const clickX = position.x + clientX * scaleFactor;
-  const clickY = position.y + clientY * scaleFactor;
+  const anchorScreenX = position.x + anchorClientX * scaleFactor;
+  const anchorScreenY = position.y + anchorClientY * scaleFactor;
 
+  await setCompactWindowMode(true);
   await appWindow.setSize(new PhysicalSize(ballSize, ballSize));
   await appWindow.setPosition(
     new PhysicalPosition(
-      Math.round(clickX - ballSize / 2),
-      Math.round(clickY - ballSize / 2),
+      Math.round(anchorScreenX - ballSize / 2),
+      Math.round(anchorScreenY - ballSize / 2),
     ),
   );
+
+  const ballPosition = await appWindow.outerPosition();
+  const ballOuterSize = await appWindow.outerSize();
+  const anchorOffset = {
+    x: anchorScreenX - position.x,
+    y: anchorScreenY - position.y,
+  };
+
+  await saveCompactSession(
+    {
+      x: ballPosition.x,
+      y: ballPosition.y,
+      width: ballOuterSize.width,
+      height: ballOuterSize.height,
+    },
+    anchorOffset,
+  );
+
+  return {
+    frame: { position, size },
+    anchorOffset,
+  };
+}
+
+export async function readWindowFrame(): Promise<WindowFrameState> {
+  const appWindow = getCurrentWindow();
+  const [position, size] = await Promise.all([
+    appWindow.outerPosition(),
+    appWindow.outerSize(),
+  ]);
 
   return { position, size };
 }
 
-export async function restoreWindowFrame(frame: WindowFrameState) {
+export async function restoreWindowFrameFromBallAnchor(
+  savedFrame: WindowFrameState,
+  anchorOffset: FloatingBallAnchorOffset,
+  ballSize: number,
+) {
+  await setCompactWindowMode(false);
   const appWindow = getCurrentWindow();
-  await appWindow.setSize(frame.size);
-  await appWindow.setPosition(frame.position);
+  const ballPosition = await appWindow.outerPosition();
+  const overlayPosition = new PhysicalPosition(
+    Math.round(ballPosition.x + ballSize / 2 - anchorOffset.x),
+    Math.round(ballPosition.y + ballSize / 2 - anchorOffset.y),
+  );
+
+  await appWindow.setSize(savedFrame.size);
+  await appWindow.setPosition(overlayPosition);
+  await persistOverlayWindowState();
+  await clearCompactSession();
+
+  return {
+    ballPosition,
+    overlayPosition,
+  };
+}
+
+export async function getMonitorWorkArea(): Promise<WorkAreaRect> {
+  const monitor = await currentMonitor();
+  if (!monitor) {
+    return { x: 0, y: 0, width: 1920, height: 1080 };
+  }
+
+  return {
+    x: monitor.workArea.position.x,
+    y: monitor.workArea.position.y,
+    width: monitor.workArea.size.width,
+    height: monitor.workArea.size.height,
+  };
+}
+
+export async function getFloatingBallScreenRect(
+  ballSize: number,
+  activeHintPlacement: FloatingHintPlacement | null = null,
+): Promise<ScreenRect> {
+  const appWindow = getCurrentWindow();
+  const [position, size] = await Promise.all([
+    appWindow.outerPosition(),
+    appWindow.outerSize(),
+  ]);
+
+  const placement =
+    size.width <= ballSize && size.height <= ballSize
+      ? "compact"
+      : (activeHintPlacement ?? DEFAULT_FLOATING_HINT_PLACEMENT);
+
+  return getBallScreenRect(
+    position.x,
+    position.y,
+    size.width,
+    size.height,
+    ballSize,
+    placement,
+  );
+}
+
+export async function getCompactBallScreenRect(
+  ballSize: number,
+  placement: FloatingHintPlacement | "compact" = "compact",
+): Promise<ScreenRect> {
+  const appWindow = getCurrentWindow();
+  const [position, size] = await Promise.all([
+    appWindow.outerPosition(),
+    appWindow.outerSize(),
+  ]);
+
+  return getBallScreenRect(
+    position.x,
+    position.y,
+    size.width,
+    size.height,
+    ballSize,
+    placement,
+  );
+}
+
+export async function expandFloatingBallForHint(
+  toastWidth: number,
+  toastHeight: number,
+  placement: FloatingHintPlacement,
+  ballSize: number,
+  activeHintPlacement: FloatingHintPlacement | null = null,
+) {
+  const ballRect = await getFloatingBallScreenRect(ballSize, activeHintPlacement);
+  const frame = computeExpandedHintFrame(
+    ballRect,
+    toastWidth,
+    toastHeight,
+    placement,
+    ballSize,
+  );
+  const appWindow = getCurrentWindow();
+
+  await appWindow.setSize(new PhysicalSize(frame.width, frame.height));
+  await appWindow.setPosition(
+    new PhysicalPosition(Math.round(frame.x), Math.round(frame.y)),
+  );
+}
+
+export async function collapseFloatingBallFrame(
+  ballSize: number,
+  hintPlacement: FloatingHintPlacement,
+) {
+  const appWindow = getCurrentWindow();
+  const [position, size] = await Promise.all([
+    appWindow.outerPosition(),
+    appWindow.outerSize(),
+  ]);
+
+  if (size.width <= ballSize && size.height <= ballSize) {
+    return;
+  }
+
+  const ballRect = getBallScreenRect(
+    position.x,
+    position.y,
+    size.width,
+    size.height,
+    ballSize,
+    hintPlacement,
+  );
+  const frame = computeCompactBallFrame(ballRect, ballSize);
+
+  await appWindow.setSize(new PhysicalSize(frame.width, frame.height));
+  await appWindow.setPosition(
+    new PhysicalPosition(Math.round(frame.x), Math.round(frame.y)),
+  );
 }

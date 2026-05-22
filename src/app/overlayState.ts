@@ -9,6 +9,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   devMode: false,
   overlayHotkeyEnabled: true,
   overlayHotkey: DEFAULT_OVERLAY_HOTKEY,
+  compactAreaHintEnabled: true,
+  compactAreaHintDurationMs: 4000,
 };
 
 export function clampOpacity(value: number | undefined) {
@@ -17,4 +19,11 @@ export function clampOpacity(value: number | undefined) {
 
 export function shouldShowArea(area: AreaEvent, showWhenNoHint: boolean) {
   return area.hasCustomHint || area.extraHint.trim().length > 0 || showWhenNoHint;
+}
+
+export function clampCompactAreaHintDurationMs(value: number | undefined) {
+  return Math.min(
+    10_000,
+    Math.max(1_500, value ?? DEFAULT_SETTINGS.compactAreaHintDurationMs),
+  );
 }

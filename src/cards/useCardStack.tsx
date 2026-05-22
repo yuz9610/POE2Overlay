@@ -41,6 +41,7 @@ export interface UseCardStackOptions {
   gemReminderConfigs: GemReminderConfig[];
   collectionTasksRevision: number;
   syncAreaCompletions: () => void;
+  devPanelProps: CardStackProps["devPanelProps"];
 }
 
 export function useCardStack({
@@ -53,6 +54,7 @@ export function useCardStack({
   gemReminderConfigs,
   collectionTasksRevision,
   syncAreaCompletions,
+  devPanelProps,
 }: UseCardStackOptions) {
   const [collapsedPanels, setCollapsedPanels] = useState<CardPanelKey[]>([
     "collection",
@@ -79,8 +81,9 @@ export function useCardStack({
     shouldShowTransitionPanel(buildInfo, character?.level);
   const showCollection = !settingsOpen && !!lastArea;
   const hasStackedPanels = showBuildCards || showCollection;
+  const showDevPanel = devMode && !settingsOpen;
   const fillOverlayCard =
-    !settingsOpen && !!lastArea && !devMode && !hasStackedPanels;
+    !settingsOpen && !!lastArea && !showDevPanel && !hasStackedPanels;
 
   const isPanelCollapsed = (panel: CardPanelKey) =>
     collapsedPanels.includes(panel);
@@ -394,6 +397,13 @@ export function useCardStack({
     if (isCompact || settingsOpen) {
       return;
     }
+    fitPanelsToStackRef.current("auto");
+  }, [devMode, isCompact, settingsOpen]);
+
+  useLayoutEffect(() => {
+    if (isCompact || settingsOpen) {
+      return;
+    }
     if (pendingExpandPanelRef.current ?? preserveExpandPanelRef.current) {
       fitPanelsToStackRef.current("auto");
       return;
@@ -472,6 +482,7 @@ export function useCardStack({
     smartResizeEnabled,
     showBuildCards,
     showCollection,
+    showDevPanel,
   ]);
 
   const cardStackProps: CardStackProps = {
@@ -498,6 +509,8 @@ export function useCardStack({
     collectionTasksRevision,
     syncAreaCompletions,
     refitExpandedPanels,
+    showDevPanel,
+    devPanelProps: showDevPanel ? devPanelProps : null,
   };
 
   return {

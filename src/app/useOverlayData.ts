@@ -27,7 +27,12 @@ import {
   stopWatcher,
   switchProfile as switchAppProfile,
 } from "../api/tauri";
-import { DEFAULT_SETTINGS, clampOpacity, shouldShowArea } from "./overlayState";
+import {
+  DEFAULT_SETTINGS,
+  clampCompactAreaHintDurationMs,
+  clampOpacity,
+  shouldShowArea,
+} from "./overlayState";
 import {
   formatMissingBuildWarning,
   resolveProfileBuildContext,
@@ -174,6 +179,9 @@ export function useOverlayData() {
           ...DEFAULT_SETTINGS,
           ...loadedSettings,
           opacity: clampOpacity(loadedSettings.opacity),
+          compactAreaHintDurationMs: clampCompactAreaHintDurationMs(
+            loadedSettings.compactAreaHintDurationMs,
+          ),
         };
         const bootstrapBuild = resolveProfileBuildContext(
           loadedProfiles.activeBuildFile,
@@ -378,7 +386,13 @@ export function useOverlayData() {
   const saveSettings = useCallback(async (next: AppSettings) => {
     setError(null);
     setWatcherStartError(null);
-    const normalized = { ...next, opacity: clampOpacity(next.opacity) };
+    const normalized = {
+      ...next,
+      opacity: clampOpacity(next.opacity),
+      compactAreaHintDurationMs: clampCompactAreaHintDurationMs(
+        next.compactAreaHintDurationMs,
+      ),
+    };
     try {
       await saveAppSettings(normalized);
       setBuildFiles(await listBuildFiles());

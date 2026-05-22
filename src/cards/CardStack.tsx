@@ -1,6 +1,14 @@
 import type { CSSProperties, RefObject } from "react";
 import type { GemReminderConfig } from "../reminders/types";
-import type { AreaEvent, BuildInfo, CharacterInfo } from "../types";
+import type {
+  AreaEvent,
+  BuildInfo,
+  CharacterInfo,
+  ClientLogEvent,
+  ProcessStats,
+  WatcherStatus,
+} from "../types";
+import { DevPanel } from "../components/DevPanel";
 import {
   BuildEquipmentCard,
   BuildPassivesCard,
@@ -38,6 +46,13 @@ export interface CardStackProps {
   collectionTasksRevision: number;
   syncAreaCompletions: () => void;
   refitExpandedPanels: () => void;
+  showDevPanel: boolean;
+  devPanelProps: {
+    clientLines: ClientLogEvent[];
+    overlayLogLines: string[];
+    processStats: ProcessStats | null;
+    watcherStatus: WatcherStatus;
+  } | null;
 }
 
 export function CardStack({
@@ -64,6 +79,8 @@ export function CardStack({
   collectionTasksRevision,
   syncAreaCompletions,
   refitExpandedPanels,
+  showDevPanel,
+  devPanelProps,
 }: CardStackProps) {
   return (
     <div
@@ -233,7 +250,21 @@ export function CardStack({
           />
         </div>
       )}
-      {lastArea && (
+      {showDevPanel && devPanelProps && (
+        <>
+          {lastExpandedPanelKey
+            ? panelSeparator(lastExpandedPanelKey, "dev")
+            : null}
+          <div
+            className="resizable-panel"
+            style={panelStyle("dev")}
+            data-panel-key="dev"
+          >
+            <DevPanel {...devPanelProps} />
+          </div>
+        </>
+      )}
+      {(lastArea || showDevPanel) && (
         <div className="stack__bottom-spacer" aria-hidden="true" />
       )}
     </div>

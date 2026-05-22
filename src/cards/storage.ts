@@ -11,6 +11,7 @@ export function defaultCardPanelExpandToggles(): Record<CardPanelKey, boolean> {
     skills: false,
     passives: false,
     collection: false,
+    dev: false,
   };
 }
 

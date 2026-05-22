@@ -158,6 +158,11 @@ POE2Overlay/
 |------|------|
 | `useOverlayData` | settings、area、build、character、profiles、reminder 配置、watcher 狀態、`watcherStartError`、session 區域／角色事件、`watcherStatusView`、`clientTxtHealth`；**唯一** `collection-tasks-changed` 訂閱 |
 | `watcherStatusView.ts` | 依 I001 taxonomy 推導內部 watcher view model；`deriveClientTxtHealth` 提供玩家可見紅／黃／綠 health 文案；監聽中若超過 60s 無**任何新 tailed 日誌行**則降為黃燈（`CLIENT_TXT_LOG_STALE_MS`，由 `client-txt-activity` 更新） |
+| `App.tsx` compact toast | `isCompact` 時消費 `lastArea`；依 settings 與 `showWhenNoHint` 顯示短暫 hint；量測內容後自適應視窗大小；`floatingHintLayout.ts` 依 monitor work area 決定四角 placement；**Alt+Ctrl 拖曳**移動視窗／浮球、**Alt+點擊**還原浮球；完整 overlay 展開時抑制 toast |
+| `floatingHintLayout.ts` | 浮球 hint placement 與 expand/collapse 幾何；toast 尺寸 clamp |
+| `CompactAreaToastView.tsx` | 浮球換區 hint 內容（顯示與 offscreen 量測共用） |
+| `compactModeDebug.ts` | Dev 模式下 overlay 診斷 log（寫入 `overlayDevLog.ts` 並 `console.debug`） |
+| `overlayDevLog.ts` | Dev 面板 Overlay 分欄的 tail 緩衝 |
 | `ClientTxtHealthIndicator.tsx` | Overlay header 狀態燈；紅燈可點擊開啟設定 |
 | `WatcherStatusSection.tsx` | 設定頁 Client.txt 連線狀態診斷（healthy 極簡、problem 顯示可行動原因） |
 | `useCollectionTaskSync` | 將收集任務完成狀態同步到 `lastArea.rewards` |
@@ -210,7 +215,7 @@ flowchart LR
 
 | 命令 | 用途 |
 |------|------|
-| `load_settings` / `save_settings` | 讀寫 `data/settings.json`（含 `overlayHotkeyEnabled`、`overlayHotkey`） |
+| `load_settings` / `save_settings` | 讀寫 `data/settings.json`（含 `overlayHotkeyEnabled`、`overlayHotkey`、浮球換區 hint 設定） |
 | `get_overlay_hotkey_status` / `reapply_overlay_hotkey` | 查詢 global 熱鍵註冊狀態；手動重試 register |
 | `load_character` / `list_profiles` / `switch_profile` / `set_active_profile_build_file` | 角色與 profile；`ProfilesState` 含 `activeBuildFile` |
 | `detect_client_txt` | 自動偵測 PoE2 日誌路徑 |

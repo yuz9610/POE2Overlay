@@ -4,7 +4,8 @@ export type CardPanelKey =
   | "transition"
   | "skills"
   | "passives"
-  | "collection";
+  | "collection"
+  | "dev";
 
 export const ALL_CARD_PANEL_KEYS: CardPanelKey[] = [
   "area",
@@ -13,6 +14,7 @@ export const ALL_CARD_PANEL_KEYS: CardPanelKey[] = [
   "skills",
   "passives",
   "collection",
+  "dev",
 ];
 
 export const DEFAULT_CARD_PANEL_HEIGHTS: Record<CardPanelKey, number> = {
@@ -22,6 +24,7 @@ export const DEFAULT_CARD_PANEL_HEIGHTS: Record<CardPanelKey, number> = {
   skills: 170,
   passives: 130,
   collection: 220,
+  dev: 160,
 };
 
 export type CardPanelFitMode = "auto" | "expand-new" | "preserve";
