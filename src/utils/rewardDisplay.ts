@@ -28,6 +28,12 @@ export function formatRewardText(reward: AreaReward) {
   return `${formatRewardLabel(reward.label)}${reward.text}`;
 }
 
+export function displayableRewards(rewards: AreaReward[]) {
+  return rewards.filter(
+    (reward) => reward.label.trim().length > 0 || reward.text.trim().length > 0,
+  );
+}
+
 export function formatCollectionActLabel(section: string) {
   const trimmed = section.trim();
   const actMatch = /^ACT(\d+)$/i.exec(trimmed);

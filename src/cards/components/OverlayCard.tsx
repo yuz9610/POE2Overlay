@@ -1,7 +1,11 @@
 import type { AreaEvent } from "../../types";
 import { PanelChromeActions } from "./PanelChromeActions";
 import { formatChapterLabel } from "../../utils/areaDisplay";
-import { formatRewardText, rewardClassName } from "../../utils/rewardDisplay";
+import {
+  displayableRewards,
+  formatRewardText,
+  rewardClassName,
+} from "../../utils/rewardDisplay";
 
 interface Props {
   area: AreaEvent;
@@ -22,9 +26,7 @@ export function OverlayCard({
 }: Props) {
   const hint = area.hint.trim();
   const extraHint = area.extraHint.trim();
-  const rewards = area.rewards.filter(
-    (reward) => reward.label.trim() || reward.text.trim(),
-  );
+  const rewards = displayableRewards(area.rewards);
   const showHint = hint.length > 0;
   const showExtraHint = extraHint.length > 0;
   const showRewards = rewards.length > 0;

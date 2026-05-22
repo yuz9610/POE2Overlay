@@ -99,6 +99,7 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { WindowControls } from "./components/WindowControls";
 import { ReminderStack, useReminders } from "./reminders";
 import { isOverlayHotkeyConflict } from "./utils/hotkeyFormat";
+import { displayableRewards } from "./utils/rewardDisplay";
 import type { AppSettings, AreaEvent, BuildInfo } from "./types";
 
 interface SavedWindowState extends MinimizeToBallResult {}
@@ -127,6 +128,7 @@ function buildCompactAreaToast(
 ): CompactAreaToastData | null {
   const hint = area.hint.trim();
   const extraHint = hasActiveBuild ? area.extraHint.trim() : "";
+  const rewards = displayableRewards(area.rewards);
   const hasDisplayableHint =
     area.hasCustomHint || extraHint.length > 0 || settings.showWhenNoHint;
 
@@ -140,6 +142,7 @@ function buildCompactAreaToast(
     areaLevel: area.areaLevel,
     hint,
     extraHint,
+    rewards,
   };
 }
 

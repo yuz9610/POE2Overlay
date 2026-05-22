@@ -1,5 +1,7 @@
 import { forwardRef, type CSSProperties } from "react";
 import type { FloatingHintPlacement } from "../app/floatingHintLayout";
+import type { AreaReward } from "../types";
+import { formatRewardText, rewardClassName } from "../utils/rewardDisplay";
 
 export interface CompactAreaToastData {
   key: string;
@@ -7,6 +9,7 @@ export interface CompactAreaToastData {
   areaLevel?: number | null;
   hint: string;
   extraHint: string;
+  rewards?: AreaReward[];
 }
 
 interface Props {
@@ -30,6 +33,11 @@ export const CompactAreaToastView = forwardRef<HTMLDivElement, Props>(
       .filter(Boolean)
       .join(" ");
 
+    const showHint = toast.hint.length > 0;
+    const showExtraHint = toast.extraHint.length > 0;
+    const rewards = toast.rewards ?? [];
+    const showRewards = rewards.length > 0;
+
     return (
       <div
         ref={ref}
@@ -49,13 +57,29 @@ export const CompactAreaToastView = forwardRef<HTMLDivElement, Props>(
             <span className="compact-area-toast__level">Lv {toast.areaLevel}</span>
           )}
         </div>
-        {toast.hint ? (
+        {showHint ? (
           <p className="compact-area-toast__hint">{toast.hint}</p>
         ) : null}
-        {toast.extraHint ? (
+        {showExtraHint ? (
           <p className="compact-area-toast__hint compact-area-toast__hint--build">
             {toast.extraHint}
           </p>
+        ) : null}
+        {(showHint || showExtraHint) && showRewards ? (
+          <hr className="compact-area-toast__divider" />
+        ) : null}
+        {showRewards ? (
+          <ul className="compact-area-toast__reward-list">
+            {rewards.map((reward, index) => (
+              <li
+                key={`${reward.label}-${reward.text}-${index}`}
+                className={rewardClassName(reward.priority, reward.completed)}
+              >
+                {reward.completed ? "✓ " : ""}
+                {formatRewardText(reward)}
+              </li>
+            ))}
+          </ul>
         ) : null}
       </div>
     );

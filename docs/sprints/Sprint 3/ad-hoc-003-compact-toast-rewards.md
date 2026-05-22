@@ -7,7 +7,7 @@
 | Task | ad-hoc-003 浮球換區提示含區域獎勵 |
 | Parent item | —（Sprint 3 ad-hoc，無 parent item） |
 | Sprint | Sprint 3 |
-| Status | Planned |
+| Status | Done |
 | Dependencies | 無（行為延續 I009-01，非硬依賴） |
 
 ## 需求
@@ -27,6 +27,7 @@ Non-goals：
 - 不改 `areas.json` schema。
 - 不新增「僅顯示 Must 獎勵」等設定開關。
 - 不改 I009-01 的 enabled／duration 設定語意。
+- **不修改 sample walkthrough 浮球示範內容**（`ONBOARDING_SAMPLE_COMPACT_TOAST` 維持原 hint／extraHint；`rewards` 為可選欄位）。
 
 ## 驗證方式
 
@@ -49,18 +50,46 @@ Non-goals：
 
 無硬依賴。產品上延續 I009-01（Done）。
 
-## 實作要點
+## Execution plan（已確認）
 
-- `buildCompactAreaToast`：`src/App.tsx`
-- `CompactAreaToastView`：`src/components/CompactAreaToastView.tsx`
-- 對照：`src/cards/components/OverlayCard.tsx`
-- 量測：`src/app/floatingHintLayout.ts`、`OnboardingCompactPreview`（若有示範 toast 資料需補 rewards）
+1. `displayableRewards()` 抽至 `rewardDisplay.ts`；`OverlayCard` 與 `buildCompactAreaToast` 共用。
+2. `CompactAreaToastData.rewards?`；`buildCompactAreaToast` 帶入過濾後 rewards；可見性 gate 不變。
+3. `CompactAreaToastView` 渲染 divider + reward list（對齊 overlay 順序）。
+4. `styles.css` toast rewards 樣式；量測沿用既有 scrollHeight。
+5. 不動 walkthrough sample toast 文案／示範 rewards。
+6. 同步 USER_GUIDE、ARCHITECTURE。
 
 ## 決策記錄
 
 - Sprint 3 ad-hoc 插入；無 parent item、不更新 BRAINSTORM。
 - rewards 顯示規則與 overlay 區域卡一致，不另加篩選。
+- 執行時確認：**不修改** onboarding sample 浮球示範內容；`rewards` 設為可選以相容既有 sample 物件。
 
 ## 成果
 
-（執行後填寫）
+### 程式變更
+
+| 檔案 | 變更 |
+|------|------|
+| `src/utils/rewardDisplay.ts` | `displayableRewards()` |
+| `src/cards/components/OverlayCard.tsx` | 改用 shared filter |
+| `src/App.tsx` | `buildCompactAreaToast` 帶 rewards |
+| `src/components/CompactAreaToastView.tsx` | 渲染 rewards |
+| `src/styles.css` | toast divider／reward list |
+| `docs/USER_GUIDE.md`、`docs/ARCHITECTURE.md` | 浮球 hint 含 rewards |
+
+### 驗證
+
+- `npm.cmd run check:encoding` — OK（223 text files）
+- `npm.cmd run build` — OK
+
+### 手動驗收
+
+- [x] 浮球換區 toast 含 rewards，與區域卡一致
+- [x] 完整 overlay 不重复 toast
+- [x] 多 rewards 時尺寸／捲動合理
+- [x] Walkthrough sample 浮球示範未改動
+
+### Step 5 驗收（2026-05-22）
+
+Accept。人類手動驗收通過；walkthrough sample 浮球內容未修改。無暫時性 diagnostic log 需清理。
