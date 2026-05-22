@@ -1,25 +1,43 @@
 use crate::settings::WindowState;
 use tauri::{PhysicalPosition, PhysicalSize, Position, Size, WebviewWindow};
 
-const MIN_WINDOW_WIDTH: u32 = 200;
-const MIN_WINDOW_HEIGHT: u32 = 120;
-const COMPACT_BALL_MAX_SIZE: u32 = 52;
-const COMPACT_BALL_MIN_SIZE: u32 = 40;
-const DEFAULT_WINDOW_WIDTH: u32 = 420;
-const DEFAULT_WINDOW_HEIGHT: u32 = 340;
+const OVERLAY_ABSOLUTE_MIN_LOGICAL_WIDTH: f64 = 320.0;
+const OVERLAY_ABSOLUTE_MIN_LOGICAL_HEIGHT: f64 = 280.0;
+const DEFAULT_OVERLAY_LOGICAL_WIDTH: f64 = 420.0;
+const DEFAULT_OVERLAY_LOGICAL_HEIGHT: f64 = 340.0;
+const COMPACT_BALL_LOGICAL_SIZE: f64 = 52.0;
+const COMPACT_BALL_MIN_LOGICAL: f64 = 40.0;
 const DEFAULT_WINDOW_OFFSET_X: i32 = 40;
 const DEFAULT_WINDOW_OFFSET_Y: i32 = 80;
 
-pub(crate) fn is_compact_ball_state(state: &WindowState) -> bool {
-    state.width >= COMPACT_BALL_MIN_SIZE
-        && state.width <= COMPACT_BALL_MAX_SIZE + 8
-        && state.height >= COMPACT_BALL_MIN_SIZE
-        && state.height <= COMPACT_BALL_MAX_SIZE + 8
+fn window_scale_factor(window: &WebviewWindow) -> f64 {
+    window.scale_factor().unwrap_or(1.0)
 }
 
-pub(crate) fn valid_window_state(state: &WindowState) -> bool {
-    is_compact_ball_state(state)
-        || (state.width >= MIN_WINDOW_WIDTH && state.height >= MIN_WINDOW_HEIGHT)
+fn overlay_min_physical(window: &WebviewWindow) -> (u32, u32) {
+    let scale = window_scale_factor(window);
+    (
+        (OVERLAY_ABSOLUTE_MIN_LOGICAL_WIDTH * scale).round() as u32,
+        (OVERLAY_ABSOLUTE_MIN_LOGICAL_HEIGHT * scale).round() as u32,
+    )
+}
+
+pub(crate) fn is_compact_ball_state(window: &WebviewWindow, state: &WindowState) -> bool {
+    let scale = window_scale_factor(window);
+    let max = ((COMPACT_BALL_LOGICAL_SIZE + 8.0) * scale).round() as u32;
+    let min = (COMPACT_BALL_MIN_LOGICAL * scale).round() as u32;
+    state.width >= min
+        && state.width <= max
+        && state.height >= min
+        && state.height <= max
+}
+
+pub(crate) fn valid_window_state(window: &WebviewWindow, state: &WindowState) -> bool {
+    if is_compact_ball_state(window, state) {
+        return true;
+    }
+    let (min_w, min_h) = overlay_min_physical(window);
+    state.width >= min_w && state.height >= min_h
 }
 
 fn primary_work_area(window: &WebviewWindow) -> (i32, i32, u32, u32) {
@@ -62,14 +80,22 @@ fn window_intersects_work_area(
 }
 
 fn clamp_window_state_to_work_area(
+    window: &WebviewWindow,
     state: WindowState,
     work_x: i32,
     work_y: i32,
     work_w: u32,
     work_h: u32,
 ) -> WindowState {
-    let width = state.width.clamp(MIN_WINDOW_WIDTH, work_w);
-    let height = state.height.clamp(MIN_WINDOW_HEIGHT, work_h);
+    let (min_w, min_h) = if is_compact_ball_state(window, &state) {
+        let scale = window_scale_factor(window);
+        let min = (COMPACT_BALL_MIN_LOGICAL * scale).round() as u32;
+        (min, min)
+    } else {
+        overlay_min_physical(window)
+    };
+    let width = state.width.clamp(min_w, work_w);
+    let height = state.height.clamp(min_h, work_h);
     let max_x = work_x + work_w as i32 - width as i32;
     let max_y = work_y + work_h as i32 - height as i32;
     let x = state.x.clamp(work_x, max_x.max(work_x));
@@ -83,12 +109,21 @@ fn clamp_window_state_to_work_area(
     }
 }
 
-fn default_window_state(work_x: i32, work_y: i32, work_w: u32, work_h: u32) -> WindowState {
+fn default_window_state(
+    window: &WebviewWindow,
+    work_x: i32,
+    work_y: i32,
+    work_w: u32,
+    work_h: u32,
+) -> WindowState {
+    let scale = window_scale_factor(window);
+    let width = (DEFAULT_OVERLAY_LOGICAL_WIDTH * scale).round() as u32;
+    let height = (DEFAULT_OVERLAY_LOGICAL_HEIGHT * scale).round() as u32;
     WindowState {
         x: work_x + DEFAULT_WINDOW_OFFSET_X,
         y: work_y + DEFAULT_WINDOW_OFFSET_Y,
-        width: DEFAULT_WINDOW_WIDTH.min(work_w),
-        height: DEFAULT_WINDOW_HEIGHT.min(work_h),
+        width: width.min(work_w),
+        height: height.min(work_h),
     }
 }
 
@@ -97,7 +132,7 @@ pub(crate) fn normalize_window_state(
     state: WindowState,
     source: &str,
 ) -> WindowState {
-    if is_compact_ball_state(&state) {
+    if is_compact_ball_state(window, &state) {
         let (work_x, work_y, work_w, work_h) = primary_work_area(window);
         let width = state.width;
         let height = state.height;
@@ -111,14 +146,15 @@ pub(crate) fn normalize_window_state(
         };
     }
 
-    if !valid_window_state(&state) {
+    if !valid_window_state(window, &state) {
         let (work_x, work_y, work_w, work_h) = primary_work_area(window);
-        let fallback = default_window_state(work_x, work_y, work_w, work_h);
+        let fallback = default_window_state(window, work_x, work_y, work_w, work_h);
         log::warn!(
-            target: "app",
-            "invalid {source} window size ({}x{}); using default frame x={} y={} w={} h={}",
+            target: "wt-layout",
+            "invalid {source} window size ({}x{} scale={}); using default frame x={} y={} w={} h={}",
             state.width,
             state.height,
+            window_scale_factor(window),
             fallback.x,
             fallback.y,
             fallback.width,
@@ -133,17 +169,17 @@ pub(crate) fn normalize_window_state(
     }
 
     log::warn!(
-        target: "app",
+        target: "wt-layout",
         "off-screen {source} window (x={} y={} w={} h={}); clamping to primary work area",
         state.x,
         state.y,
         state.width,
         state.height
     );
-    let clamped = clamp_window_state_to_work_area(state, work_x, work_y, work_w, work_h);
+    let clamped = clamp_window_state_to_work_area(window, state, work_x, work_y, work_w, work_h);
     if window_intersects_work_area(&clamped, work_x, work_y, work_w, work_h) {
-        log::warn!(
-            target: "app",
+        log::debug!(
+            target: "wt-layout",
             "clamped {source} window frame to x={} y={} w={} h={}",
             clamped.x,
             clamped.y,
@@ -153,9 +189,9 @@ pub(crate) fn normalize_window_state(
         return clamped;
     }
 
-    let fallback = default_window_state(work_x, work_y, work_w, work_h);
+    let fallback = default_window_state(window, work_x, work_y, work_w, work_h);
     log::warn!(
-        target: "app",
+        target: "wt-layout",
         "clamped {source} window still off-screen; using default frame x={} y={} w={} h={}",
         fallback.x,
         fallback.y,
@@ -168,12 +204,13 @@ pub(crate) fn normalize_window_state(
 pub(crate) fn apply_window_frame(window: &WebviewWindow, state: WindowState, source: &str) {
     let normalized = normalize_window_state(window, state, source);
     log::info!(
-        target: "app",
-        "apply {source} window frame x={} y={} w={} h={}",
+        target: "wt-layout",
+        "apply {source} window frame x={} y={} w={} h={} scale={}",
         normalized.x,
         normalized.y,
         normalized.width,
-        normalized.height
+        normalized.height,
+        window_scale_factor(window)
     );
 
     let _ = window.set_size(Size::Physical(PhysicalSize {
@@ -210,12 +247,13 @@ pub(crate) fn ensure_main_window_visible(window: &WebviewWindow) {
 
     if let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) {
         log::info!(
-            target: "app",
-            "main window visible after startup x={} y={} w={} h={}",
+            target: "wt-layout",
+            "main window visible after startup x={} y={} w={} h={} scale={}",
             position.x,
             position.y,
             size.width,
-            size.height
+            size.height,
+            window_scale_factor(window)
         );
     }
 }

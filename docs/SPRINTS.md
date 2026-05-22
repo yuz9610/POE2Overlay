@@ -27,7 +27,7 @@ Sprint 5 目標：修復 **P0 Overlay 熱修**（分辨率／DPI 顯示不全、
 
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
-| ad-hoc-004 | Overlay UI 分辨率／DPI 顯示不全 | Planned | [Task doc](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
+| ad-hoc-004 | Overlay UI 分辨率／DPI 顯示不全 | Done | [Task doc](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
 | ad-hoc-005 | 遊戲前台無法 Alt 互動／拖拽 | Planned | [Task doc](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) |
 | I032-01 | AI build prompt pack | Planned | [Task doc](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
 | I032-02 | Draft 檢視與編輯（`.drafts/`） | Planned | [Task doc](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
@@ -113,7 +113,7 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I031-01 | I031 | 計時語意與儲存 schema | Unscheduled | Unscheduled | 無 | Task doc：BRAINSTORM I031 定案；Act 完成／map 累計／profile session |
 | I031-02 | I031 | 計時後端（watcher + 持久化） | Unscheduled | Unscheduled | I031-01 | `Client.txt` 換區 + areas section |
 | I031-03 | I031 | 計時 UI | Unscheduled | Unscheduled | I031-02 | 設定頁或專區顯示 Act／map 累計 |
-| ad-hoc-004 | — | Overlay UI 分辨率／DPI 顯示不全 | Sprint 5 | Planned | 無 | 玩家 feedback：卡片／頂欄裁切或顯示不全；疑分辨率、Windows 縮放、視窗尺寸與 CSS 溢出；復現矩陣 + 修復可讀性（滾動／最小尺寸／scaleFactor）。Task doc: [ad-hoc-004](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
+| ad-hoc-004 | — | Overlay UI 分辨率／DPI 顯示不全 | Sprint 5 | Done | 無 | 統一 `overlayWindowLayout/`（DPI logical↔physical、work area 25%×90% max）；智能 resize 門控；手動 resize 關閉智能；卡片預設折疊持久化。Task doc: [ad-hoc-004](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
 | ad-hoc-005 | — | 遊戲前台無法 Alt 互動／拖拽 | Sprint 5 | Planned | 無 | 玩家 feedback：PoE2 前台時 Alt 點擊、Alt+Ctrl 拖拽無效；切出遊戲恢復；調查 `start_alt_click_gate`／`GetAsyncKeyState`／`cursor_position`／全螢幕 Raw Input。Task doc: [ad-hoc-005](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) |
 | I032-01 | I032 | AI build prompt pack | Sprint 5 | Planned | 無 | 可複製 prompt + 使用說明；任意 AI + 攻略來源 → draft JSON；對齊 `BUILD_JSON.md`／`CREATE_BUILD.md`；draft 存 `.drafts/`、發布前勿直寫 `data/build/`。Task doc: [I032-01](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
 | I032-02 | I032 | Draft 檢視與編輯（`.drafts/`） | Sprint 5 | Planned | I032-01 | BD Manager 列出／開啟 `.drafts/` JSON；Draft 標籤；沿用 I002-04 詳情編輯。Task doc: [I032-02](./sprints/Sprint%205/I032-02-draft-view-edit.md) |

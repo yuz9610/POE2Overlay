@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { onOverlayWindowResized } from "../api/tauri";
+import { scheduleOverlayLayout } from "../app/overlayWindowLayout/schedule";
 import type { GemReminderConfig } from "../reminders/types";
 import type { AreaEvent, BuildInfo, CharacterInfo } from "../types";
 import { shouldShowTransitionPanel } from "../utils/buildStage";
@@ -23,8 +24,10 @@ import {
 import { expandedCardPanelExpandToggles } from "./storage";
 import {
   loadCardPanelExpandToggles,
+  loadCollapsedPanels,
   loadSmartResizeEnabled,
   saveCardPanelExpandToggles,
+  saveCollapsedPanels,
   saveSmartResizeEnabled,
 } from "./storage";
 import {
@@ -64,8 +67,8 @@ export function useCardStack({
   syncAreaCompletions,
   devPanelProps,
 }: UseCardStackOptions) {
-  const [collapsedPanels, setCollapsedPanels] = useState<CardPanelKey[]>(
-    walkthroughMode ? [] : ["collection"],
+  const [collapsedPanels, setCollapsedPanels] = useState<CardPanelKey[]>(() =>
+    walkthroughMode ? [] : loadCollapsedPanels(),
   );
   const [panelHeights, setPanelHeights] = useState(DEFAULT_CARD_PANEL_HEIGHTS);
   const [panelExpandToggles, setPanelExpandToggles] = useState(
@@ -241,9 +244,20 @@ export function useCardStack({
 
     smartResizeFrameRef.current = requestAnimationFrame(() => {
       smartResizeFrameRef.current = null;
+      if (smartResizeEnabled) {
+        scheduleOverlayLayout({
+          mode: settingsOpen ? "overlay-settings" : "overlay",
+          reason: "smart-resize",
+          smartWindowResize: true,
+          stackRoot: stackRef.current,
+          settingsOpen,
+          onApplied: () => fitPanelsToStackRef.current("auto"),
+        });
+        return;
+      }
       fitPanelsToStackRef.current("auto");
     });
-  }, []);
+  }, [settingsOpen, smartResizeEnabled]);
 
   const togglePanelExpand = (panel: CardPanelKey) => {
     setPanelExpandToggles((current) => {
@@ -256,21 +270,58 @@ export function useCardStack({
     });
   };
 
+  const persistCollapsedPanels = useCallback(
+    (panels: CardPanelKey[]) => {
+      if (!walkthroughMode) {
+        saveCollapsedPanels(panels);
+      }
+    },
+    [walkthroughMode],
+  );
+
+  const disableSmartResize = useCallback(() => {
+    setSmartResizeEnabled((enabled) => {
+      if (!enabled) {
+        return false;
+      }
+      saveSmartResizeEnabled(false);
+      return false;
+    });
+  }, []);
+
+  const onManualWindowResizeStart = useCallback(() => {
+    disableSmartResize();
+  }, [disableSmartResize]);
+
   const collapsePanel = (panel: CardPanelKey) => {
-    setCollapsedPanels((current) =>
-      current.includes(panel) ? current : [...current, panel],
-    );
+    setCollapsedPanels((current) => {
+      if (current.includes(panel)) {
+        return current;
+      }
+      const next = [...current, panel];
+      persistCollapsedPanels(next);
+      return next;
+    });
   };
 
   const expandPanel = (panel: CardPanelKey) => {
     pendingExpandPanelRef.current = panel;
-    setCollapsedPanels((current) => current.filter((item) => item !== panel));
+    setCollapsedPanels((current) => {
+      const next = current.filter((item) => item !== panel);
+      persistCollapsedPanels(next);
+      return next;
+    });
   };
 
   const collapseCollectionForSettings = () => {
-    setCollapsedPanels((current) =>
-      current.includes("collection") ? current : [...current, "collection"],
-    );
+    setCollapsedPanels((current) => {
+      if (current.includes("collection")) {
+        return current;
+      }
+      const next: CardPanelKey[] = [...current, "collection"];
+      persistCollapsedPanels(next);
+      return next;
+    });
   };
 
   const panelStyle = (panel: CardPanelKey): CSSProperties => ({
@@ -407,8 +458,13 @@ export function useCardStack({
       const next = !enabled;
       saveSmartResizeEnabled(next);
       if (next) {
-        requestAnimationFrame(() => {
-          fitPanelsToStackRef.current("auto");
+        scheduleOverlayLayout({
+          mode: settingsOpen ? "overlay-settings" : "overlay",
+          reason: "smart-resize-enabled",
+          smartWindowResize: true,
+          stackRoot: stackRef.current,
+          settingsOpen,
+          onApplied: () => fitPanelsToStackRef.current("auto"),
         });
       }
       return next;
@@ -576,6 +632,7 @@ export function useCardStack({
     cardStackProps,
     smartResizeEnabled,
     toggleSmartResize,
+    onManualWindowResizeStart,
     collapseCollectionForSettings,
     refitForWalkthrough,
     applyWalkthroughNaturalPanelHeights,

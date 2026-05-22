@@ -43,6 +43,9 @@ import {
   withOnboardingExtraHint,
 } from "./app/onboardingSampleData";
 import {
+  normalizeOverlayWindowAtStartup,
+} from "./app/overlayWindowLayout/schedule";
+import {
   applyWalkthroughCompactPreviewLayout,
   applyWalkthroughOverlayLayoutCached,
   bootstrapWalkthroughWindowLayout,
@@ -620,6 +623,13 @@ export default function App() {
   }, [settings.devMode]);
 
   useEffect(() => {
+    if (isCompact || walkthroughSessionActive) {
+      return;
+    }
+    void normalizeOverlayWindowAtStartup();
+  }, [isCompact, walkthroughSessionActive]);
+
+  useEffect(() => {
     if (compactSessionRestoredRef.current || !settings.compactMode) {
       return;
     }
@@ -806,6 +816,7 @@ export default function App() {
   }, [compactAreaToast, isCompact]);
 
   const startResize = async () => {
+    cardStack.onManualWindowResizeStart();
     await startOverlayResizeDragging();
   };
 

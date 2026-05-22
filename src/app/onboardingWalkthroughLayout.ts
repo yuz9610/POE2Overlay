@@ -1,8 +1,18 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import { PhysicalSize } from "@tauri-apps/api/dpi";
-import { getMonitorWorkArea, readWindowFrame } from "../api/tauri";
-import { measureWalkthroughStackNaturalHeight } from "../cards/panelLayout";
+import { readWindowFrame } from "../api/tauri";
 import { CALLOUT_LANE_WIDTH } from "./onboardingCalloutLayout";
+import {
+  applyOverlayWindowLayout,
+  applyPhysicalWindowFrame,
+  collectLayoutEnvironment,
+  measureOverlayContentSize,
+} from "./overlayWindowLayout";
+import { overlayMaxLogicalSize } from "./overlayWindowLayout/environment";
+import {
+  WALKTHROUGH_BOOTSTRAP_LOGICAL_HEIGHT,
+  WALKTHROUGH_COMPACT_LAYOUT_HEIGHT,
+  WALKTHROUGH_COMPACT_PREVIEW_WIDTH,
+  WALKTHROUGH_INITIAL_OVERLAY_WIDTH,
+} from "./overlayWindowLayout/constants";
 import {
   frameToLogPayload,
   logWalkthroughLayout,
@@ -24,21 +34,11 @@ export function getWalkthroughLayoutMode(stepIndex: number): WalkthroughLayoutMo
   return "overlay";
 }
 
-const OVERLAY_PADDING_X = 24;
-const OVERLAY_PADDING_Y = 24;
-const APP_CHROME_PADDING_Y = 24;
-const MIN_OVERLAY_WIDTH = 400;
-const MIN_OVERLAY_HEIGHT = 360;
-const MAX_OVERLAY_WIDTH = 520;
-const WALKTHROUGH_BOOTSTRAP_HEIGHT = 960;
-
-/** 引導啟動時先給 overlay 區塊寬度，避免在量測完成前旁注欄被擠出視窗。 */
-export const WALKTHROUGH_INITIAL_OVERLAY_WIDTH = 440;
-
-/** 引導末段浮球示範區寬度（不含右側旁注欄）。 */
-export const WALKTHROUGH_COMPACT_PREVIEW_WIDTH = 280;
-/** 浮球示範步（8／9）共用固定視窗高度，步間切換不 resize。 */
-export const WALKTHROUGH_COMPACT_LAYOUT_HEIGHT = 300;
+export {
+  WALKTHROUGH_INITIAL_OVERLAY_WIDTH,
+  WALKTHROUGH_COMPACT_PREVIEW_WIDTH,
+  WALKTHROUGH_COMPACT_LAYOUT_HEIGHT,
+} from "./overlayWindowLayout/constants";
 
 export function isWalkthroughCompactLayoutMode(
   mode: WalkthroughLayoutMode,
@@ -46,58 +46,34 @@ export function isWalkthroughCompactLayoutMode(
   return mode === "compact-ball" || mode === "compact-hint";
 }
 
-export function measureWalkthroughOverlaySize(): {
-  width: number;
-  height: number;
-} {
-  const toolbar = document.querySelector(".overflow-menu-bar");
-  const alerts = document.querySelector(".walkthrough-alerts-region");
-  const stack = document.querySelector(".app-shell__overlay-pane .stack");
-
-  const stackHeight =
-    stack instanceof HTMLElement ? measureWalkthroughStackNaturalHeight(stack) : 0;
-  const stackWidth = stack instanceof HTMLElement ? stack.scrollWidth : 0;
-
-  const width = Math.min(
-    MAX_OVERLAY_WIDTH,
-    Math.max(MIN_OVERLAY_WIDTH, stackWidth + OVERLAY_PADDING_X),
-  );
-
-  const chromeHeight =
-    (toolbar?.getBoundingClientRect().height ?? 0) +
-    (alerts?.getBoundingClientRect().height ?? 0) +
-    APP_CHROME_PADDING_Y;
-
-  const height = Math.max(MIN_OVERLAY_HEIGHT, chromeHeight + stackHeight + OVERLAY_PADDING_Y);
-
-  return { width, height };
-}
-
 export function walkthroughWindowWidth(overlayWidth: number) {
   return overlayWidth + CALLOUT_LANE_WIDTH;
 }
 
-async function maxWalkthroughWindowHeight() {
-  const workArea = await getMonitorWorkArea();
-  return Math.max(MIN_OVERLAY_HEIGHT, workArea.height - 48);
+/** @deprecated Use measureOverlayContentSize from overlayWindowLayout. */
+export function measureWalkthroughOverlaySize() {
+  return measureOverlayContentSize({ includeWalkthroughAlerts: true });
 }
 
-/** 引導一出現就拉寬視窗，並暫用較高視窗以便量測自然高度。 */
 export async function bootstrapWalkthroughWindowLayout() {
   const before = await readWindowFrame();
   logWalkthroughLayout("bootstrapWalkthroughWindowLayout begin", {
     before: frameToLogPayload(before),
     targetOverlayWidth: WALKTHROUGH_INITIAL_OVERLAY_WIDTH,
-    targetWindowWidth: walkthroughWindowWidth(WALKTHROUGH_INITIAL_OVERLAY_WIDTH),
   });
-  const appWindow = getCurrentWindow();
-  const maxHeight = await maxWalkthroughWindowHeight();
-  await appWindow.setSize(
-    new PhysicalSize({
-      width: walkthroughWindowWidth(WALKTHROUGH_INITIAL_OVERLAY_WIDTH),
-      height: Math.min(maxHeight, WALKTHROUGH_BOOTSTRAP_HEIGHT),
-    }),
-  );
+
+  const env = await collectLayoutEnvironment();
+  const maxHeight = overlayMaxLogicalSize(env).height;
+
+  await applyOverlayWindowLayout({
+    mode: "overlay-walkthrough",
+    reason: "walkthrough-bootstrap",
+    contentLogicalSize: {
+      width: WALKTHROUGH_INITIAL_OVERLAY_WIDTH,
+      height: Math.min(maxHeight, WALKTHROUGH_BOOTSTRAP_LOGICAL_HEIGHT),
+    },
+  });
+
   const after = await readWindowFrame();
   logWalkthroughLayout("bootstrapWalkthroughWindowLayout end", {
     after: frameToLogPayload(after),
@@ -109,17 +85,11 @@ export async function applyWalkthroughWindowLayout(
   overlayHeight: number,
 ) {
   const before = await readWindowFrame();
-  const appWindow = getCurrentWindow();
-  const maxHeight = await maxWalkthroughWindowHeight();
-  const height = Math.min(maxHeight, overlayHeight);
-
-  await appWindow.setSize(
-    new PhysicalSize({
-      width: walkthroughWindowWidth(overlayWidth),
-      height,
-    }),
-  );
-
+  await applyOverlayWindowLayout({
+    mode: "overlay-walkthrough",
+    reason: "walkthrough-fit",
+    contentLogicalSize: { width: overlayWidth, height: overlayHeight },
+  });
   const after = await readWindowFrame();
   logWalkthroughLayout("applyWalkthroughWindowLayout", {
     overlayWidth,
@@ -127,11 +97,7 @@ export async function applyWalkthroughWindowLayout(
     before: frameToLogPayload(before),
     after: frameToLogPayload(after),
   });
-
-  return {
-    overlayWidth,
-    overlayHeight: height,
-  };
+  return { overlayWidth, overlayHeight };
 }
 
 function awaitAnimationFrames(count: number) {
@@ -154,14 +120,13 @@ export async function fitWalkthroughWindowAfterLayout(
   await awaitAnimationFrames(2);
   applyNaturalPanelHeights();
   await awaitAnimationFrames(2);
-  // 裝備推薦非同步載入後詞條展開會改變高度
   await new Promise<void>((resolve) => {
     window.setTimeout(resolve, 400);
   });
   applyNaturalPanelHeights();
   await awaitAnimationFrames(2);
 
-  const measured = measureWalkthroughOverlaySize();
+  const measured = measureOverlayContentSize({ includeWalkthroughAlerts: true });
   setOverlayWidth(measured.width);
   await applyWalkthroughWindowLayout(measured.width, measured.height);
   await awaitAnimationFrames(1);
@@ -171,10 +136,14 @@ export async function fitWalkthroughWindowAfterLayout(
 
 export async function applyWalkthroughCompactPreviewLayout() {
   await awaitAnimationFrames(2);
-  await applyWalkthroughWindowLayout(
-    WALKTHROUGH_COMPACT_PREVIEW_WIDTH,
-    WALKTHROUGH_COMPACT_LAYOUT_HEIGHT,
-  );
+  await applyOverlayWindowLayout({
+    mode: "walkthrough-compact-preview",
+    reason: "walkthrough-compact-preview",
+    contentLogicalSize: {
+      width: WALKTHROUGH_COMPACT_PREVIEW_WIDTH,
+      height: WALKTHROUGH_COMPACT_LAYOUT_HEIGHT,
+    },
+  });
   return {
     width: WALKTHROUGH_COMPACT_PREVIEW_WIDTH,
     height: WALKTHROUGH_COMPACT_LAYOUT_HEIGHT,
@@ -197,9 +166,7 @@ export async function restoreWalkthroughWindowLayout(
     return;
   }
   const before = await readWindowFrame();
-  const appWindow = getCurrentWindow();
-  await appWindow.setSize(savedFrame.size);
-  await appWindow.setPosition(savedFrame.position);
+  await applyPhysicalWindowFrame(savedFrame.size, savedFrame.position);
   const after = await readWindowFrame();
   logWalkthroughLayout("restoreWalkthroughWindowLayout", {
     target: frameToLogPayload(savedFrame),

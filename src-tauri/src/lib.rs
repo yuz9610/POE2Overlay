@@ -521,7 +521,7 @@ pub(crate) fn current_window_state(window: &tauri::WebviewWindow) -> Option<Wind
         width: size.width,
         height: size.height,
     };
-    window_state::valid_window_state(&state).then_some(state)
+    window_state::valid_window_state(window, &state).then_some(state)
 }
 
 fn apply_startup_window_state(window: &tauri::WebviewWindow) {
@@ -532,7 +532,9 @@ fn apply_startup_window_state(window: &tauri::WebviewWindow) {
 
     if settings.compact_mode {
         if let Some(ball) = settings.compact_ball_state {
-            if window_state::is_compact_ball_state(&ball) || window_state::valid_window_state(&ball) {
+            if window_state::is_compact_ball_state(window, &ball)
+                || window_state::valid_window_state(window, &ball)
+            {
                 window_state::apply_window_frame(window, ball, "compact-ball");
                 COMPACT_WINDOW_MODE.store(true, Ordering::Relaxed);
                 return;

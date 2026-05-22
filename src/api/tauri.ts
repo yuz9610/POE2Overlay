@@ -8,13 +8,15 @@ import { listen } from "@tauri-apps/api/event";
 import {
   currentMonitor,
   getCurrentWindow,
+  LogicalSize,
   PhysicalPosition,
   PhysicalSize,
 } from "@tauri-apps/api/window";
+import { applyOverlayWindowLayout } from "../app/overlayWindowLayout/apply";
+import { logicalToPhysical } from "../app/overlayWindowLayout/coordinates";
 import type { FloatingHintPlacement } from "../app/floatingHintLayout";
 import {
   computeCompactBallFrame,
-  computeExpandedHintFrame,
   DEFAULT_FLOATING_HINT_PLACEMENT,
   getBallScreenRect,
   type ScreenRect,
@@ -385,11 +387,12 @@ export async function moveWindowToFloatingBall(
   const anchorScreenY = position.y + anchorClientY * scaleFactor;
 
   await setCompactWindowMode(true);
-  await appWindow.setSize(new PhysicalSize(ballSize, ballSize));
+  const ballPhysical = logicalToPhysical(ballSize, scaleFactor);
+  await appWindow.setSize(new LogicalSize(ballSize, ballSize));
   await appWindow.setPosition(
     new PhysicalPosition(
-      Math.round(anchorScreenX - ballSize / 2),
-      Math.round(anchorScreenY - ballSize / 2),
+      Math.round(anchorScreenX - ballPhysical / 2),
+      Math.round(anchorScreenY - ballPhysical / 2),
     ),
   );
 
@@ -469,13 +472,15 @@ export async function getFloatingBallScreenRect(
   activeHintPlacement: FloatingHintPlacement | null = null,
 ): Promise<ScreenRect> {
   const appWindow = getCurrentWindow();
-  const [position, size] = await Promise.all([
+  const [position, size, scaleFactor] = await Promise.all([
     appWindow.outerPosition(),
     appWindow.outerSize(),
+    appWindow.scaleFactor(),
   ]);
 
+  const ballPhysical = logicalToPhysical(ballSize, scaleFactor);
   const placement =
-    size.width <= ballSize && size.height <= ballSize
+    size.width <= ballPhysical + 4 && size.height <= ballPhysical + 4
       ? "compact"
       : (activeHintPlacement ?? DEFAULT_FLOATING_HINT_PLACEMENT);
 
@@ -484,7 +489,7 @@ export async function getFloatingBallScreenRect(
     position.y,
     size.width,
     size.height,
-    ballSize,
+    placement === "compact" ? size.width : ballPhysical,
     placement,
   );
 }
@@ -517,19 +522,17 @@ export async function expandFloatingBallForHint(
   activeHintPlacement: FloatingHintPlacement | null = null,
 ) {
   const ballRect = await getFloatingBallScreenRect(ballSize, activeHintPlacement);
-  const frame = computeExpandedHintFrame(
-    ballRect,
-    toastWidth,
-    toastHeight,
-    placement,
-    ballSize,
-  );
-  const appWindow = getCurrentWindow();
-
-  await appWindow.setSize(new PhysicalSize(frame.width, frame.height));
-  await appWindow.setPosition(
-    new PhysicalPosition(Math.round(frame.x), Math.round(frame.y)),
-  );
+  await applyOverlayWindowLayout({
+    mode: "compact-hint",
+    reason: "compact-area-hint",
+    compactHint: {
+      toastLogicalWidth: toastWidth,
+      toastLogicalHeight: toastHeight,
+      placement,
+      ballSizeLogical: ballSize,
+      ballScreenRect: ballRect,
+    },
+  });
 }
 
 export async function collapseFloatingBallFrame(
@@ -537,12 +540,14 @@ export async function collapseFloatingBallFrame(
   hintPlacement: FloatingHintPlacement,
 ) {
   const appWindow = getCurrentWindow();
-  const [position, size] = await Promise.all([
+  const [position, size, scaleFactor] = await Promise.all([
     appWindow.outerPosition(),
     appWindow.outerSize(),
+    appWindow.scaleFactor(),
   ]);
 
-  if (size.width <= ballSize && size.height <= ballSize) {
+  const ballPhysical = logicalToPhysical(ballSize, scaleFactor);
+  if (size.width <= ballPhysical + 4 && size.height <= ballPhysical + 4) {
     return;
   }
 
@@ -551,12 +556,15 @@ export async function collapseFloatingBallFrame(
     position.y,
     size.width,
     size.height,
-    ballSize,
+    ballPhysical,
     hintPlacement,
   );
-  const frame = computeCompactBallFrame(ballRect, ballSize);
+  const frame = computeCompactBallFrame(ballRect, ballPhysical);
 
-  await appWindow.setSize(new PhysicalSize(frame.width, frame.height));
+  await applyOverlayWindowLayout({
+    mode: "compact-ball",
+    reason: "collapse-hint",
+  });
   await appWindow.setPosition(
     new PhysicalPosition(Math.round(frame.x), Math.round(frame.y)),
   );

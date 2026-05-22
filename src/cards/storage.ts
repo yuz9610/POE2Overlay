@@ -1,7 +1,14 @@
 import { ALL_CARD_PANEL_KEYS, type CardPanelKey } from "./types";
 
 export const CARD_PANEL_EXPAND_TOGGLES_KEY = "poe2-overlay-panel-expand-toggles";
+export const COLLAPSED_PANELS_KEY = "poe2-overlay-collapsed-panels";
 export const SMART_RESIZE_ENABLED_KEY = "poe2-overlay-smart-resize-enabled";
+
+const DEFAULT_COLLAPSED_PANELS: CardPanelKey[] = [
+  "passives",
+  "transition",
+  "collection",
+];
 export const GEAR_VISIBILITY_KEY_PREFIX = "poe2-overlay-gear-visibility";
 
 function gearVisibilityStorageKey(profileName: string): string {
@@ -88,6 +95,28 @@ export function saveCardPanelExpandToggles(toggles: Record<CardPanelKey, boolean
     CARD_PANEL_EXPAND_TOGGLES_KEY,
     JSON.stringify(toggles),
   );
+}
+
+export function loadCollapsedPanels(): CardPanelKey[] {
+  try {
+    const raw = window.localStorage.getItem(COLLAPSED_PANELS_KEY);
+    if (!raw) {
+      return [...DEFAULT_COLLAPSED_PANELS];
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [...DEFAULT_COLLAPSED_PANELS];
+    }
+    return parsed.filter((panel): panel is CardPanelKey =>
+      ALL_CARD_PANEL_KEYS.includes(panel as CardPanelKey),
+    );
+  } catch {
+    return [...DEFAULT_COLLAPSED_PANELS];
+  }
+}
+
+export function saveCollapsedPanels(panels: readonly CardPanelKey[]) {
+  window.localStorage.setItem(COLLAPSED_PANELS_KEY, JSON.stringify([...panels]));
 }
 
 export function loadSmartResizeEnabled(): boolean {
