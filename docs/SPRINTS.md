@@ -13,6 +13,7 @@
 | Current Sprint | [Sprint 5](#sprint-5) |
 | Last completed sprint | [Sprint 4](#sprint-4) — [summary](./sprints/Sprint%204/SUMMARY.md) |
 | In-progress tasks | — |
+| Deferred / waiting | ad-hoc-005（等待玩家 feedback） |
 | Active parent items | I032（Planned） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
 | Task / summary format | [sprints/README.md](./sprints/README.md) |
@@ -21,14 +22,14 @@
 
 #### Sprint 5
 
-Sprint 5 目標：修復 **P0 Overlay 熱修**（分辨率／DPI 顯示不全、遊戲前台 Alt 互動失效），並**完整交付 I032 AI build 入庫 v1**——對外 **AI prompt** + **BD Manager 草稿檢視／編輯／發布**（draft → published，依現有 schema 寫入 `data/build/`）。
+Sprint 5 目標：**ad-hoc-004**（DPI／layout）已 Done；**完整交付 I032 AI build 入庫 v1**——對外 **AI prompt** + **BD Manager 草稿檢視／編輯／發布**（draft → published，依現有 schema 寫入 `data/build/`）。**ad-hoc-005**（遊戲前台 Alt 互動）已 **Deferred**（2026-05-22），待 F6／換鍵／Alt 等 feedback 後再開 Step 4。
 
-並行方式：**ad-hoc-004**、**ad-hoc-005**、**I032-01**～**I032-03** 同 sprint 內無固定優先序；I032 硬依賴仍為 I032-01 → I032-02 → I032-03。
+並行方式：**I032-01**～**I032-03**；I032 硬依賴仍為 I032-01 → I032-02 → I032-03。**ad-hoc-004** Done；**ad-hoc-005** Deferred。
 
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
 | ad-hoc-004 | Overlay UI 分辨率／DPI 顯示不全 | Done | [Task doc](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
-| ad-hoc-005 | 遊戲前台無法 Alt 互動／拖拽 | Planned | [Task doc](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) |
+| ad-hoc-005 | 遊戲前台無法 Alt 互動／拖拽 | Deferred | [Task doc](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) — 等待 feedback（F6／換鍵／Alt） |
 | I032-01 | AI build prompt pack | Planned | [Task doc](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
 | I032-02 | Draft 檢視與編輯（`.drafts/`） | Planned | [Task doc](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
 | I032-03 | 發布 gate（draft → published） | Planned | [Task doc](./sprints/Sprint%205/I032-03-publish-gate.md) |
@@ -53,6 +54,7 @@ Sprint 5 目標：修復 **P0 Overlay 熱修**（分辨率／DPI 顯示不全、
 
 | ID | Waiting for |
 |----|-------------|
+| ad-hoc-005 | 玩家 feedback：F6 桌面／遊戲前台是否有效、換鍵是否有效、Alt 互動、管理員／環境；見 [task doc 問卷](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md#feedback-問卷待收集) |
 | I004-02 / I004-03 / I004-04 / I004-05 | I004-01 |
 | I027-02 | I027-01 |
 | I029-02 / I029-03 / I029-04 | I029-01（I029-02 可部分與 I027-02 並行） |
@@ -114,7 +116,7 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I031-02 | I031 | 計時後端（watcher + 持久化） | Unscheduled | Unscheduled | I031-01 | `Client.txt` 換區 + areas section |
 | I031-03 | I031 | 計時 UI | Unscheduled | Unscheduled | I031-02 | 設定頁或專區顯示 Act／map 累計 |
 | ad-hoc-004 | — | Overlay UI 分辨率／DPI 顯示不全 | Sprint 5 | Done | 無 | 統一 `overlayWindowLayout/`（DPI logical↔physical、work area 25%×90% max）；智能 resize 門控；手動 resize 關閉智能；卡片預設折疊持久化。Task doc: [ad-hoc-004](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
-| ad-hoc-005 | — | 遊戲前台無法 Alt 互動／拖拽 | Sprint 5 | Planned | 無 | 玩家 feedback：PoE2 前台時 Alt 點擊、Alt+Ctrl 拖拽無效；切出遊戲恢復；調查 `start_alt_click_gate`／`GetAsyncKeyState`／`cursor_position`／全螢幕 Raw Input。Task doc: [ad-hoc-005](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) |
+| ad-hoc-005 | — | 遊戲前台無法 Alt 互動／拖拽 | Sprint 5 | Deferred | 無 | **Deferred 2026-05-22** — 開發机無法復現；待 feedback 分類 F6／換鍵／Alt 失敗模式後再 Step 4。Task doc: [ad-hoc-005](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) |
 | I032-01 | I032 | AI build prompt pack | Sprint 5 | Planned | 無 | 可複製 prompt + 使用說明；任意 AI + 攻略來源 → draft JSON；對齊 `BUILD_JSON.md`／`CREATE_BUILD.md`；draft 存 `.drafts/`、發布前勿直寫 `data/build/`。Task doc: [I032-01](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
 | I032-02 | I032 | Draft 檢視與編輯（`.drafts/`） | Sprint 5 | Planned | I032-01 | BD Manager 列出／開啟 `.drafts/` JSON；Draft 標籤；沿用 I002-04 詳情編輯。Task doc: [I032-02](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
 | I032-03 | I032 | 發布 gate（draft → published） | Sprint 5 | Planned | I032-02 | 發布按鈕：`check:build-schema` → 寫入 `data/build/<檔名>.json` → UI Published、列表可見。Task doc: [I032-03](./sprints/Sprint%205/I032-03-publish-gate.md) |
