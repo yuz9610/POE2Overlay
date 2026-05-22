@@ -142,6 +142,10 @@ Sprint X 目標：<一段話描述本 sprint 要達成的 outcome>
 
 ### Current Sprint
 
+無
+
+### Previous Sprints
+
 #### Sprint 2
 
 Sprint 2 目標：收斂 Sprint 1 已開始的 foundation——讓 Overlay 的 profile/build ownership 真正落地，讓 Client.txt 健康狀態回到主畫面可見，同時建立 PoE2 BD Manager 第二 exe 基礎。
@@ -157,7 +161,7 @@ Sprint 2 目標：收斂 Sprint 1 已開始的 foundation——讓 Overlay 的 p
 
 本 sprint 刻意不包含：I002-03～I002-05（等 I002-02）、I013-01、I004/I011/I012 多數資料驗證依賴項、I026-01（依賴 I001-03 與 I008-02）、I009-01。
 
-### Previous Sprints
+驗收報告：[Sprint 2 SUMMARY.md](./sprints/Sprint%202/SUMMARY.md)
 
 #### Sprint 1
 
