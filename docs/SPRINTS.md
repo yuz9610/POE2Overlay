@@ -10,16 +10,30 @@
 
 | Area | Status |
 |------|--------|
-| Current Sprint | —（見 [Planning Pool](#planning-pool)） |
+| Current Sprint | [Sprint 5](#sprint-5) |
 | Last completed sprint | [Sprint 4](#sprint-4) — [summary](./sprints/Sprint%204/SUMMARY.md) |
 | In-progress tasks | — |
-| Active parent items | — |
+| Active parent items | I032（Planned） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
 | Task / summary format | [sprints/README.md](./sprints/README.md) |
 
 ## Current Sprint
 
-無進行中 sprint。下一輪請走 Step 3 sprint planning；候選見下方 [Planning Pool](#planning-pool)。
+#### Sprint 5
+
+Sprint 5 目標：修復 **P0 Overlay 熱修**（分辨率／DPI 顯示不全、遊戲前台 Alt 互動失效），並**完整交付 I032 AI build 入庫 v1**——對外 **AI prompt** + **BD Manager 草稿檢視／編輯／發布**（draft → published，依現有 schema 寫入 `data/build/`）。
+
+並行方式：**ad-hoc-004**、**ad-hoc-005**、**I032-01**～**I032-03** 同 sprint 內無固定優先序；I032 硬依賴仍為 I032-01 → I032-02 → I032-03。
+
+| ID | Item | Progress | Notes |
+|----|------|----------|-------|
+| ad-hoc-004 | Overlay UI 分辨率／DPI 顯示不全 | Planned | [Task doc](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
+| ad-hoc-005 | 遊戲前台無法 Alt 互動／拖拽 | Planned | [Task doc](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) |
+| I032-01 | AI build prompt pack | Planned | [Task doc](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
+| I032-02 | Draft 檢視與編輯（`.drafts/`） | Planned | [Task doc](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
+| I032-03 | 發布 gate（draft → published） | Planned | [Task doc](./sprints/Sprint%205/I032-03-publish-gate.md) |
+
+本 sprint 刻意不包含：I004（passives）；I027／I029（catalog）；I030（locale）；I031（計時）；I011／I012 資料擴充；I013-01（Deferred）。
 
 ## Planning Pool
 
@@ -33,10 +47,7 @@
 | I029-01 | I029 | poe2db 抓取 orchestration | 無硬依賴；可與 I027-01 並行 |
 | I030-01 | I030 | 全鏈路 locale 架構決策 | 無硬依賴；建議獨立 sprint 先定案 |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | 無硬依賴，可作為天賦支持 foundation |
-| I032-01 | I032 | AI build prompt pack | 無硬依賴；可與 I027/I029 並行 |
 | I031-01 | I031 | Act／地圖計時語意與儲存 schema | BRAINSTORM 已定案；可排 task doc |
-| ad-hoc-004 | — | Overlay UI 分辨率／DPI 顯示不全 | 玩家 feedback；P0 熱修；無硬依賴 |
-| ad-hoc-005 | — | 遊戲前台無法 Alt 互動／拖拽 | 玩家 feedback；P0 熱修；無硬依賴；可與 ad-hoc-004 並行 |
 
 ### Blocked Or Waiting
 
@@ -49,7 +60,6 @@
 | I011-02 / I011-03a / I011-03b / I011-04 | I011-01 或後續區域資料前置 |
 | I012-02 / I012-03 | I012-01；I012-02 另建議 I032-03 或 `check:build-schema` 就緒 |
 | I031-02 / I031-03 | I031-01 |
-| I032-02 / I032-03 | I032-01 |
 
 ## Legend
 
@@ -70,8 +80,8 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I027 | Catalog 開發維護 UI | 第三 exe **`poe2-catalog-dev`**（**不發布**）：瀏覽／編輯 **`catalog.db`**；dev `--target` 可單啟 overlay／bd-manager／catalog-dev 或全部。 | Unscheduled | P0 |
 | I029 | poe2db Catalog 更新流水線 | 抓取 poe2db → JSON 中間結果 → 清洗 → 校驗 → diff → 導入 DB；**承接原 I013 catalog 驗證 scope**。 | Unscheduled | P0 |
 | I030 | 全鏈路多語言 | UI、build、catalog、areas 多語言；執行期 locale 與 Client.txt 遊戲語言一致。 | Unscheduled | P1 |
+| I032 | AI build 入庫工作流 | 外部 AI + prompt 產 draft JSON → BD Manager 檢視／編輯 → 發布至 `data/build/`；草稿 `data/build/.drafts/`。 | Planned | P1 |
 | I031 | Act／地圖通關計時 | 每張 map 累計停留；Act1 完成 = 首次進 Act2 map；重訪 town 累計時間。 | Unscheduled | P2 |
-| I032 | AI build 入庫工作流 | 攻略 → AI 產 JSON → BD Manager 編輯 → 發布至 `data/build/`；草稿 `data/build/.drafts/`。 | Unscheduled | P1 |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦；第一版只做文字步驟、關鍵節點或等級段，不做完整互動天賦樹。 | Unscheduled | P1 |
 | I011 | 區域資料 | Long-running item：逐步補全 areas catalog（DB），包含 ACT 後續、終局、Boss／關鍵戰機制一句提示、城鎮與野外 hint；每批資料需可獨立驗收。 | Unscheduled | P1 |
 | I012 | 更多 BD | Long-running item：在 `data/build/` 持續增加更多可選 build JSON；每份 build 單獨追蹤、驗證與驗收。 | Unscheduled | P1 |
@@ -103,11 +113,11 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I031-01 | I031 | 計時語意與儲存 schema | Unscheduled | Unscheduled | 無 | Task doc：BRAINSTORM I031 定案；Act 完成／map 累計／profile session |
 | I031-02 | I031 | 計時後端（watcher + 持久化） | Unscheduled | Unscheduled | I031-01 | `Client.txt` 換區 + areas section |
 | I031-03 | I031 | 計時 UI | Unscheduled | Unscheduled | I031-02 | 設定頁或專區顯示 Act／map 累計 |
-| I032-01 | I032 | AI build prompt pack | Unscheduled | Unscheduled | 無 | 對齊 `BUILD_JSON.md`／`CREATE_BUILD.md` |
-| I032-02 | I032 | 草稿 import（`.drafts/`） | Unscheduled | Unscheduled | I032-01 | `data/build/.drafts/` → BD Manager 可開 |
-| I032-03 | I032 | 發布 gate | Unscheduled | Unscheduled | I032-02 | 校驗 → 寫入 `data/build/<檔名>.json` → 列表可見 |
-| ad-hoc-004 | — | Overlay UI 分辨率／DPI 顯示不全 | Unscheduled | Unscheduled | 無 | 玩家 feedback：卡片／頂欄裁切或顯示不全；疑分辨率、Windows 縮放、視窗尺寸與 CSS 溢出；復現矩陣 + 修復可讀性（滾動／最小尺寸／scaleFactor） |
-| ad-hoc-005 | — | 遊戲前台無法 Alt 互動／拖拽 | Unscheduled | Unscheduled | 無 | 玩家 feedback：PoE2 前台時 Alt 點擊、Alt+Ctrl 拖拽無效；切出遊戲恢復；調查 `start_alt_click_gate`／`GetAsyncKeyState`／`cursor_position`／全螢幕 Raw Input |
+| ad-hoc-004 | — | Overlay UI 分辨率／DPI 顯示不全 | Sprint 5 | Planned | 無 | 玩家 feedback：卡片／頂欄裁切或顯示不全；疑分辨率、Windows 縮放、視窗尺寸與 CSS 溢出；復現矩陣 + 修復可讀性（滾動／最小尺寸／scaleFactor）。Task doc: [ad-hoc-004](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
+| ad-hoc-005 | — | 遊戲前台無法 Alt 互動／拖拽 | Sprint 5 | Planned | 無 | 玩家 feedback：PoE2 前台時 Alt 點擊、Alt+Ctrl 拖拽無效；切出遊戲恢復；調查 `start_alt_click_gate`／`GetAsyncKeyState`／`cursor_position`／全螢幕 Raw Input。Task doc: [ad-hoc-005](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) |
+| I032-01 | I032 | AI build prompt pack | Sprint 5 | Planned | 無 | 可複製 prompt + 使用說明；任意 AI + 攻略來源 → draft JSON；對齊 `BUILD_JSON.md`／`CREATE_BUILD.md`；draft 存 `.drafts/`、發布前勿直寫 `data/build/`。Task doc: [I032-01](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
+| I032-02 | I032 | Draft 檢視與編輯（`.drafts/`） | Sprint 5 | Planned | I032-01 | BD Manager 列出／開啟 `.drafts/` JSON；Draft 標籤；沿用 I002-04 詳情編輯。Task doc: [I032-02](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
+| I032-03 | I032 | 發布 gate（draft → published） | Sprint 5 | Planned | I032-02 | 發布按鈕：`check:build-schema` → 寫入 `data/build/<檔名>.json` → UI Published、列表可見。Task doc: [I032-03](./sprints/Sprint%205/I032-03-publish-gate.md) |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | Unscheduled | Unscheduled | 無 | 定義第一版語意並同步 `BUILD_JSON.md`，必要時同步 `CREATE_BUILD.md` |
 | I004-02 | I004 | Passives 型別與 build parsing | Unscheduled | Unscheduled | I004-01 | 更新 Rust / TS 型別與讀取路徑，保持與 build JSON schema 對齊 |
 | I004-03 | I004 | Passives 卡片渲染 | Unscheduled | Unscheduled | I004-02 | 在現有 Passives 卡顯示文字步驟、關鍵節點或等級段 |
