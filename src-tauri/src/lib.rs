@@ -925,6 +925,10 @@ pub fn run_overlay() {
         .expect("error while running tauri application");
 }
 
+struct BdManagerState {
+    build_watcher: Mutex<Option<BuildWatcher>>,
+}
+
 pub fn run_bd_manager() {
     if let Err(message) = paths::init_data_dir() {
         eprintln!("{message}");
@@ -944,6 +948,9 @@ pub fn run_bd_manager() {
     );
 
     tauri::Builder::default()
+        .manage(BdManagerState {
+            build_watcher: Mutex::new(None),
+        })
         .invoke_handler(tauri::generate_handler![
             list_build_files,
             load_build_info,
@@ -953,7 +960,12 @@ pub fn run_bd_manager() {
             load_modifier_families,
             load_gear_catalog,
         ])
-        .setup(|_app| {
+        .setup(|app| {
+            let state = app.state::<BdManagerState>();
+            let mut slot = state.build_watcher.lock().map_err(|e| e.to_string())?;
+            log::info!(target: "build_watcher", "starting BD Manager build watcher");
+            let watcher = BuildWatcher::start(app.handle().clone(), String::new())?;
+            *slot = Some(watcher);
             log::info!(target: "bd_manager", "setup complete");
             Ok(())
         })

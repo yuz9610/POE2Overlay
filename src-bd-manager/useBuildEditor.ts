@@ -1,7 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { loadBuildInfo, saveBuildInfo } from "../src/api/tauri";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  loadBuildInfo,
+  onBuildFilesChanged,
+  saveBuildInfo,
+} from "../src/api/tauri";
 import type { BuildInfo } from "../src/types";
 import { migrateBuildInfo, prepareBuildForSave } from "../src/utils/buildSchema";
+
+const SELF_SAVE_SUPPRESS_MS = 800;
+const BUILD_FILES_CHANGED_DEBOUNCE_MS = 350;
 
 export type BuildEditorPhase =
   | "idle"
@@ -16,9 +23,12 @@ export interface BuildEditorState {
   loadError: string | null;
   saveError: string | null;
   saveSuccess: boolean;
+  diskUpdated: boolean;
   isDirty: boolean;
   setDraft: (updater: BuildInfo | ((previous: BuildInfo) => BuildInfo)) => void;
   save: () => Promise<boolean>;
+  reloadFromDisk: () => Promise<void>;
+  dismissDiskUpdated: () => void;
   clearSaveFeedback: () => void;
 }
 
@@ -54,6 +64,50 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [diskUpdated, setDiskUpdated] = useState(false);
+
+  const baselineRef = useRef("");
+  const isDirtyRef = useRef(false);
+  const suppressDiskCheckUntilRef = useRef(0);
+  const phaseRef = useRef<BuildEditorPhase>("idle");
+
+  useEffect(() => {
+    baselineRef.current = baseline;
+  }, [baseline]);
+
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
+
+  const loadDetail = useCallback(async (targetFile: string) => {
+    setPhase("loading");
+    setLoadError(null);
+    setSaveError(null);
+    setSaveSuccess(false);
+    setDiskUpdated(false);
+
+    try {
+      const info = await loadBuildInfo(targetFile);
+      if (!info) {
+        setPhase("loadFailed");
+        setDraftState(null);
+        setBaseline("");
+        setLoadError("找不到 build 內容");
+        return;
+      }
+      const normalized = normalizeBuildInfo(info);
+      const snapshot = serializeDraft(normalized);
+      setDraftState(normalized);
+      setBaseline(snapshot);
+      setPhase("ready");
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      setPhase("loadFailed");
+      setDraftState(null);
+      setBaseline("");
+      setLoadError(message);
+    }
+  }, []);
 
   useEffect(() => {
     if (!fileName) {
@@ -63,54 +117,87 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
       setLoadError(null);
       setSaveError(null);
       setSaveSuccess(false);
+      setDiskUpdated(false);
       return;
     }
 
     let cancelled = false;
 
-    async function loadDetail() {
-      const targetFile = fileName;
-      if (!targetFile) {
+    void (async () => {
+      await loadDetail(fileName);
+      if (cancelled) {
         return;
       }
-      setPhase("loading");
-      setLoadError(null);
-      setSaveError(null);
-      setSaveSuccess(false);
-
-      try {
-        const info = await loadBuildInfo(targetFile);
-        if (cancelled) {
-          return;
-        }
-        if (!info) {
-          setPhase("loadFailed");
-          setDraftState(null);
-          setBaseline("");
-          setLoadError("找不到 build 內容");
-          return;
-        }
-        const normalized = normalizeBuildInfo(info);
-        const snapshot = serializeDraft(normalized);
-        setDraftState(normalized);
-        setBaseline(snapshot);
-        setPhase("ready");
-      } catch (error: unknown) {
-        if (cancelled) {
-          return;
-        }
-        const message = error instanceof Error ? error.message : String(error);
-        setPhase("loadFailed");
-        setDraftState(null);
-        setBaseline("");
-        setLoadError(message);
-      }
-    }
-
-    void loadDetail();
+    })();
 
     return () => {
       cancelled = true;
+    };
+  }, [fileName, loadDetail]);
+
+  useEffect(() => {
+    if (!fileName) {
+      return;
+    }
+
+    let cancelled = false;
+    let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+    let unlisten: (() => void) | undefined;
+
+    const checkDiskUpdate = async () => {
+      if (cancelled || Date.now() < suppressDiskCheckUntilRef.current) {
+        return;
+      }
+      if (phaseRef.current !== "ready" && phaseRef.current !== "saving") {
+        return;
+      }
+
+      try {
+        const info = await loadBuildInfo(fileName);
+        if (cancelled || !info) {
+          return;
+        }
+        const normalized = normalizeBuildInfo(info);
+        const diskSnapshot = serializeDraft(normalized);
+        if (diskSnapshot === baselineRef.current) {
+          return;
+        }
+
+        if (isDirtyRef.current) {
+          setDiskUpdated(true);
+          return;
+        }
+
+        setDraftState(normalized);
+        setBaseline(diskSnapshot);
+        setDiskUpdated(false);
+        setSaveSuccess(false);
+        setSaveError(null);
+      } catch {
+        // Background disk check failure is non-fatal; user can reload manually.
+      }
+    };
+
+    void onBuildFilesChanged(() => {
+      if (cancelled) {
+        return;
+      }
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        void checkDiskUpdate();
+      }, BUILD_FILES_CHANGED_DEBOUNCE_MS);
+    }).then((dispose) => {
+      if (cancelled) {
+        void dispose();
+        return;
+      }
+      unlisten = dispose;
+    });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(debounceTimer);
+      void unlisten?.();
     };
   }, [fileName]);
 
@@ -121,9 +208,7 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
           return previous;
         }
         const next =
-          typeof updater === "function"
-            ? updater(previous)
-            : updater;
+          typeof updater === "function" ? updater(previous) : updater;
         setSaveSuccess(false);
         setSaveError(null);
         return next;
@@ -137,6 +222,10 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
     [baseline, draft, phase],
   );
 
+  useEffect(() => {
+    isDirtyRef.current = isDirty;
+  }, [isDirty]);
+
   const save = useCallback(async (): Promise<boolean> => {
     if (!fileName || !draft || phase !== "ready") {
       return false;
@@ -144,6 +233,7 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
     setPhase("saving");
     setSaveError(null);
     setSaveSuccess(false);
+    setDiskUpdated(false);
     try {
       const payload = prepareBuildForSave(draft);
       await saveBuildInfo(fileName, payload);
@@ -153,6 +243,7 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
       setBaseline(snapshot);
       setPhase("ready");
       setSaveSuccess(true);
+      suppressDiskCheckUntilRef.current = Date.now() + SELF_SAVE_SUPPRESS_MS;
       return true;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
@@ -161,6 +252,18 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
       return false;
     }
   }, [draft, fileName, phase]);
+
+  const reloadFromDisk = useCallback(async () => {
+    if (!fileName) {
+      return;
+    }
+    setDiskUpdated(false);
+    await loadDetail(fileName);
+  }, [fileName, loadDetail]);
+
+  const dismissDiskUpdated = useCallback(() => {
+    setDiskUpdated(false);
+  }, []);
 
   const clearSaveFeedback = useCallback(() => {
     setSaveSuccess(false);
@@ -173,9 +276,12 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
     loadError,
     saveError,
     saveSuccess,
+    diskUpdated,
     isDirty,
     setDraft,
     save,
+    reloadFromDisk,
+    dismissDiskUpdated,
     clearSaveFeedback,
   };
 }

@@ -1,4 +1,5 @@
 import type { BuildListItem } from "./useBuildList";
+import { BUILD_STATE_LABELS } from "./buildStateLabels";
 
 interface BuildListViewProps {
   items: BuildListItem[];
@@ -61,7 +62,7 @@ export default function BuildListView({
             : listError
               ? "無法讀取 build 目錄"
               : showEmpty
-                ? "目前沒有可瀏覽的 build 檔案"
+                ? BUILD_STATE_LABELS.noBuildsInData
                 : `共 ${items.length} 個 build`}
         </p>
         <button
@@ -78,6 +79,9 @@ export default function BuildListView({
 
       {showEmpty && (
         <div className="bd-build-empty">
+          <p>
+            <strong>{BUILD_STATE_LABELS.noBuildsInData}</strong>
+          </p>
           <p>
             <code>data/build/</code> 目錄中尚無 build JSON，或僅有示範用檔案。
           </p>
@@ -157,7 +161,7 @@ export default function BuildListView({
                         className="bd-build-badge bd-build-badge--error"
                         title={item.errorMessage}
                       >
-                        載入失敗
+                        {BUILD_STATE_LABELS.listItemLoadFailed}
                       </span>
                     )}
                   </td>

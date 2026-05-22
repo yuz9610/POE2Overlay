@@ -13,7 +13,7 @@
 | Current Sprint | **[Sprint 4](#current-sprint)** |
 | Last completed sprint | [Sprint 3](#sprint-3) — [summary](./sprints/Sprint%203/SUMMARY.md) |
 | In-progress tasks | — |
-| Active parent items | I002 詳情與編輯（I002-05）；I013 資料驗證（I013-01） |
+| Active parent items | I013 資料驗證（I013-01） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
 | Task / summary format | [sprints/README.md](./sprints/README.md) |
 
@@ -28,7 +28,7 @@ Sprint 4 目標：讓 BD Manager 從「只讀列表」推進到 **結構化詳�
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
 | I013-01 | 資料驗證腳本與命令整合 | Planned | [Task doc](./sprints/Sprint%204/I013-01-data-validation-script.md)。`npm run check:data`；build／areas 引用檢查 |
-| I002-05 | BD 載入與儲存錯誤狀態 | Planned | [Task doc](./sprints/Sprint%204/I002-05-bd-error-states.md)。I002-01 build 狀態 taxonomy；依賴 I002-04 |
+| I002-05 | BD 載入與儲存錯誤狀態 | Done | [Task doc](./sprints/Sprint%204/I002-05-bd-error-states.md)。I002-01 build 狀態 taxonomy |
 | I002-04 | BD 詳情與就地編輯 | Done | [Task doc](./sprints/Sprint%204/I002-04-bd-detail-edit.md)。結構化表單；catalog 聯動；`save_build_info` IPC |
 
 本 sprint 刻意不包含：I004-*；I011-* / I012-*（多數仍待 I013-01 或 I004-01）；Overlay 新功能；passives 驗證（I004-05）。
@@ -68,7 +68,7 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 
 | ID | Name | Description | Status | Priority |
 |----|------|-------------|--------|----------|
-| I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；編輯時可查看區域 catalog 輔助填 `extraHints`；Overlay 對 build 只讀。 | Started | P0 |
+| I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；編輯時可查看區域 catalog 輔助填 `extraHints`；Overlay 對 build 只讀。 | Done | P0 |
 | I013 | 資料驗證 | 用腳本檢查 build schema、區域名、文案長度、天賦段落等資料問題。 | Started | P0 |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦；第一版只做文字步驟、關鍵節點或等級段，不做完整互動天賦樹。 | Unscheduled | P1 |
 | I011 | 區域資料 | Long-running item：逐步補全 `areas.json`，包含 ACT 後續、終局、Boss／關鍵戰機制一句提示、城鎮與野外 hint；每批資料需可獨立驗收。 | Unscheduled | P1 |
@@ -88,8 +88,8 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I002-01 | I002 | BD 管理資訊架構 | Sprint 1 | Done | 無 | Task doc: [I002-01 BD management IA](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
 | I002-02 | I002 | BD Manager 雙 binary 與 dev 同啟 | Sprint 2 | Done | I002-01 | Task doc: [I002-02 BD Manager dual binary and dev startup](./sprints/Sprint%202/I002-02-bd-manager-dual-binary-dev.md)。第二 exe（如 `poe2-bd-manager`）、一般視窗配置、Vite 入口；`npm run tauri -- dev` 同時啟動 overlay + manager |
 | I002-03 | I002 | BD 列表界面 | Sprint 3 | Done | I002-02 | Task doc: [I002-03 BD list view](./sprints/Sprint%203/I002-03-bd-list-view.md)。瀏覽所有 build 縮略；不含 active build 選擇 |
-| I002-05 | I002 | BD 載入與儲存錯誤狀態 | Sprint 4 | Planned | I002-04 | Task doc: [I002-05 BD load and save error states](./sprints/Sprint%204/I002-05-bd-error-states.md)。I002-01 build 狀態 taxonomy |
 | I013-01 | I013 | 資料驗證腳本與命令整合 | Sprint 4 | Planned | 無 | Task doc: [I013-01 Data validation script](./sprints/Sprint%204/I013-01-data-validation-script.md)。`check:data`；build／areas 引用檢查 |
+| I002-05 | I002 | BD 載入與儲存錯誤狀態 | Sprint 4 | Done | I002-04 | Task doc: [I002-05 BD load and save error states](./sprints/Sprint%204/I002-05-bd-error-states.md)。I002-01 build 狀態 taxonomy |
 | I002-04 | I002 | BD 詳情與就地編輯 | Sprint 4 | Done | I002-03 | Task doc: [I002-04 BD detail and structured edit](./sprints/Sprint%204/I002-04-bd-detail-edit.md)。結構化表單；catalog 聯動；`save_build_info` IPC |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | Unscheduled | Unscheduled | 無 | 定義第一版語意並同步 `BUILD_JSON.md`，必要時同步 `CREATE_BUILD.md` |
 | I004-02 | I004 | Passives 型別與 build parsing | Unscheduled | Unscheduled | I004-01 | 更新 Rust / TS 型別與讀取路徑，保持與 build JSON schema 對齊 |

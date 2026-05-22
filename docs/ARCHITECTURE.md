@@ -56,7 +56,7 @@
 
 - **共用 `data/`**：兩進程皆透過 `paths.rs` 解析同一目錄（exe 同級或 dev 時 `./data`）。
 - **共用 Rust library**：`poe2_area_overlay_lib` 提供 catalog、`list_build_files`、`load_build_info`、`save_build_info`（I002-04）等；BD Manager 註冊子集 IPC（含 catalog 查詢）。
-- **跨進程同步**：BD Manager 存檔後，Overlay 的 `build_watcher` 可 emit `build-changed`，使正在使用該檔的 profile 重載 build 與 area hints。
+- **跨進程同步**：BD Manager 存檔後，Overlay 的 `build_watcher` 可 emit `build-changed`，使正在使用該檔的 profile 重載 build 與 area hints。BD Manager 進程在啟動時亦會啟動 `build_watcher`（僅用於 emit `build-files-changed` 供列表刷新與詳情 `diskUpdated` 偵測；不 emit `build-changed`）。
 - **前端分離**：Overlay 用 `index.html` + `src/`；BD Manager 用 `bd-manager.html` + `src-bd-manager/`。兩者共用 `src/api/tauri.ts`、`src/types.ts`。**勿**與 `useOverlayData.buildInfo` 共用編輯 state。
 
 ### 開發同啟
@@ -79,8 +79,8 @@ npm.cmd run tauri -- build
 
 ### BD Manager 界面（IA 摘要）
 
-1. **列表**（I002-03）：`src-bd-manager/useBuildList.ts` + `BuildListView.tsx` 顯示 `data/build/*.json` 縮略（name、檔名、職業、tags、來源、語言／版本）；單檔載入失敗仍列出行並標記錯誤；**不顯示** Overlay 引導專用的 `onboarding-sample.json`。
-2. **詳情／編輯**（I002-04）：點列表進入 `BuildDetailView.tsx`；`useBuildEditor.ts` 載入／儲存（`migrateBuildInfo` / `prepareBuildForSave`）；結構化表單編輯核心欄位（`name`、`overview`、`character`、`tags`、`source`、`stages` 內 `skillLinks`／`gear`、`extraHints`）；`id`／`gameVersion` 唯讀；`save_build_info` 寫回 JSON（pretty-print、UTF-8 無 BOM、LF、`schemaVersion: 2`）。Catalog 聯動：`load_areas_catalog_summary`、`load_gear_catalog`、`load_gem_data`；stages 以 **分頁** 編輯，每 stage 含技能連結與裝備計畫（可「與上一階段相同」）。
+1. **列表**（I002-03 / I002-05）：`src-bd-manager/useBuildList.ts` + `BuildListView.tsx` 顯示 `data/build/*.json` 縮略（name、檔名、職業、tags、來源、語言／版本）；單檔載入失敗仍列出行並標記錯誤；空目錄顯示 `noBuildsInData`；訂閱 `build-files-changed` 自動重新整理。`buildStateLabels.ts` 對齊 I002-01 taxonomy 文案。
+2. **詳情／編輯**（I002-04 / I002-05）：點列表進入 `BuildDetailView.tsx`；`useBuildEditor.ts` 載入／儲存（`migrateBuildInfo` / `prepareBuildForSave`）；載入失敗專用面板；儲存失敗保留 draft 並可重試；外部改檔時 `diskUpdated` 提示（有未存編輯 warn + 重新載入／保留；無未存則自動同步）。結構化表單編輯核心欄位（`name`、`overview`、`character`、`tags`、`source`、`stages` 內 `skillLinks`／`gear`、`extraHints`）；`id`／`gameVersion` 唯讀；`save_build_info` 寫回 JSON（pretty-print、UTF-8 無 BOM、LF、`schemaVersion: 2`）。Catalog 聯動：`load_areas_catalog_summary`、`load_gear_catalog`、`load_gem_data`；stages 以 **分頁** 編輯，每 stage 含技能連結與裝備計畫（可「與上一階段相同」）。
 
 ---
 
@@ -248,7 +248,7 @@ flowchart LR
 | `watcher-status` | 監聽 running/retrying | `useOverlayData` |
 | `client-log-line` | `devMode` 下原始日誌行 | DevPanel |
 | `client-txt-activity` | 每讀到一筆新 tailed Client.txt 行（任意內容） | `useOverlayData`（健康狀態燈過期判斷） |
-| `build-changed` / `build-files-changed` | build JSON 變更 | `useOverlayData` |
+| `build-changed` / `build-files-changed` | build JSON 變更 | Overlay：`useOverlayData`；BD Manager：`useBuildList`、`useBuildEditor`（`diskUpdated`） |
 | `overlay-hotkey-visible` | F6 顯示 overlay；payload `{ compact }` 同步前端模式 | `App.tsx` |
 | `overlay-hotkey-status-changed` | 熱鍵 register 結果變更 | `useOverlayData` |
 

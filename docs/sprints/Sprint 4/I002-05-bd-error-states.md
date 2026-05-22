@@ -7,7 +7,7 @@
 | Task | I002-05 BD 載入與儲存錯誤狀態 |
 | Parent item | I002 BD 管理 |
 | Sprint | Sprint 4 |
-| Status | Planned |
+| Status | Done |
 | Dependencies | I002-04 |
 
 ## 需求
@@ -63,4 +63,11 @@ Non-goals：
 
 ## 成果
 
-（執行後填寫）
+- **Rust**：`run_bd_manager` setup 啟動 `BuildWatcher`（空 active file），emit `build-files-changed` 供 BD Manager 前端訂閱。
+- **`buildStateLabels.ts`**：I002-01 taxonomy UI 文案集中定義。
+- **`useBuildList.ts`**：訂閱 `build-files-changed` 自動 reload；導出 `isEmpty`。
+- **`useBuildEditor.ts`**：`diskUpdated`、`reloadFromDisk`、`dismissDiskUpdated`；外部改檔偵測（有未存 warn、無未存自動同步）；自存 debounce 抑制誤報。
+- **`BuildDetailView.tsx`**：載入失敗專用面板；磁碟已更新 banner；儲存失敗重試。
+- **`BuildListView.tsx`** / **`styles.css`**：空目錄與錯誤 badge 對齊 taxonomy。
+- **文檔**：`ARCHITECTURE.md`、`USER_GUIDE.md`。
+- **驗證**：`npm.cmd run check:encoding`、`npm.cmd run build`、`cargo clippy -- -D warnings`。

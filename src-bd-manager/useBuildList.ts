@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { listBuildFiles, loadBuildInfo } from "../src/api/tauri";
+import {
+  listBuildFiles,
+  loadBuildInfo,
+  onBuildFilesChanged,
+} from "../src/api/tauri";
 import type { BuildInfo } from "../src/types";
 
 /** Overlay 引導專用；與 `onboardingSampleData.ts` 的 `ONBOARDING_SAMPLE_BUILD_FILE` 一致。 */
 const EXCLUDED_BUILD_FILES = new Set(["onboarding-sample.json"]);
+
+const BUILD_FILES_CHANGED_DEBOUNCE_MS = 350;
 
 export type BuildListItemStatus = "loading" | "ok" | "error";
 
@@ -18,6 +24,7 @@ export interface BuildListState {
   items: BuildListItem[];
   listError: string | null;
   loading: boolean;
+  isEmpty: boolean;
   reload: () => void;
 }
 
@@ -62,6 +69,36 @@ export function useBuildList(): BuildListState {
 
   const reload = useCallback(() => {
     setReloadToken((token) => token + 1);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+    let unlisten: (() => void) | undefined;
+
+    void onBuildFilesChanged(() => {
+      if (cancelled) {
+        return;
+      }
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        if (!cancelled) {
+          setReloadToken((token) => token + 1);
+        }
+      }, BUILD_FILES_CHANGED_DEBOUNCE_MS);
+    }).then((dispose) => {
+      if (cancelled) {
+        void dispose();
+        return;
+      }
+      unlisten = dispose;
+    });
+
+    return () => {
+      cancelled = true;
+      clearTimeout(debounceTimer);
+      void unlisten?.();
+    };
   }, []);
 
   useEffect(() => {
@@ -112,5 +149,7 @@ export function useBuildList(): BuildListState {
     };
   }, [reloadToken]);
 
-  return { items, listError, loading, reload };
+  const isEmpty = !loading && !listError && items.length === 0;
+
+  return { items, listError, loading, isEmpty, reload };
 }
