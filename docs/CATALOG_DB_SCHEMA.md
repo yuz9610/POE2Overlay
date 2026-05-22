@@ -1,5 +1,8 @@
 # `catalog.db` Schema
 
+> **文檔目的**：本文件記錄 `catalog.db` 的表結構、欄位語意、程式入口與手動檢查方式。  
+> **不負責**：啟用、匯入與驗證流程請看 [CATALOG_SQLITE.md](./CATALOG_SQLITE.md)；DDL 仍以程式碼中的 `schema.sql` 為最終來源。
+
 **DDL 單一真相來源**：[`src-tauri/src/storage/catalog/sqlite/schema.sql`](../src-tauri/src/storage/catalog/sqlite/schema.sql)  
 **目前版本**：**v2**（正規化 gems / item bases / modifiers；v1 的 `catalog_documents` JSON blob 已移除）
 

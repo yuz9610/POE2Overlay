@@ -1,5 +1,8 @@
 # 架構與開發指南
 
+> **文檔目的**：本文件是專案技術架構的單一真相來源，維護技術棧、目錄、資料流、IPC、資料檔 ownership 與常見修改入口。  
+> **不負責**：玩家操作教學請看 [USER_GUIDE.md](./USER_GUIDE.md)；idea/task/sprint/commit 流程請看 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)。
+
 **給 fork 本專案、改程式、或排查 bug 的開發者。** 內容與 AI agent 共用同一份文件；若你剛加入，建議先讀 [docs/README.md](./README.md) 確認自己該看哪幾章。
 
 本文件說明技術棧、目錄結構、執行期資料流、IPC 契約與常見修改入口。

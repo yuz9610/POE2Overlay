@@ -1,5 +1,8 @@
 # 使用說明
 
+> **文檔目的**：本文件是玩家／使用者的操作指南，說明 overlay 怎麼啟動、怎麼看畫面、設定項與常見狀況。  
+> **不負責**：技術架構、IPC、資料檔 schema 與開發流程分別由 [ARCHITECTURE.md](./ARCHITECTURE.md)、[BUILD_JSON.md](./BUILD_JSON.md)、[PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) 維護。
+
 本文件面向 **玩家／使用者**，說明 PoE2 Area Overlay 的界面、操作方式，以及畫面上各段文字代表什麼。
 
 若你要編輯 BD 資料檔，請見 [BUILD_JSON.md](./BUILD_JSON.md)；若你要改區域提示，請見 README 中的 `areas.json` 說明。

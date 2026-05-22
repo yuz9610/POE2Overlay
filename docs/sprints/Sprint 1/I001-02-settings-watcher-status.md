@@ -1,5 +1,8 @@
 # I001-02 設定頁監聽狀態顯示
 
+> **文檔目的**：本文件是 Sprint 1 task I001-02 的歷史記錄，保存需求、scope、設計決策、驗收方式與完成成果。  
+> **不負責**：最新 workflow 規則見 [PROJECT_WORKFLOW.md](../../PROJECT_WORKFLOW.md)；最新技術架構見 [ARCHITECTURE.md](../../ARCHITECTURE.md)。
+
 ## Metadata
 
 | 欄位 | 內容 |

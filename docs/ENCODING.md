@@ -1,5 +1,8 @@
 # 文字編碼與換行規範
 
+> **文檔目的**：本文件定義 repo 內文字檔的編碼、BOM、換行與 PowerShell 寫檔規範，避免中文資料與遊戲日誌匹配出錯。  
+> **不負責**：具體 feature 開發流程請看 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)；技術模組與資料流請看 [ARCHITECTURE.md](./ARCHITECTURE.md)。
+
 本專案含大量繁體中文（區域名、提示、資料檔）。所有**可提交到 Git 的文字檔**均遵守下表，避免亂碼與 `areas.json` 與遊戲日誌對不上的問題。
 
 ## 規範摘要

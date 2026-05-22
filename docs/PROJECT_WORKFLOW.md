@@ -1,5 +1,8 @@
 # Project Workflow
 
+> **文檔目的**：本文件是 idea → sprint → task → execution → acceptance → commit 的流程規則單一真相來源。  
+> **不負責**：本文件不保存當前排程狀態；狀態在 [SPRINTS.md](./SPRINTS.md)、[BRAINSTORM.md](./BRAINSTORM.md) 與 [sprints/](./sprints/)。
+
 本文件定義本專案從 idea 到 sprint 驗收的工作流程。`BRAINSTORM.md`、`SPRINTS.md` 與 `docs/sprints/` 保存狀態與成果；本文件保存規則。
 
 ## 文件職責
@@ -51,14 +54,27 @@
    -> git commit (code + docs + status; first commit for this task)
 
 6. Sprint summary
-   -> summarize sprint outcome and process notes
+   -> summarize sprint outcome
+   -> review workflow / project / docs structure
    -> human confirm
-   -> update SUMMARY.md and sprint state
+   -> update SUMMARY.md, sprint state, item/task status, and list order
 ```
 
 ## Agent 強制規則
 
 以下規則對 **所有 AI agent**（Codex、Cursor 等）強制適用。Cursor 另見 [`.cursor/rules/workflow.mdc`](../.cursor/rules/workflow.mdc)。
+
+### Workflow 文檔維護（單一真相）
+
+| 角色 | 文件 | 維護方式 |
+|------|------|----------|
+| **規則全文（先改這裡）** | 本文件 `PROJECT_WORKFLOW.md` | 新增／修改 gate、狀態轉移、commit、diagnostic log 等 |
+| Prompt 模板 | [AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md) | 各 step 的可複製 prompt；開頭 5 條硬規則僅摘要，不擴寫獨有規則 |
+| Agent 自動載入 | 根目錄 [AGENTS.md](../AGENTS.md) | ≤5 條硬規則 + 連結；不複製長表 |
+| Cursor 自動注入 | [`.cursor/rules/workflow.mdc`](../.cursor/rules/workflow.mdc) | 同上；`alwaysApply` |
+| 人類速查、維護指南 | [AI_AGENT_SETUP.md](./AI_AGENT_SETUP.md) | 短命令對照、跳過確認用語、session 恢復模板 |
+
+**修改 workflow 規則時**：先更新本文件對應章節，再同步上述摘要入口。勿只在 `AGENTS.md` 或 `.mdc` 新增與本文件矛盾的條文。
 
 ### 協作節奏（Steps 1–6）
 
@@ -190,7 +206,7 @@ Human confirmation：
 
 Writeback：
 
-- 將新 sprint 寫入 `SPRINTS.md` 的 **Current Sprint**，格式見 [SPRINTS.md § Sprint 區塊格式](./SPRINTS.md#sprint-區塊格式)（`Sprint X 目標`、`並行方式`、進度表、`本 sprint 刻意不包含`）。
+- 將新 sprint 寫入 `SPRINTS.md` 的 **Current Sprint**，格式見 [sprints/README.md § Sprint 區塊格式](./sprints/README.md#sprint-區塊格式sprintsmd)（`Sprint X 目標`、`並行方式`、進度表、`本 sprint 刻意不包含`）。
 - **不要**建立或更新 `Next Sprint` 區塊。
 - 更新 Task List 中被排入 sprint 的 `Sprint` 欄與 `Status` 為 `Planned`。
 - 建立缺失的 `docs/sprints/Sprint X/*.md` task doc skeleton（`Metadata` 中 `Status` 為 `Planned`）。
@@ -265,7 +281,7 @@ Writeback：
 
 ### 6. Sprint summary
 
-目的：收尾當前 sprint，記錄成果、未完成項、主要決策、文檔同步、驗證命令與流程改進點。
+目的：收尾當前 sprint，記錄成果、未完成項、主要決策、文檔同步、驗證命令，並固定回顧 workflow、項目結構與文檔體系是否需要優化。
 
 Input：
 
@@ -277,20 +293,28 @@ Input：
 Agent 行為：
 
 - 彙總 completed tasks、incomplete tasks、主要決策、驗證與文檔同步。
-- 檢查 workflow 是否有需要優化的地方。
-- 流程心得只寫入 summary 的 process notes；若要改規則，需明確提出並等人類確認。
+- 固定檢查 workflow、項目結構、文檔體系與 agent 入口是否有維護成本上升、重複、過期或不清楚的地方。
+- 將回顧結果分類為：`No action`、`Minor cleanup`、`Needs brainstorm/review`。
+- `No action` 或心得寫入 summary；`Minor cleanup` 可在 summary 寫回時同步做小型文檔修正；較大的流程、架構或產品改動必須回到 Step 1/2/3，不在 summary 中直接發明新 task 或大改規則。
+- 若要改 workflow 規則、prompt、template、AGENTS 或 Cursor rules，需在 proposal 中明確列出並等人類確認；確認後依「Workflow 文檔維護」同步。
+- 固定檢查 `SPRINTS.md` 的 Current Snapshot、Above The Line Items 與 Task List 是否反映本 sprint 結果；proposal 需列出預計的 status 更新與排序更新。
+- Parent item 狀態必須由 Task List 回推：已定義 task 全部 `Done` 則 parent item 為 `Done`；部分完成且仍有未完成 task 則為 `Started`；尚未排 task 則維持 `Unscheduled`。
+- `SPRINTS.md` 的 Above The Line Items 與 Task List 必須保持同一 item 順序：先 `In progress` / `Started`，再 `Unscheduled` / 未開始，最後 `Done`；Task List 內同一 parent item 的 tasks 連續排列。
 - 未得到確認前不更新 summary 或 workflow。
 
 Human confirmation：
 
 - 確認 sprint summary。
-- 確認是否要修改 workflow、prompt 或 template。
+- 確認 workflow / project / docs 回顧結果的分類。
+- 確認是否要做 `Minor cleanup`，或將較大改進送回 brainstorm / review / planning。
 
 Writeback：
 
 - 更新 `docs/sprints/Sprint X/SUMMARY.md`。
-- 將該 sprint 從 `SPRINTS.md` **Current Sprint** 移入 **Previous Sprints**（保留 [Sprint 區塊格式](./SPRINTS.md#sprint-區塊格式) 進度表，並加上 `驗收報告` 連結）；**Current Sprint** 改為「無」。
-- 若確認要優化流程，再更新 `PROJECT_WORKFLOW.md`、`AI_AGENT_PROMPTS.md` 或 templates。
+- 將該 sprint 從 `SPRINTS.md` **Current Sprint** 移入 **Sprint History**（保留 [Sprint 區塊格式](./sprints/README.md#sprint-區塊格式sprintsmd) 進度表，並加上 `驗收報告` 連結）；**Current Sprint** 改為「無」。
+- 更新 `SPRINTS.md` **Current Snapshot**、Above The Line Items parent status、Task List task status / sprint 欄位；若有未完成 task，明確留下延後、移出或 blocked 原因。
+- 重排 `SPRINTS.md` Above The Line Items 與 Task List：兩表使用相同 item 順序，排序為進行中 / 已開始在前，未開始居中，完成在後。
+- 若確認要做小型 workflow / docs cleanup，同步更新 `PROJECT_WORKFLOW.md`、`AI_AGENT_PROMPTS.md`、`sprints/README.md`、`AGENTS.md` 或 `.cursor/rules/` 等受影響入口。
 
 ## 狀態轉移
 
@@ -304,7 +328,7 @@ Writeback：
 | Task 開始 | Step 4 開始實作或設計 | `SPRINTS.md`、task doc | 狀態改為 `In progress`（進度表與 Task List 同步）；必要時在 task doc 補充最新依賴摘要 |
 | Task 執行完成 | scope 內工作、驗證與文檔同步完成 | task doc | 回填 task doc 的「成果」與驗證結果，等待 Step 5 驗收；**不 commit** |
 | Task 驗收通過 | acceptance review 為 `Accept` 且人類確認 | `SPRINTS.md`、task doc、git | 狀態改為 `Done`；清理暫時性 diagnostic log；**建立本 task 的 git commit** |
-| Sprint 收尾 | sprint 目標完成或決定結束 | `SPRINTS.md`、`docs/sprints/Sprint X/SUMMARY.md` | 更新 sprint summary；若有未完成 task，留下移出、延後或 blocked 的原因 |
+| Sprint 收尾 | sprint 目標完成或決定結束 | `SPRINTS.md`、`docs/sprints/Sprint X/SUMMARY.md` | 更新 sprint summary、Current Snapshot、task status、parent item status；若有未完成 task，留下移出、延後或 blocked 的原因；重排 Above The Line Items 與 Task List，使兩表 item 順序一致（進行中 / 已開始、未開始、完成）；固定回顧 workflow / project / docs，並將較大改進送回 Step 1/2/3 |
 | 新增 docs 文件 | 新文件進入 `docs/` | `docs/README.md` | 加到角色入口或文檔一覽 |
 
 ## Idea Review
@@ -409,7 +433,7 @@ Task doc 不應變成大型規格書。普通 implementation task 應短而清�
 
 | 變更類型 | 至少同步 |
 |----------|----------|
-| 開發流程、task/sprint 狀態規則、commit 規則 | `PROJECT_WORKFLOW.md`、`AI_AGENT_PROMPTS.md`、`SPRINTS.md`，必要時 `docs/sprints/TASK_TEMPLATE.md` |
+| 開發流程、task/sprint 狀態規則、commit 規則 | **先**本文件；再 `AI_AGENT_PROMPTS.md` 開頭、`AGENTS.md`、`AI_AGENT_SETUP.md`、`workflow.mdc`；`SPRINTS.md`、`sprints/README.md` |
 | 新增 `docs/` 文件 | `docs/README.md` 索引 |
 | 新增或修改 AI agent 規則入口 | `AI_AGENT_SETUP.md`，必要時 `AGENTS.md` 與 `.cursor/rules/` |
 | sprint 完成或 scope 調整 | 對應 task doc、`SPRINTS.md`、必要時 `docs/sprints/Sprint X/SUMMARY.md` |
@@ -461,7 +485,13 @@ cargo check --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 ```
 
-Sprint 結束時，在 `docs/sprints/Sprint X/SUMMARY.md` 寫驗收報告，包含完成 task、未完成 task、主要決策、文檔同步、驗證命令、後續承接與流程 notes。
+Sprint 結束時，在 `docs/sprints/Sprint X/SUMMARY.md` 寫驗收報告；章節格式見 [sprints/README.md § SUMMARY.md 模板](./sprints/README.md#summarymd-模板-step-6)。
+
+**Next sprint handoff 規則**：
+
+- 只列出 [`SPRINTS.md`](./SPRINTS.md) **Task List** 中已存在的 task ID（`Unscheduled` / `Planned` 等）。
+- 勿在 summary 發明未登記的 task ID（例如規劃草稿 `I001-04`）；若 sprint planning 時合併 task，在 summary 的 `Incomplete / moved` 或 `Process notes` 註明「原草案 X 已合併為 `Ixxx-yy`」，並確保 Task List 已更新。
+- Handoff 與 Step 3 選 task 共用同一來源：Task List，不是舊 summary 的口頭清單。
 
 ## Commit Message
 

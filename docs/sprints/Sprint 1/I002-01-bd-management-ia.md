@@ -1,5 +1,8 @@
 # I002-01 BD 管理資訊架構
 
+> **文檔目的**：本文件是 Sprint 1 task I002-01 的歷史記錄，保存 BD Manager IA、雙 exe 邊界、後續 task 切分與驗收結果。  
+> **不負責**：最新雙應用架構以 [ARCHITECTURE.md](../../ARCHITECTURE.md) 為準；最新 workflow 規則見 [PROJECT_WORKFLOW.md](../../PROJECT_WORKFLOW.md)。
+
 ## Metadata
 
 | 欄位 | 內容 |

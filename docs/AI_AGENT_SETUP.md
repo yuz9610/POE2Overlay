@@ -1,8 +1,44 @@
 # AI Agent 設定維護指南
 
+> **文檔目的**：本文件給人類維護者快速理解 Codex / Cursor / AGENTS / rules 的入口關係，以及修改 agent 規則時該同步哪些位置。  
+> **不負責**：完整 workflow 規則在 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)；可複製 prompt 在 [AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md)；本文件只做速查與維護索引。
+
 本文件給**人類維護者**閱讀：說明本專案的 AI agent 規則放在哪裡、哪些工具會讀取、以及新增或修改規則時應該改哪些檔案。
 
 若你是 AI agent，精簡入口仍是根目錄 [AGENTS.md](../AGENTS.md)。若你要理解專案架構，請讀 [ARCHITECTURE.md](./ARCHITECTURE.md)。
+
+---
+
+## 人類速查（workflow 短命令）
+
+**規則全文**：[PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)（單一真相）。**Prompt 模板**：[AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md)。
+
+| 你對 agent 說 | Agent 第一次回覆應是 | 確認後 agent 可做 |
+|---------------|----------------------|-------------------|
+| `brainstorm …` / `review brainstorm` / `sprint planning` | proposal | 寫回 BRAINSTORM / SPRINTS |
+| `執行 task Ixxx-yy` | **階段 A execution plan**（不改檔） | 寫 plan → `In progress` → 實作；**不 commit** |
+| `驗收 task Ixxx-yy` | acceptance review（不標 Done） | Accept 後清 log、標 Done、**commit** |
+| `做 Sprint X summary` | summary proposal（含 workflow / project / docs review、status / ordering writeback） | 寫 `SUMMARY.md`、移 sprint 至 Sprint History；同步 Current Snapshot、item/task status 並重排 SPRINTS.md；小型 cleanup 可同步，較大改進回 brainstorm / review |
+
+**要 agent 直接改檔**（跳過 proposal）— 必須在**同一則訊息**寫明其一：
+
+`跳过确认` · `跳過確認` · `skip confirmation` · `直接修改` · `直接执行` · `直接實作` · `不用等确认` · `不必等確認`
+
+**不算**跳過：`快点做`、`帮我做完`、task 已是 `In progress` / `Planned`。
+
+**Step 5 commit（agent）**：第一行 `Ixxx Item Name Ixxx-yy Accept task`；body 含驗收與 log 清理；最後一行 `Co-authored-by: CursorAgent`；Windows 用 `git commit -F`（UTF-8 無 BOM message 檔）。
+
+### 恢復 session（建議首則訊息）
+
+延續某 task、或工作區已有未提交改動時，可複製並替換 `{ID}`：
+
+```text
+繼續 task {ID}。先讀 docs/SPRINTS.md 該 task 狀態、對應 task doc、git status。
+若尚未 Accept：先匯報現狀與下一步（等同 Step 4 階段 A），不要直接改檔或 commit。
+若要我跳過確認，我會在同一則訊息寫「跳过确认」。
+```
+
+範例：`繼續 task I002-03。先讀 …`（其餘同上）。
 
 ---
 
@@ -33,16 +69,14 @@
 
 ## 維護原則
 
-本專案採用「**詳細內容放 docs，自動載入入口只放摘要與指路**」。
+本專案採用「**workflow 規則以 PROJECT_WORKFLOW 為單一真相；入口只放 ≤5 條硬規則與連結**」。
 
-也就是：
-
-1. 詳細、穩定、需要人類理解的內容，放到 `docs/`。
-2. AI 必須立刻知道的硬規則，摘要到 `AGENTS.md`。
-3. Cursor 必須自動套用的規則，摘要到 `.cursor/rules/*.mdc`。
-4. 不要讓 `AGENTS.md`、Cursor rules、`ARCHITECTURE.md` 各自發展成互相矛盾的完整版本。
-
-若一條規則同時影響人類與 AI，優先選一份 docs 作為完整來源，再從 agent 入口連過去。
+1. **Workflow gate、狀態轉移、commit** — 先改 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)，再同步 [AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md) 開頭、[AGENTS.md](../AGENTS.md)、[workflow.mdc](../.cursor/rules/workflow.mdc)、本檔「人類速查」。
+2. **架構、IPC、編碼** — 以 [ARCHITECTURE.md](./ARCHITECTURE.md) / [ENCODING.md](./ENCODING.md) 為準；`AGENTS.md` 與 `.mdc` 只摘要。
+3. 勿在 `AGENTS.md` 或 `.mdc` 單獨新增與 PROJECT_WORKFLOW 矛盾的長篇規則。
+4. Sprint 收尾 handoff 只引用 [SPRINTS.md](./SPRINTS.md) Task List 中存在的 task ID；見 [sprints/README.md § Handoff](./sprints/README.md#handoff與-task-list)。
+5. Sprint summary 固定回顧 workflow、項目結構、文檔體系與 agent 入口；較大改進回到 brainstorm / review / planning，不在 summary 直接發明新 task。
+6. Sprint summary 確認寫回時必須同步 `SPRINTS.md` Current Snapshot、parent item status、Task List status / sprint 欄位，並重排 Above The Line Items / Task List 使兩表 item 順序一致（進行中 / 已開始、未開始、完成）。
 
 ---
 
@@ -72,7 +106,7 @@ Codex 會讀取 `AGENTS.md`，Cursor 會讀取 `.cursor/rules/`。這些入口�
 3. `.cursor/rules/workflow.mdc`（Cursor）
 4. 該 step 要求的輸入文件
 
-除非你**在同一則訊息**明確說「直接修改 / 直接执行 / 跳过确认 / skip confirmation」，agent **第一次回覆只能 proposal**，不得改 repo、不得 commit。task 已是 `In progress` **不能**跳過 Step 4 階段 A。
+跳過確認與 session 恢復模板見上方 **[人類速查](#人類速查workflow-短命令)**。
 
 ### 範例
 
@@ -91,7 +125,7 @@ review 新的 brainstorm items。使用預設 Step 2 prompt，先給 review prop
 Sprint planning：
 
 ```text
-進行 Sprint 3 planning。使用預設 Step 3 prompt，只從 SPRINTS.md Task List 選 task，不新增 idea。確認後寫入 Current Sprint（Planned），格式依 SPRINTS.md § Sprint 區塊格式。
+進行 Sprint 3 planning。使用預設 Step 3 prompt，只從 SPRINTS.md Task List 選 task，不新增 idea。確認後寫入 Current Sprint（Planned），格式依 docs/sprints/README.md § Sprint 區塊格式。
 ```
 
 Execute task：
@@ -109,7 +143,7 @@ Accept task：
 Sprint summary：
 
 ```text
-做 Sprint 2 summary。使用預設 Step 6 prompt，先給 summary proposal，等我確認後再寫入 SUMMARY.md。
+做 Sprint 2 summary。使用預設 Step 6 prompt，先給 summary proposal，包含 workflow / project / docs review，以及 SPRINTS.md status / ordering writeback，等我確認後再寫入 SUMMARY.md 並同步 SPRINTS.md。
 ```
 
 ### 什麼時候需要手動 copy prompt
@@ -129,7 +163,7 @@ Sprint summary：
 | 你想新增／修改的內容 | 建議修改 |
 |----------------------|----------|
 | 專案架構、資料流、IPC、模組位置 | `docs/ARCHITECTURE.md`；必要時同步 `AGENTS.md`、`.cursor/rules/architecture.mdc` 摘要 |
-| idea、task、sprint、commit、驗收流程 | `docs/PROJECT_WORKFLOW.md`；同步 `AI_AGENT_PROMPTS.md`、`AGENTS.md`、`.cursor/rules/workflow.mdc` 與其他 rules 摘要 |
+| idea、task、sprint、commit、驗收流程 | **先** `docs/PROJECT_WORKFLOW.md`；再同步 `AI_AGENT_PROMPTS.md` 開頭、`AGENTS.md`、`AI_AGENT_SETUP.md` 人類速查、`.cursor/rules/workflow.mdc` |
 | 編碼、換行、PowerShell、工具政策 | `docs/ENCODING.md`；同步 `.cursor/rules/encoding.mdc`；若是硬規則也同步 `AGENTS.md` |
 | 新功能或行為變更要同步哪些文檔 | `docs/ARCHITECTURE.md` 的「文檔同步」；同步 `.cursor/rules/docs-sync.mdc`；必要時同步 `AGENTS.md` |
 | Codex / 通用 agent 啟動時必須知道的短規則 | `AGENTS.md` |

@@ -1,5 +1,8 @@
 # I008-02 Profile build schema、切換與設定 UI
 
+> **文檔目的**：本文件是 Sprint 2 task I008-02 的歷史記錄，保存 profile build schema、切換、設定 UI、migration 與驗收結果。  
+> **不負責**：最新玩家操作以 [USER_GUIDE.md](../../USER_GUIDE.md) 為準；最新技術架構以 [ARCHITECTURE.md](../../ARCHITECTURE.md) 為準。
+
 ## Metadata
 
 | 欄位 | 內容 |

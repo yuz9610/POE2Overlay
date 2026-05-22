@@ -1,5 +1,8 @@
 # Sprint Task 文檔
 
+> **文檔目的**：本文件說明 `docs/sprints/` 的目錄結構、task doc 章節、summary 模板與 handoff 規則。  
+> **不負責**：整體 workflow 規則在 [PROJECT_WORKFLOW.md](../PROJECT_WORKFLOW.md)；目前排程狀態在 [SPRINTS.md](../SPRINTS.md)。
+
 本目錄保存每個 sprint 的 task 細節。`docs/SPRINTS.md` 負責排程與狀態追蹤；[docs/PROJECT_WORKFLOW.md](../PROJECT_WORKFLOW.md) 定義流程規則；本目錄負責保存每個 task 的需求、設計、決策、dependency 脈絡、驗收報告與完成成果。
 
 ## 結構
@@ -27,7 +30,7 @@ docs/sprints/
 
 ## Sprint 區塊格式（`SPRINTS.md`）
 
-Step 3 sprint planning 確認後，新 sprint **直接寫入** [`docs/SPRINTS.md`](../SPRINTS.md) 的 `### Current Sprint`（**不使用 `Next Sprint`**）。格式與範例見 [SPRINTS.md § Sprint 區塊格式](../SPRINTS.md#sprint-區塊格式)。
+Step 3 sprint planning 確認後，新 sprint **直接寫入** [`docs/SPRINTS.md`](../SPRINTS.md) 的 `### Current Sprint`（**不使用 `Next Sprint`**）。本節是 sprint 區塊格式的維護位置。
 
 摘要：
 
@@ -35,11 +38,88 @@ Step 3 sprint planning 確認後，新 sprint **直接寫入** [`docs/SPRINTS.md
 - 段落：`Sprint X 目標`、`並行方式`
 - 表格：`| ID | Item | Progress | Notes |`（planning 時 `Progress` = `Planned`）
 - 結尾：`本 sprint 刻意不包含：...`
-- Step 6 收尾後移入 `### Previous Sprints`，並加 `驗收報告` 連結
+- Step 6 收尾後移入 `SPRINTS.md` 的 `## Sprint History`，並加 `驗收報告` 連結
+- Step 6 同步 `SPRINTS.md` Current Snapshot、parent item status、Task List status / sprint 欄位，並重排 Above The Line Items / Task List：兩表 item 順序一致，進行中 / 已開始在前，未開始居中，完成在後
+
+## SUMMARY.md 模板（Step 6）
+
+Step 6 寫入 `docs/sprints/Sprint X/SUMMARY.md` 時使用下列章節（標題與順序固定）。可從 [Sprint 2 SUMMARY](./Sprint%202/SUMMARY.md) 複製起點。
+
+```markdown
+# Sprint X Summary
+
+## Sprint identity
+
+| 欄位 | 內容 |
+|------|------|
+| Sprint | Sprint X |
+| Goal | （一段話） |
+| Status | Done |
+
+## Outcome summary
+
+（本 sprint 達成了什麼）
+
+## Completed tasks
+
+| Task | Result | Verification |
+|------|--------|--------------|
+| Ixxx-yy | … | … |
+
+## Incomplete / moved / blocked tasks
+
+（無則寫「無」；合併／延後 task 在此說明，見下方 Handoff）
+
+## Major decisions
+
+- …
+
+## Docs sync summary
+
+（列出已同步文檔；未改 schema 等可註明「未需更新」）
+
+## Verification summary
+
+（自動命令 + 手動驗收摘要）
+
+## Next sprint handoff
+
+（**僅**列 `SPRINTS.md` Task List 中存在的 ID；每條註明解鎖依賴或建議主軸）
+
+## SPRINTS.md status and ordering writeback
+
+（列出 Step 6 確認後要同步的 Current Snapshot、parent item status、Task List status / sprint 欄位，以及 Above The Line Items / Task List 的共同 item 順序）
+
+## Workflow / project / docs review
+
+| Area | Finding | Classification | Follow-up |
+|------|---------|----------------|-----------|
+| Workflow | No action / … | No action / Minor cleanup / Needs brainstorm/review | 無 / … |
+| Project structure | No action / … | No action / Minor cleanup / Needs brainstorm/review | 無 / … |
+| Docs architecture | No action / … | No action / Minor cleanup / Needs brainstorm/review | 無 / … |
+| Agent entrypoints | No action / … | No action / Minor cleanup / Needs brainstorm/review | 無 / … |
+
+分類規則：
+
+- `No action`：只記錄狀態良好或沒有變更需求。
+- `Minor cleanup`：小型文檔整理、連結修正、模板微調，可隨 summary 寫回。
+- `Needs brainstorm/review`：會改變 workflow、架構、產品方向、task 切分或文檔 ownership 的事項；不要在 summary 發明新 task，先回到 `BRAINSTORM.md` / Step 2 review / Step 3 planning。
+
+## Process notes
+
+（workflow / 規劃心得；不發明新 task ID；若已在上方分類為 Needs brainstorm/review，這裡只留下原因與建議入口）
+```
+
+## Handoff 與 Task List
+
+- **Next sprint handoff** 與 Step 3 選 task 共用來源：[`docs/SPRINTS.md`](../SPRINTS.md) **Task List**。
+- 勿在 `SUMMARY.md` 列出未登記的 task ID（例如規劃草案 `I001-04`）。若合併 task，寫「原草案 A/B/C 已合併為 `I001-03`」，並確認 Task List 已更新。
+- 舊 summary 的 handoff 若與 Task List 不一致，以 **Task List 為準**；必要時修訂舊 `SUMMARY.md`（見 [Sprint 1](./Sprint%201/SUMMARY.md)）。
+- Sprint summary 寫回時，Task List 的分組順序必須跟 Above The Line Items 的 item 順序一致；同一 parent item 的 tasks 連續排列，避免 handoff 與 dashboard 顯示分裂。
 
 ## Sprint 目錄
 
 | Sprint | 說明 |
 |--------|------|
-| [Sprint 2](./Sprint%202/)（進行中） | I002-02、I008-02、I001-03、I010-01 |
-| [Sprint 1](./Sprint%201/) | I001 監聽狀態；I002 BD Manager IA（獨立 exe）；I008 Profile build 語意；[驗收報告](./Sprint%201/SUMMARY.md) |
+| [Sprint 2](./Sprint%202/) | I002-02、I008-02、I001-03、I010-01；[驗收報告](./Sprint%202/SUMMARY.md) |
+| [Sprint 1](./Sprint%201/) | I001 監聽狀態；I002 BD Manager IA；I008 Profile build 語意；[驗收報告](./Sprint%201/SUMMARY.md) |

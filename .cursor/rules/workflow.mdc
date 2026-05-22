@@ -1,56 +1,29 @@
 ---
-description: Mandatory AI workflow — proposal before writeback; Step 4 two phases; no Step 4 commit
+description: Mandatory AI workflow — canonical rules in PROJECT_WORKFLOW.md; five hard rules only here
 alwaysApply: true
 ---
 
-# Workflow enforcement (mandatory)
+# Workflow enforcement
 
-Canonical rules: [`docs/PROJECT_WORKFLOW.md`](docs/PROJECT_WORKFLOW.md) § Agent 強制規則. Prompt templates: [`docs/AI_AGENT_PROMPTS.md`](docs/AI_AGENT_PROMPTS.md).
+**Canonical (edit here first):** [`docs/PROJECT_WORKFLOW.md`](docs/PROJECT_WORKFLOW.md) § Agent 強制規則.  
+**Prompts:** [`docs/AI_AGENT_PROMPTS.md`](docs/AI_AGENT_PROMPTS.md). **Human cheat sheet:** [`docs/AI_AGENT_SETUP.md`](docs/AI_AGENT_SETUP.md).
+**Docs ownership:** [`docs/README.md`](docs/README.md#目標信息架構). Workflow rules belong here in `PROJECT_WORKFLOW.md`; this rule is summary only.
 
-When the user invokes a **workflow short command** (brainstorm, review, sprint planning, `執行 task`, `驗收 task`, sprint summary), you **must** follow the matching step in `AI_AGENT_PROMPTS.md`. **Do not improvise a shorter path.**
+When the user uses a **workflow short command**, follow the matching step in `AI_AGENT_PROMPTS.md`. Do not improvise a shorter path.
 
-## Default gate (Steps 1–6)
+## Five hard rules (summary only — do not expand here)
 
-1. **First response = proposal only** (plan / review / summary). Use read-only exploration (`Read`, `Grep`, search) as needed.
-2. **Do not write** until the human confirms: no `Write` / `StrReplace` / `EditNotebook`, no task/sprint status updates, no git commit.
-3. **After confirmation**, write back per PROJECT_WORKFLOW state-transition table, then implement (Step 4 Phase B) if applicable.
+1. **First response = proposal only** (read-only exploration OK). No writes, no commit, no `Done`.
+2. **Skip gate** only if the user says in the **same message**: `跳过确认` / `跳過確認` / `skip confirmation` / `直接修改` / `直接执行` / `直接實作` / `不用等确认` / `不必等確認`. Vague urgency or `In progress` / `Planned` does **not** skip.
+3. **`執行 task`** → Phase A execution plan first; Phase B after human confirms. **`In progress` does not skip Phase A.**
+4. **Step 4 never commits.** **`驗收 task`** → acceptance review first; commit only after human confirms **Accept** (plus log cleanup).
+5. **Changing workflow rules** → update `PROJECT_WORKFLOW.md` first, then sync `AI_AGENT_PROMPTS.md` intro, `AGENTS.md`, `AI_AGENT_SETUP.md`, this file.
 
-### Skip-confirmation phrases (human must say explicitly)
+## Step 4 / Step 5 pointers
 
-Only skip the gate if the user clearly says one of:
+| Step | First reply | After confirm |
+|------|-------------|---------------|
+| 4 Execute | Plan only | Implement; fill task doc; **no commit** |
+| 5 Accept | `Accept` / `Needs changes` / `Blocked` | Done + commit per [§ Commit Message](docs/PROJECT_WORKFLOW.md#commit-message); `Co-authored-by: CursorAgent`; Windows `git commit -F` UTF-8 |
 
-- `直接修改` / `直接写回` / `直接执行` / `直接實作`
-- `跳过确认` / `跳過確認` / `skip confirmation`
-- `不用等确认` / `不必等確認`
-
-Vague urgency (`快点做`, `帮我做完`) or task status **`In progress`** / **`Planned`** **does not** skip confirmation.
-
-## Step 4 — Execute task (`執行 task Ixxx-yy`)
-
-**Always two phases. Never merge into one turn unless skip-confirmation applies.**
-
-| Phase | When | Allowed | Forbidden |
-|-------|------|---------|-----------|
-| **A — Plan** | First response to `執行 task …` | Read docs/code; output execution plan per `AI_AGENT_PROMPTS.md` Step 4 format | Any repo edits; git commit; marking `Done` |
-| **B — Implement** | After human confirms plan (`确认` / `確認` / `可以开始` / `approve` / equivalent) | Write plan to task doc; set `In progress`; implement; diagnostic logs; verify; fill task doc results | git commit; mark `Done` |
-
-**Hard rules:**
-
-- `執行 task` **≠** permission to implement immediately.
-- Existing **`In progress`** or partial workspace changes **do not** skip Phase A — report current state, propose next steps, wait for confirmation.
-- Step 4 **never** commits (unless human explicitly overrides commit timing in the same message).
-
-## Step 5 — Accept task (`驗收 task Ixxx-yy`)
-
-- First response = **acceptance review only** (`Accept` / `Needs changes` / `Blocked` recommendation).
-- **No** `Done`, **no** log cleanup, **no** git commit until human confirms **`Accept`** (or skip-confirmation phrase).
-- After Accept commit: follow [PROJECT_WORKFLOW.md § Commit Message](docs/PROJECT_WORKFLOW.md#commit-message) — first line `Ixxx Item Name Ixxx-yy Accept task`, body (step / files / acceptance), **`Co-authored-by: CursorAgent` trailer** (mandatory for agent commits). On Windows use `git commit -F` with a UTF-8 message file; do not rely on Shell-injected `Co-authored-by: … <email>` trailers.
-
-## Other steps (1–3, 6)
-
-- Same proposal-first gate; writeback only after confirmation.
-- Step 3: new sprint → `SPRINTS.md` **Current Sprint** only (`Planned`, not `In progress`).
-
-## When editing workflow docs
-
-Changes to this gate must sync: `PROJECT_WORKFLOW.md`, `AI_AGENT_PROMPTS.md`, `AGENTS.md`, this file, `docs/AI_AGENT_SETUP.md`.
+Step 3: new sprint → `SPRINTS.md` **Current Sprint** only (`Planned`). Step 6: `SUMMARY.md` per [sprints/README.md § SUMMARY template](docs/sprints/README.md#summarymd-模板-step-6); handoff IDs must exist in `SPRINTS.md` Task List; include workflow / project / docs review; update `SPRINTS.md` Current Snapshot, parent item status, Task List status / sprint fields, and reorder Above The Line Items / Task List with the same item order (in progress / started, then not started, then done); send larger improvements back to brainstorm / review / planning.

@@ -1,5 +1,8 @@
 # Build JSON 說明
 
+> **文檔目的**：本文件是 `data/build/*.json` schema、欄位語意、程式支援範圍與 Overlay 卡片對照的單一真相來源。  
+> **不負責**：從外部攻略生成 JSON 的流程與 prompt 在 [CREATE_BUILD.md](./CREATE_BUILD.md)；玩家界面說明在 [USER_GUIDE.md](./USER_GUIDE.md)。
+
 本文件說明 `data/build/*.json` 的用途、包含哪些內容、程式實際支援到哪裡，以及與其他資料檔的關係。玩家視角的界面說明見 [USER_GUIDE.md](./USER_GUIDE.md)。
 
 若你手邊有一份外部 BD（例如 Mobalytics 詳細攻略），這份 JSON **不是** 網頁的完整鏡像，而是 overlay 在遊戲中「即時輔助」所需的最小結構化資料。

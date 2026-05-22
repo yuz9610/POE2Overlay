@@ -1,5 +1,8 @@
 # I010-01 Overlay 熱鍵
 
+> **文檔目的**：本文件是 Sprint 2 task I010-01 的歷史記錄，保存 Overlay 熱鍵模式、設定項、實作成果與驗收結果。  
+> **不負責**：最新玩家操作以 [USER_GUIDE.md](../../USER_GUIDE.md) 為準；最新 IPC / 設定技術入口以 [ARCHITECTURE.md](../../ARCHITECTURE.md) 為準。
+
 ## Metadata
 
 | 欄位 | 內容 |

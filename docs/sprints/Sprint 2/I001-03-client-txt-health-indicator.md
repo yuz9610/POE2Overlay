@@ -1,5 +1,8 @@
 # I001-03 Client.txt 健康狀態指示器與診斷簡化
 
+> **文檔目的**：本文件是 Sprint 2 task I001-03 的歷史記錄，保存 Client.txt 健康狀態 indicator 的需求、scope、決策、實作成果與驗收結果。  
+> **不負責**：玩家最新使用說明以 [USER_GUIDE.md](../../USER_GUIDE.md) 為準；最新技術架構見 [ARCHITECTURE.md](../../ARCHITECTURE.md)。
+
 ## Metadata
 
 | 欄位 | 內容 |

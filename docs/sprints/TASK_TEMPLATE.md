@@ -1,5 +1,8 @@
 # Ixxx-yy Task Name
 
+> **文檔目的**：本文件是建立新 task doc 時的欄位與 checklist 參考，幫助記錄 scope、non-goals、驗收、文檔同步與 Step 4/5 狀態。  
+> **不負責**：實際 workflow 規則以 [PROJECT_WORKFLOW.md](../PROJECT_WORKFLOW.md) 為準；正式 task doc 可依 [README.md](./README.md#task-doc-章節) 使用較精簡章節。
+
 > 寫入 `docs/sprints/Sprint X/` 時，請改用與 Sprint 1 相同的章節命名：`需求`、`驗證方式`、`成功標準`、`需要同步哪些文檔` 等。見 [sprints/README.md](./README.md#task-doc-章節)。下方欄位供規劃與執行時參考，不必全部原樣貼入 task doc。
 
 ## Metadata

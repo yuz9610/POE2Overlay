@@ -1,5 +1,8 @@
 # I002-02 BD Manager 雙 binary 與 dev 同啟
 
+> **文檔目的**：本文件是 Sprint 2 task I002-02 的歷史記錄，保存 BD Manager 第二 exe、dev 同啟、打包與驗收結果。  
+> **不負責**：最新雙 binary 開發／打包說明以 [ARCHITECTURE.md](../../ARCHITECTURE.md) 與根目錄 [README.md](../../../README.md) 為準。
+
 ## Metadata
 
 | 欄位 | 內容 |

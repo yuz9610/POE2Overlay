@@ -1,73 +1,47 @@
-# Sprint 1 驗收報告
+# Sprint 1 Summary
 
-## Sprint 目標
+> **文檔目的**：本文件是 Sprint 1 的收尾摘要，保存 sprint outcome、完成／移出的 task、主要決策、文檔同步與驗證結果。  
+> **不負責**：不作為未來 task 的唯一來源；下一步安排以 [SPRINTS.md](../../SPRINTS.md) 的 Task List 為準。
 
-Sprint 1 聚焦基礎決策與第一版可驗收交付：
+## Sprint identity
 
-- 建立 `Client.txt` 監聽狀態 taxonomy，釐清無路徑、錯路徑、停止、重試、正常監聽與等待遊戲事件等狀態。
-- 完成設定頁第一版監聽狀態顯示，讓使用者能判斷 overlay 沒反應的主要原因。
-- 定案 PoE2 BD Manager 作為獨立第二 exe 的資訊架構與資料邊界。
-- 定案 Profile build ownership 與 migration 語意，避免後續 BD Manager 或 Overlay 寫錯持久化位置。
+| 欄位 | 內容 |
+|------|------|
+| Sprint | Sprint 1 |
+| Goal | 建立 Client.txt 監聽狀態 taxonomy 與設定頁第一版顯示；定案 BD Manager 獨立 exe IA 與 Profile build ownership／migration 語意。 |
+| Status | Done |
 
-## 驗收範圍
+## Outcome summary
 
-| Task | 狀態 | 驗收結論 |
-|------|------|----------|
-| I001-01 Watcher 狀態與錯誤 taxonomy | Done | 通過。已定義完整 taxonomy、UI label、severity 與建議行動；確認不需擴充 `watcher-status` payload。 |
-| I001-02 設定頁監聽狀態顯示 | Done | 通過。設定頁已整合監聽狀態區塊、derived view model、session 最近事件與玩家文檔。 |
-| I002-01 BD 管理資訊架構 | Done | 通過。已定案 BD Manager 為獨立 exe、一般視窗、列表與詳情／編輯流程；Overlay 對 build JSON 只讀。 |
-| I008-01 Profile build 遷移語意 | Done | 通過。已定義 `profile.buildFile` ownership、舊 `settings.buildFile` migration、空值與 missing build 行為。 |
+Sprint 1 完成四項 foundation：watcher 狀態 taxonomy、設定頁監聽狀態 UI、BD Manager 資訊架構、Profile build 遷移語意。尚未實作第二 binary、header 健康燈或 profile schema migration（由 Sprint 2 task 承接）。
 
-## 主要驗收結果
+## Completed tasks
 
-### I001-01
+| Task | Result | Verification |
+|------|--------|--------------|
+| I001-01 Watcher 狀態與錯誤 taxonomy | 完整 taxonomy、UI label、severity；不需擴充 `watcher-status` payload。 | Task doc 驗收；`check:encoding`、`build`、clippy（Sprint 1 批次） |
+| I001-02 設定頁監聽狀態顯示 | `watcherStatusView`、`WatcherStatusSection`、USER_GUIDE 監聽狀態說明。 | Task doc 驗收；同上 |
+| I002-01 BD 管理資訊架構 | 獨立第二 exe、列表／詳情編輯；Overlay 只讀；active build 由 I008 承接。 | Task doc 驗收；同上 |
+| I008-01 Profile build 遷移語意 | `profile.buildFile` ownership、legacy `settings.buildFile` 遷移規則、空值與 missing build。 | Task doc 驗收；同上 |
 
-- Taxonomy 覆蓋 `notConfigured`、`pathInvalid`、`stopped`、`retrying`、`running`、`waitingForEvent`。
-- `watcher-status` 保持 Rust watcher thread 的機械狀態，只表示 `running` / `retrying` / `stopped` 與 message。
-- `pathInvalid` 由 `clientTxtPath` 非空加 `startWatcher` 專屬錯誤推導，不使用 bootstrap 全域 error。
-- `running` 與 `waitingForEvent` 只看 watcher 啟動後收到的 `area-changed` / `character-changed`。
+## Incomplete / moved / blocked tasks
 
-### I001-02
+無 Sprint 1 task 未完成。
 
-- 新增 `src/app/watcherStatusView.ts` 作為設定頁狀態推導來源。
-- `useOverlayData` 新增 `watcherStartError`、`sessionAreaEvent`、`sessionCharacterEvent`、`watcherStatusView`。
-- 設定頁整合 `WatcherStatusSection`，顯示目前路徑狀態、主要錯誤、建議行動與本次啟動最近事件。
-- `docs/USER_GUIDE.md` 已補充 Client.txt 監聽狀態說明。
-- 後續產品方向已重新評估：保留現有 derived state，不 rollback；新的 header 紅／黃／綠狀態指示器由後續 task 承接。
+**規劃合併（非 Task List ID）**：Sprint 1 收尾時曾草擬 `I001-04`（設定頁診斷簡化）、`I001-05`（最近事件降噪）、`I001-06`（健康狀態文檔）— 未寫入 Task List。Sprint 2 planning 已合併為單一 task **`I001-03`**（見 [SPRINTS.md](../../SPRINTS.md) Task List）。
 
-### I002-01
+## Major decisions
 
-- BD Manager 定案為獨立第二 exe，不是 Overlay 子面板或設定頁區塊。
-- BD Manager 負責瀏覽、詳情、就地編輯 `data/build/*.json`。
-- Overlay 對 build JSON 只讀。
-- BD Manager 不提供 active build 選擇、不寫 `profile.buildFile` 或 `settings.buildFile`。
-- 已修正後續 task 拆分，取消原本錯誤的 I002-03a / I002-03b，改由 I008 承接 profile build selection。
+- `watcher-status` 保持機械狀態；`pathInvalid` 等由前端 derived taxonomy 推導。
+- I001-02 為第一版設定頁 UI；不 rollback derived state，後續在 presentation 層簡化（由 I001-03 承接）。
+- BD Manager = 獨立 exe；不提供 active build 選擇；取消錯誤的 I002-03a/b，改由 I008 承接 profile BD 選擇。
+- `profile.buildFile` 為唯一長期 active build 來源；I008-01 僅定語意，schema 實作由 I008-02 承接。
 
-### I008-01
+## Docs sync summary
 
-- `profile.buildFile` 定案為唯一長期 active build selection 來源。
-- `settings.buildFile` 不再作為 active build 或新角色 default。
-- `""` 表示不用 BD / 不讀取 build JSON。
-- 舊 `settings.buildFile` 只在 active profile 的 `buildFile` 為空時遷移；遷移或忽略後清除。
-- active profile 指向不存在的 build file 時，前端應顯示 warning、以無 BD 狀態繼續，並保留 profile 原值方便修復。
+已同步：`SPRINTS.md`、`BRAINSTORM.md`、`ARCHITECTURE.md`、`USER_GUIDE.md`、`sprints/README.md`、Sprint 1 各 task doc。
 
-## 文檔同步
-
-Sprint 1 已同步以下文件：
-
-- `docs/SPRINTS.md`
-- `docs/BRAINSTORM.md`
-- `docs/ARCHITECTURE.md`
-- `docs/USER_GUIDE.md`
-- `docs/sprints/README.md`
-- `docs/sprints/Sprint 1/I001-01-watcher-status-taxonomy.md`
-- `docs/sprints/Sprint 1/I001-02-settings-watcher-status.md`
-- `docs/sprints/Sprint 1/I002-01-bd-management-ia.md`
-- `docs/sprints/Sprint 1/I008-01-profile-build-migration-semantics.md`
-
-## 自動驗收
-
-已執行並通過：
+## Verification summary
 
 ```pwsh
 npm.cmd run check:encoding
@@ -77,20 +51,17 @@ cargo check --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
 ```
 
-## 後續承接
+## Next sprint handoff
 
-Sprint 1 完成的是 foundation，後續應由以下 task 承接：
+以下 ID 均來自 [SPRINTS.md](../../SPRINTS.md) Task List（Sprint 2 已排入並完成者仍列為歷史 handoff 參考）：
 
-- I001-03 Header Client.txt 狀態指示器
-- I001-04 設定頁 Client.txt 診斷簡化
-- I001-05 最近事件顯示降噪
-- I001-06 Client.txt 健康狀態文檔同步
-- I002-02 BD Manager 雙 binary 與 dev 同啟
-- I008-02 Profile build schema 與型別
-- I008-02 Profile build schema、切換與設定 UI
+| Task | 說明 |
+|------|------|
+| `I001-03` | Client.txt 健康指示器與診斷簡化（合併原 I001-04～06 草案） |
+| `I002-02` | BD Manager 雙 binary 與 dev 同啟 |
+| `I008-02` | Profile build schema、切換與設定 UI |
 
-## 驗收注意事項
+## Process notes
 
-- I001-02 是第一版設定頁狀態 UI。後續不應 rollback 現有狀態推導，而應在 presentation layer 上簡化玩家可見 UI。
-- I008-01 尚未實作 schema migration；目前程式仍使用 `settings.buildFile` 屬於預期狀態，後續由 I008-02 承接。
-- I002-01 只定案 IA 與資料邊界，不包含第二 binary 或 BD Manager UI 實作。
+- I008-01 完成時程式仍用 `settings.buildFile` 屬預期，由 I008-02 實作 migration。
+- I002-01 僅 IA，不含第二 binary 或 Manager UI。

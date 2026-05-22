@@ -1,5 +1,8 @@
 # I008-01 Profile build 遷移語意
 
+> **文檔目的**：本文件是 Sprint 1 task I008-01 的歷史記錄，保存 profile build ownership、migration 語意、邊界決策與驗收結果。  
+> **不負責**：最新 profile/build 技術狀態以 [ARCHITECTURE.md](../../ARCHITECTURE.md) 與程式碼為準；最新 workflow 規則見 [PROJECT_WORKFLOW.md](../../PROJECT_WORKFLOW.md)。
+
 ## Metadata
 
 | 欄位 | 內容 |

@@ -1,5 +1,8 @@
 # Sprint 2 Summary
 
+> **文檔目的**：本文件是 Sprint 2 的收尾摘要，保存 sprint outcome、完成／移出的 task、主要決策、文檔同步與驗證結果。  
+> **不負責**：不作為未來 task 的唯一來源；下一步安排以 [SPRINTS.md](../../SPRINTS.md) 的 Task List 為準。
+
 ## Sprint identity
 
 | 欄位 | 內容 |
@@ -72,4 +75,4 @@ Ready tasks：
 
 Step 4 / Step 5 的 task doc 回填足夠完整，Sprint 2 summary 可以直接從 task docs 彙總；diagnostic log 清理也都有紀錄。
 
-Workflow gate 在 Sprint 中途補強，顯示短命令規則需要保持在 AGENTS / Cursor rules / prompt docs 同步。本輪不需要再修改規則文件；這個心得先保留在 summary process notes。
+Workflow gate 在 Sprint 中途補強。Sprint 2 收尾後已落實 **workflow 單一真相**（`PROJECT_WORKFLOW.md` 先改、入口只保留五條摘要）：見 `PROJECT_WORKFLOW.md` § Workflow 文檔維護、`AI_AGENT_SETUP.md` 人類速查、`sprints/README.md` SUMMARY 模板。

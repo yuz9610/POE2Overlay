@@ -5,11 +5,13 @@ alwaysApply: true
 
 # Architecture (PoE2 Area Overlay)
 
-**Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) first** for full context. Summary:
+**Read [`docs/README.md`](docs/README.md#目標信息架構) for docs ownership** and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for full technical context. Summary:
 
-For idea → sprint → task → verification → commit flow, read [`docs/PROJECT_WORKFLOW.md`](docs/PROJECT_WORKFLOW.md) and **always apply** [`.cursor/rules/workflow.mdc`](workflow.mdc). Prompt templates: [`docs/AI_AGENT_PROMPTS.md`](docs/AI_AGENT_PROMPTS.md).
+Workflow **canonical rules**: [`docs/PROJECT_WORKFLOW.md`](docs/PROJECT_WORKFLOW.md). Gate summary: [`.cursor/rules/workflow.mdc`](workflow.mdc). Prompts: [`docs/AI_AGENT_PROMPTS.md`](docs/AI_AGENT_PROMPTS.md). Human cheat sheet: [`docs/AI_AGENT_SETUP.md`](docs/AI_AGENT_SETUP.md).
 
-When the user uses workflow short commands (`brainstorm`, `review brainstorm`, `sprint planning`, `執行 task Ixxx-yy`, `驗收 task Ixxx-yy`, `Sprint X summary`), follow the matching step in `AI_AGENT_PROMPTS.md`. **First response = proposal only** unless the user explicitly skips confirmation (see `workflow.mdc`). Step 4: Phase A plan → human confirm → Phase B implement; **no commit**. Step 5: review first → human `Accept` → then Done + commit + log cleanup.
+Workflow short commands: follow matching step in `AI_AGENT_PROMPTS.md`; **first response = proposal only** unless skip phrase in same message (see `workflow.mdc`).
+
+Docs architecture: every `docs/**/*.md` should begin with `文檔目的` / `不負責`. Keep one source of truth per knowledge type: architecture/IPC → `ARCHITECTURE.md`; user-facing behavior → `USER_GUIDE.md`; build schema → `BUILD_JSON.md`; build generation workflow → `CREATE_BUILD.md`; workflow rules → `PROJECT_WORKFLOW.md`; prompts → `AI_AGENT_PROMPTS.md`; agent maintenance → `AI_AGENT_SETUP.md`; current state → `BRAINSTORM.md` / `SPRINTS.md` / `docs/sprints/`.
 
 ## Stack
 
@@ -23,7 +25,7 @@ Tauri 2 + Rust (`src-tauri/`) · React 19 + TS + Vite 6 (`src/`) · JSON data (`
 - Hints: `area_hints.rs` + `data/areas.json` (+ optional `data/build/` override)
 - Types: `src/types.ts`
 - Build JSON: `docs/BUILD_JSON.md`（schema）、`docs/CREATE_BUILD.md`（AI 生成 BD）
-- Project workflow: `docs/PROJECT_WORKFLOW.md`, `docs/AI_AGENT_PROMPTS.md`, `docs/SPRINTS.md`, `docs/sprints/`
+- Project workflow/state: rules in `docs/PROJECT_WORKFLOW.md`; prompts in `docs/AI_AGENT_PROMPTS.md`; current state in `docs/SPRINTS.md`, `docs/BRAINSTORM.md`, `docs/sprints/`
 
 ## Agent rules
 
@@ -34,6 +36,7 @@ Tauri 2 + Rust (`src-tauri/`) · React 19 + TS + Vite 6 (`src/`) · JSON data (`
 5. Chinese area names in JSON must match `Client.txt` bytes exactly
 6. **Docs sync**: feature/behavior changes must update matching docs — see `docs-sync.mdc` and ARCHITECTURE § 文檔同步
 7. **Workflow sync**: task/sprint/commit flow — follow `docs/PROJECT_WORKFLOW.md` and **`.cursor/rules/workflow.mdc`** (proposal before writeback; Step 4 two phases)
+8. **Docs ownership**: do not duplicate long rules across docs; update the SOT named in `docs/README.md` and keep this rule / AGENTS as summaries only
 
 ## Verify after changes
 

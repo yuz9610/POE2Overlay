@@ -1,5 +1,8 @@
 # AI-Assisted 專案管理 SOP
 
+> **文檔目的**：本文件是從 POE2Overlay 萃取出的通用 AI-assisted 專案管理參考，可複製到下一個專案。  
+> **本 repo 內的地位**：這是 reference / playbook，不是 POE2Overlay 的規則單一真相；本 repo 實際規則仍以 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)、[ARCHITECTURE.md](./ARCHITECTURE.md) 為準。
+
 > **來源**：本文件從 [PoE2 Area Overlay](../README.md) 專案審計中提煉，整理可複製到下一個 idea 的 best practice。  
 > **讀者**：準備用 Cursor / Codex 等 AI agent 協作開發的個人或小團隊維護者。  
 > **與本 repo 的關係**：本 repo 是此 SOP 的**實例**；具體 IPC、模組表仍以 [ARCHITECTURE.md](./ARCHITECTURE.md) 為準；本 repo 的六步 sprint／task 流程見 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)。

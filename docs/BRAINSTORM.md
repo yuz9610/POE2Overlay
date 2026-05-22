@@ -1,5 +1,8 @@
 # Brainstorm 與 Idea Review
 
+> **文檔目的**：本文件保存尚未排程的 idea、review 結果、above/below/rejected 理由與重開條件。  
+> **不負責**：不做 sprint 排程、不保存 task 執行成果；已確認要做的 item/task 進 [SPRINTS.md](./SPRINTS.md) 與 [sprints/](./sprints/)。
+
 > **用途**：本文件只記錄初步 idea，以及每個 idea review 後的結果與理由。  
 > **不在本文件做 sprint 排期**；已確認要做的項目會在 sprint planning 文檔中重新排序與拆分。
 

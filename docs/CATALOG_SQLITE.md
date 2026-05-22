@@ -1,5 +1,8 @@
 # Catalog SQLite
 
+> **文檔目的**：本文件說明 `data/catalog.db` 的啟用範圍、匯入規則、程式入口與驗證方式。  
+> **不負責**：完整資料表 schema 在 [CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)；整體 storage ownership 在 [ARCHITECTURE.md](./ARCHITECTURE.md)。
+
 遊戲靜態 catalog（areas、skills、item bases、modifiers、reminders）執行期由 **`data/catalog.db`** 提供。來源仍是 repo 內 JSON；首次讀取或 JSON 比 DB 新時自動匯入。
 
 完整表結構見 [CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)。

@@ -1,6 +1,37 @@
 # 文檔索引
 
+> **文檔目的**：本文件是 `docs/` 的總入口，說明不同讀者應該先讀哪份文件，以及本專案文檔的目標信息架構。  
+> **不承載細節規則**：技術細節以 [ARCHITECTURE.md](./ARCHITECTURE.md) 為準；workflow 規則以 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) 為準；本頁只做導航與分層約束。
+
 依你的角色選擇入口，不必從頭讀完所有文件。
+
+## 目標信息架構
+
+`docs/` 的目標不是把所有資訊寫在一起，而是讓每類知識只有一個主要維護位置，其他文件只摘要與連結。
+
+| 類型 | 單一真相／主要文件 | 其他文件應該怎麼做 |
+|------|--------------------|--------------------|
+| 文檔導航與整體分層 | **本文件** | 不複製各文件正文，只說明讀者入口與 ownership |
+| 技術架構、IPC、資料流、模組 | **[ARCHITECTURE.md](./ARCHITECTURE.md)** | `AGENTS.md`、Cursor rules、task docs 只摘重點並連回本文件 |
+| 玩家操作與可見 UI | **[USER_GUIDE.md](./USER_GUIDE.md)** | 架構文件只記錄技術入口，不寫完整使用教學 |
+| Build JSON schema 與程式支援範圍 | **[BUILD_JSON.md](./BUILD_JSON.md)** | [CREATE_BUILD.md](./CREATE_BUILD.md) 只保留生成流程與 prompt，不重複 schema 全文 |
+| Catalog SQLite 啟用與 schema | **[CATALOG_SQLITE.md](./CATALOG_SQLITE.md)**、**[CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)** | ARCHITECTURE 只記錄 storage ownership 與讀取方 |
+| 編碼與換行政策 | **[ENCODING.md](./ENCODING.md)** | Agent 入口與 rules 只保留硬性摘要 |
+| Idea / sprint / task / accept 流程 | **[PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)** | Prompt、agent setup、AGENTS、Cursor rules 只做操作介面或摘要 |
+| Prompt 模板 | **[AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md)** | 不新增獨有流程規則；規則變更先改 PROJECT_WORKFLOW |
+| Agent 規則入口維護 | **[AI_AGENT_SETUP.md](./AI_AGENT_SETUP.md)** | 給人類維護者看；不取代 AGENTS 或 PROJECT_WORKFLOW |
+| Idea 狀態 | **[BRAINSTORM.md](./BRAINSTORM.md)** | 只保存想法與 review 理由，不做 sprint 排期 |
+| Sprint 狀態 | **[SPRINTS.md](./SPRINTS.md)** | 只保存 item/task/sprint 狀態，不重寫 workflow 規則 |
+| Task / sprint 歷史 | **[sprints/](./sprints/)** | 保存每個 task 的需求、決策、驗收與 summary，不作為最新架構 SOT |
+| 可複製到下一個專案的 SOP | **[AI_ASSISTED_PROJECT_SOP.md](./AI_ASSISTED_PROJECT_SOP.md)** | 參考材料；本 repo 的實際規則仍以 PROJECT_WORKFLOW / ARCHITECTURE 為準 |
+
+### 重複控制原則
+
+1. 新增或修改 `docs/*.md` 時，先確認它屬於上表哪一類。
+2. 若只是另一份文件已有的規則，優先連結，不複製長段文字。
+3. Agent 入口（`AGENTS.md`、`.cursor/rules/*.mdc`）只保留短摘要；完整規則留在 docs。
+4. Task doc 可以記錄當時決策，但最新技術契約仍應同步回對應 SOT。
+5. 新增文檔後必須更新本頁的角色入口或「文檔一覽」。
 
 ## 我是玩家／使用者
 
@@ -57,6 +88,8 @@
 
 → **[AI_ASSISTED_PROJECT_SOP.md](./AI_ASSISTED_PROJECT_SOP.md)**
 
+這份文件是參考材料，不是本 repo 日常開發必讀；若只是在 POE2Overlay 內改功能，通常讀 ARCHITECTURE / PROJECT_WORKFLOW 即可。
+
 想了解本專案的 Codex / Cursor agent 規則入口、如何新增或修改：
 
 → **[AI_AGENT_SETUP.md](./AI_AGENT_SETUP.md)**
@@ -92,7 +125,7 @@
 | 文件 | 主要讀者 | 內容 |
 |------|----------|------|
 | [AI_AGENT_SETUP.md](./AI_AGENT_SETUP.md) | 維護者 | 本專案 AI agent 規則入口、同步原則、修改位置 |
-| [AI_ASSISTED_PROJECT_SOP.md](./AI_ASSISTED_PROJECT_SOP.md) | 維護者 | AI 協作 SOP、Sprint 1 複審、六步 workflow 與可複製模板 |
+| [AI_ASSISTED_PROJECT_SOP.md](./AI_ASSISTED_PROJECT_SOP.md) | 維護者、下一個專案 | 參考材料：AI 協作 SOP、Sprint 1 複審、可複製模板；不作為本 repo 規則 SOT |
 | [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) | 維護者、開發者 | 本專案 idea → sprint → task → 驗收 → commit 流程（含 diagnostic logging） |
 | [AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md) | 維護者、AI 使用者 | 六步 workflow 的 AI agent prompt 模板 |
 | [BRAINSTORM.md](./BRAINSTORM.md) | 維護者 | 初步 idea、review 結果、above/below the line 理由 |

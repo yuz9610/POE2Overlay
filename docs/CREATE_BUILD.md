@@ -1,5 +1,8 @@
 # 用 AI 自建 Build JSON
 
+> **文檔目的**：本文件說明如何把外部 BD 攻略或筆記轉成 overlay 可用的 build JSON，包含流程、AI prompt、校對與存檔方式。  
+> **不負責**：schema 欄位定義與程式支援範圍以 [BUILD_JSON.md](./BUILD_JSON.md) 為準，本文件只引用與操作。
+
 本文件說明如何從外部 BD 攻略（Mobalytics、影片逐字稿、個人筆記等）產出 overlay 可用的 `data/build/*.json`。
 
 | 文件 | 用途 |

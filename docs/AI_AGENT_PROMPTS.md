@@ -1,16 +1,20 @@
 # AI Agent Prompt 模板
 
-本文件保存本專案六步 workflow 的可複製 prompt。流程規則以 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) 為準；**強制 gate** 以 [PROJECT_WORKFLOW.md § Agent 強制規則](./PROJECT_WORKFLOW.md#agent-強制規則) 與 Cursor [`.cursor/rules/workflow.mdc`](../.cursor/rules/workflow.mdc) 為準。本文件保存對 agent 下指令時可直接使用的模板。
+> **文檔目的**：本文件只保存六步 workflow 的可複製 prompt 與必要的短摘要，方便在 Codex / Cursor / 外部 LLM 中使用。  
+> **規則來源**：流程規則、狀態轉移與 commit 規範以 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) 為準；本文件不得新增獨有規則。
 
-## Agent 強制規則（所有 step 適用）
+本文件保存本專案六步 workflow 的**可複製 prompt**。  
+**規則單一真相**：[PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)（含 § Agent 強制規則、§ Workflow 文檔維護）。人類速查：[AI_AGENT_SETUP.md](./AI_AGENT_SETUP.md)。Agent 摘要：[AGENTS.md](../AGENTS.md)、[workflow.mdc](../.cursor/rules/workflow.mdc)。
 
-**違反以下規則視為未依 workflow 執行，即使 task scope 已很清楚也一樣。**
+## Agent 強制規則（摘要）
 
-1. **預設：先 proposal，後寫回** — 第一次回覆只輸出 proposal / plan / review；**不得**修改 repo 內任何文件、**不得** git commit。
-2. **僅當使用者明確跳過確認時可直寫** — 需出現例如：`直接修改`、`直接写回`、`直接执行`、`跳过确认`、`跳過確認`、`skip confirmation`、`不用等确认`。**不得**因 task 已是 `In progress`、`Planned`、或 scope 已寫在 task doc 而自行跳過。
-3. **Step 4 必須兩階段** — `執行 task Ixxx-yy` 的**第一次回覆只能是階段 A（execution plan）**；收到人類確認後才能進階段 B（寫入 task doc、改 `In progress`、實作）。**Step 4 不 commit。**
-4. **Step 5 先 review** — `驗收 task` 第一次回覆只能是 acceptance review；**Accept** 且人類確認後才能標 `Done`、清理 log、commit。
-5. **探索 vs 寫入** — proposal 階段可讀取文件與程式碼；**不可**用編輯工具改動 repo。
+完整條文與狀態轉移見 [PROJECT_WORKFLOW.md § Agent 強制規則](./PROJECT_WORKFLOW.md#agent-強制規則)。修改規則時**先改 PROJECT_WORKFLOW**，再同步本節與其他入口。
+
+1. 先 proposal，後寫回（第一次回覆不改 repo、不 commit）。
+2. 跳過確認僅限同一則訊息內的明確用語（見 PROJECT_WORKFLOW 或 AI_AGENT_SETUP）；`In progress` / `Planned` 不跳過。
+3. `執行 task` → 階段 A plan，確認後階段 B；Step 4 不 commit。
+4. `驗收 task` → 先 review，Accept 確認後 Done + commit + log 清理。
+5. Proposal 階段可讀檔，不可寫入 repo。
 
 使用方式：
 
@@ -199,7 +203,7 @@
 - 若 task doc 不存在，只建議建立 skeleton；章節用 `需求`、`Scope`、`驗證方式`、`成功標準` 等（見 `docs/sprints/README.md`）；詳細 execution plan 留到 Step 4。
 - **確認寫回後，新 sprint 直接成為 `SPRINTS.md` 的 Current Sprint**；不要使用 `Next Sprint`。
 - 寫回時 task / 進度表狀態為 `Planned`；不要把 task 標為 `In progress`（只有 Step 4 才改）。
-- 寫回的 Current Sprint 必須符合 `docs/SPRINTS.md` § Sprint 區塊格式（`Sprint X 目標`、`並行方式`、進度表、`本 sprint 刻意不包含`）。
+- 寫回的 Current Sprint 必須符合 `docs/sprints/README.md` § Sprint 區塊格式（`Sprint X 目標`、`並行方式`、進度表、`本 sprint 刻意不包含`）。
 - 不要修改文件，先輸出 planning proposal 等我確認。
 
 輸出格式：
@@ -223,7 +227,7 @@
    - Reason
    - What would make it eligible later
 5. Proposed Current Sprint block（Markdown）
-   - 依 `SPRINTS.md` Sprint 區塊格式產出完整 `#### Sprint X` 區段（含進度表與「本 sprint 刻意不包含」）
+   - 依 `docs/sprints/README.md` Sprint 區塊格式產出完整 `#### Sprint X` 區段（含進度表與「本 sprint 刻意不包含」）
 6. Required writeback after confirmation
    - `SPRINTS.md`：寫入 **Current Sprint**（貼上第 5 節區塊）；**不**建立 `Next Sprint`
    - Task List：`Sprint` 欄與 `Status` = `Planned`
@@ -394,8 +398,12 @@
 - 彙總 completed tasks、incomplete / moved / blocked tasks、主要決策、文檔同步、驗證命令與後續承接。
 - 對照 `SPRINTS.md` 與 task docs，確認 task 狀態一致。
 - 檢查是否有 task 已 execution 完成但尚未 Step 5 驗收；這類 task 不算 completed。
-- 檢查這個 sprint 中 workflow 是否有需要優化的地方。
-- 如果只是心得，寫成 process notes。
+- 固定檢查這個 sprint 中 workflow、項目結構、文檔體系與 agent 入口是否有需要優化的地方。
+- 將每個發現分類為 `No action`、`Minor cleanup`、`Needs brainstorm/review`。
+- `No action` 或心得寫成 summary；`Minor cleanup` 可列入確認後的 writeback；`Needs brainstorm/review` 不在 summary 直接發明 task ID，需回到 BRAINSTORM / Step 2 / Step 3。
+- 固定檢查 `SPRINTS.md` 的 Current Snapshot、Above The Line Items 與 Task List 是否需要更新 status 或排序；proposal 必須列出狀態回推與排序寫回計劃。
+- Parent item status 由 Task List 回推：全部已定義 task Done => parent Done；部分完成但仍有未完成 task => Started；尚未排 task => Unscheduled。
+- Above The Line Items 與 Task List 必須保持同一 item 順序：先 In progress / Started，再 Unscheduled / 未開始，最後 Done；Task List 內同一 parent 的 tasks 連續排列。
 - 如果需要修改 workflow、prompt、template、AGENTS.md 或 Cursor rules，先提出建議，不要直接修改規則文件。
 - 不要修改文件，先輸出 summary proposal 等我確認。
 
@@ -419,14 +427,27 @@
 8. Next sprint handoff
    - Ready tasks
    - Blocked or needs review
-9. Process notes
+9. Workflow / project / docs review
+   - Workflow
+   - Project structure
+   - Docs architecture
+   - Agent entrypoints
+   - For each: finding, classification (`No action` / `Minor cleanup` / `Needs brainstorm/review`), follow-up
+10. Process notes
    - What worked
    - What was confusing
    - Suggested workflow/prompt/template improvements
-10. Proposed writeback after human confirmation
+11. SPRINTS.md status and ordering writeback
+   - Current Snapshot changes
+   - Parent item status changes
+   - Task List status / sprint changes
+   - Item order for Above The Line Items and Task List
+12. Proposed writeback after human confirmation
    - SUMMARY.md content
-   - SPRINTS.md：該 sprint 移入 Previous Sprints（保留 Sprint 區塊格式 + `驗收報告` 連結）；Current Sprint 改為「無」
-   - Any proposed workflow docs changes, listed separately
-11. Suggested commit first line after confirmed writeback
+   - SPRINTS.md：該 sprint 移入 Sprint History（保留 Sprint 區塊格式 + `驗收報告` 連結）；Current Sprint 改為「無」
+   - SPRINTS.md：同步 Current Snapshot、parent item status、Task List status / sprint 欄位，並重排 Above The Line Items / Task List 使 item 順序一致
+   - Any proposed minor workflow/docs cleanup, listed separately
+   - Any larger improvements to send back to brainstorm/review/planning
+13. Suggested commit first line after confirmed writeback
    - `Workflow Step 6 Sprint X summary`
 ```
