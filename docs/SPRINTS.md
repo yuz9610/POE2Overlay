@@ -10,8 +10,8 @@
 
 | Area | Status |
 |------|--------|
-| Current Sprint | **Sprint 3** |
-| Last completed sprint | [Sprint 2](#sprint-2) — [summary](./sprints/Sprint%202/SUMMARY.md) |
+| Current Sprint | **無** |
+| Last completed sprint | [Sprint 3](#sprint-3) — [summary](./sprints/Sprint%203/SUMMARY.md) |
 | In-progress tasks | — |
 | Active parent items | I002 詳情與編輯待排（I002-03 已完成） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
@@ -19,22 +19,7 @@
 
 ## Current Sprint
 
-#### Sprint 3
-
-Sprint 3 目標：完成首次啟動與最小化使用體驗，讓新玩家更容易開始使用，也讓浮球模式能在換區時提供提示；同時把 BD Manager 從 shell 推進到可瀏覽 build 的列表界面。
-
-並行方式：I026-01、I009-01、I002-03 沒有互相硬依賴，可並行。I026-01 可提到透明度與浮球入口，但不承擔 I009-01 的換區 toast 細節；I002-03 只做列表，不提前做詳情、編輯或儲存錯誤狀態。Sprint 3 **ad-hoc**（ad-hoc-001～003）為 Overlay 體驗熱修，與 I002-03 無硬依賴，可並行。
-
-| ID | Item | Progress | Notes |
-|----|------|----------|-------|
-| I002-03 | BD 列表界面 | Done | [Task doc](./sprints/Sprint%203/I002-03-bd-list-view.md) |
-| I026-01 | 首次啟動引導 | Done | [Task doc](./sprints/Sprint%203/I026-01-onboarding-wizard.md) |
-| I009-01 | 浮球換區 hint | Done | [Task doc](./sprints/Sprint%203/I009-01-compact-area-hint.md) |
-| ad-hoc-001 | 裝備卡槽展開狀態持久化 | Done | [Task doc](./sprints/Sprint%203/ad-hoc-001-gear-slot-visibility-persist.md) |
-| ad-hoc-002 | 裝備詞條 `/` 邊界換行 | Done | [Task doc](./sprints/Sprint%203/ad-hoc-002-gear-affix-line-wrap.md) |
-| ad-hoc-003 | 浮球換區提示含區域獎勵 | Done | [Task doc](./sprints/Sprint%203/ad-hoc-003-compact-toast-rewards.md) |
-
-本 sprint 刻意不包含：I002-04 / I002-05（依賴 I002-03，列表完成後再做詳情、編輯、錯誤狀態）；I013-01（本輪改以 onboarding / compact UX / BD Manager 推進為主）；I004-*（天賦 schema 線先不開）；I011-* / I012-*（資料擴張仍建議等驗證工具或批次範圍更清楚後再排）。
+（無 — Sprint 3 已於 Step 6 收尾；下一輪請走 Step 3 sprint planning。）
 
 ## Planning Pool
 
@@ -75,15 +60,15 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | ID | Name | Description | Status | Priority |
 |----|------|-------------|--------|----------|
 | I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；編輯時可查看區域 catalog 輔助填 `extraHints`；Overlay 對 build 只讀。 | Started | P0 |
-| I026 | 首次啟動引導 | 第一次啟動的分步引導：開遊戲寫入日誌、偵測或填 `Client.txt`、可選 BD、透明度與浮球說明等。 | Done | P1 |
 | I013 | 資料驗證 | 用腳本檢查 build schema、區域名、文案長度、天賦段落等資料問題。 | Unscheduled | P0 |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦；第一版只做文字步驟、關鍵節點或等級段，不做完整互動天賦樹。 | Unscheduled | P1 |
 | I011 | 區域資料 | Long-running item：逐步補全 `areas.json`，包含 ACT 後續、終局、Boss／關鍵戰機制一句提示、城鎮與野外 hint；每批資料需可獨立驗收。 | Unscheduled | P1 |
 | I012 | 更多 BD | Long-running item：在 `data/build/` 持續增加更多可選 build JSON；每份 build 單獨追蹤、驗證與驗收。 | Unscheduled | P1 |
+| I026 | 首次啟動引導 | 第一次啟動的分步引導：開遊戲寫入日誌、偵測或填 `Client.txt`、可選 BD、透明度與浮球說明等。 | Done | P1 |
 | I001 | Client.txt 連線健康狀態 | 首次啟動與日常使用時，用主畫面紅／黃／綠狀態點讓使用者一眼知道 `Client.txt` 是否正常；有問題時點擊進設定頁，只顯示未設定、路徑無效或需重啟／重新儲存等可行動原因，技術性的 watcher 狀態留給 log / Dev。 | Done | P0 |
 | I008 | Profile Build | 每個 profile 綁定自己的 `buildFile`，換角或手動切 profile 時自動載入對應 build 並重載 area hints。 | Done | P0 |
 | I010 | Overlay 熱鍵 | 用快捷鍵快速顯示、隱藏或恢復 overlay。 | Done | P2 |
-| I009 | 浮球 Hint | Overlay 最小化為浮球時，每次換區短暫彈出當前地圖 hint，並可設定開關與顯示時長。 | Done | P2 |
+| I009 | 浮球 Hint | Overlay 最小化為浮球時，每次換區短暫彈出 hint、BD extraHints 與本區 rewards，並可設定開關與顯示時長。 | Done | P2 |
 
 ## Task List
 
@@ -96,11 +81,6 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I002-03 | I002 | BD 列表界面 | Sprint 3 | Done | I002-02 | Task doc: [I002-03 BD list view](./sprints/Sprint%203/I002-03-bd-list-view.md)。瀏覽所有 build 縮略；不含 active build 選擇 |
 | I002-04 | I002 | BD 詳情與就地編輯 | Unscheduled | Unscheduled | I002-03 | 詳情展示、同頁編輯、寫回 `data/build/`（含 save IPC）；編輯時可查看區域 catalog 與本 BD 的 `extraHints` 脈絡，不另設 I003 區域查詢 task。 |
 | I002-05 | I002 | BD 載入與儲存錯誤狀態 | Unscheduled | Unscheduled | I002-03, I002-04 | 空目錄、JSON 解析失敗、儲存失敗等 |
-| I026-01 | I026 | 首次啟動引導 | Sprint 3 | Done | I001-03, I008-02 | Task doc: [I026-01 Onboarding wizard](./sprints/Sprint%203/I026-01-onboarding-wizard.md)。首次啟動 walkthrough、13 步旁注、裝備／技能／天賦分步、設定重播、視窗還原；同步 USER_GUIDE / ARCHITECTURE。 |
-| I009-01 | I009 | 浮球換區 hint | Sprint 3 | Done | 無 | Task doc: [I009-01 Compact area hint](./sprints/Sprint%203/I009-01-compact-area-hint.md)。浮球換區短暫 hint、設定 enabled/duration、BD extraHints 隨 BD 指定自動顯示、Alt 互動、compact session 重啟持久化；同步 USER_GUIDE / ARCHITECTURE。 |
-| ad-hoc-001 | — | 裝備卡槽展開狀態持久化 | Sprint 3 | Done | 無 | Task doc: [ad-hoc-001](./sprints/Sprint%203/ad-hoc-001-gear-slot-visibility-persist.md)。裝備卡 header 槽位點開狀態寫入 localStorage（按 profile 名分桶）；重啟／換角還原；同角換 BD 共用展開狀態。 |
-| ad-hoc-002 | — | 裝備詞條 `/` 邊界換行 | Sprint 3 | Done | 無 | Task doc: [ad-hoc-002](./sprints/Sprint%203/ad-hoc-002-gear-affix-line-wrap.md)。詞綴只在 `/` 分隔處換行，單一詞綴內不斷字。 |
-| ad-hoc-003 | — | 浮球換區提示含區域獎勵 | Sprint 3 | Done | 無 | Task doc: [ad-hoc-003](./sprints/Sprint%203/ad-hoc-003-compact-toast-rewards.md)。浮球 toast 與 overlay 區域卡一致顯示 hint、extraHint、rewards；同步 USER_GUIDE / ARCHITECTURE。 |
 | I013-01 | I013 | 資料驗證腳本與命令整合 | Unscheduled | Unscheduled | 無 | 單一 task：檢查 JSON parse、UTF-8/LF/無 BOM、基本檔案存在、area 名稱/文案/priority、build schema/stages/gear/skillLinks/`extraHints` 指向區域；整合 npm script；同步 README / ARCHITECTURE。 |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | Unscheduled | Unscheduled | 無 | 定義第一版語意並同步 `BUILD_JSON.md`，必要時同步 `CREATE_BUILD.md` |
 | I004-02 | I004 | Passives 型別與 build parsing | Unscheduled | Unscheduled | I004-01 | 更新 Rust / TS 型別與讀取路徑，保持與 build JSON schema 對齊 |
@@ -115,18 +95,42 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I012-01 | I012 | Build 候選清單與優先順序 | Unscheduled | Unscheduled | I013-01 | 決定要新增哪些 build archetype、語言、來源與最低內容標準 |
 | I012-02 | I012 | 新增單份 build JSON | Unscheduled | Unscheduled | I012-01, I013-01 | 模板列；新增 build 時複製為 I012-02a、I012-02b 等並改名稱，每份 build 單獨追蹤且需通過 schema 與文案檢查 |
 | I012-03 | I012 | Build 生成流程回饋 | Unscheduled | Unscheduled | I012-02 | 將新增 build 過程中發現的 schema / prompt 問題回寫 `BUILD_JSON.md` 或 `CREATE_BUILD.md`；排 sprint 時依賴實際複製出的 I012-02a / I012-02b 等 build task。 |
+| I026-01 | I026 | 首次啟動引導 | Sprint 3 | Done | I001-03, I008-02 | Task doc: [I026-01 Onboarding wizard](./sprints/Sprint%203/I026-01-onboarding-wizard.md)。首次 walkthrough、13 步旁注、設定重播、× 退出／─ 浮球；Step 6 移除 Dev 每次 walkthrough 殘留。 |
 | I001-01 | I001 | Watcher 狀態與錯誤 taxonomy | Sprint 1 | Done | 無 | Task doc: [I001-01 Watcher status taxonomy](./sprints/Sprint%201/I001-01-watcher-status-taxonomy.md) |
 | I001-02 | I001 | 設定頁監聽狀態顯示 | Sprint 1 | Done | I001-01 | Task doc: [I001-02 Settings watcher status](./sprints/Sprint%201/I001-02-settings-watcher-status.md)。已完成第一版；依最新產品方向重新評估後，不 rollback，但後續需簡化 UI 與文案。 |
 | I001-03 | I001 | Client.txt 健康狀態指示器與診斷簡化 | Sprint 2 | Done | I001-01, I001-02 | Task doc: [I001-03 Client.txt health indicator](./sprints/Sprint%202/I001-03-client-txt-health-indicator.md)。單一後續 task：Overlay header 左上角紅／黃／綠 indicator；紅色點擊開啟設定頁診斷；設定頁正常狀態極簡、有問題時只顯示可行動原因；最近事件降噪；同步 `USER_GUIDE.md` 與必要的 `ARCHITECTURE.md`。 |
 | I008-01 | I008 | Profile build 遷移語意 | Sprint 1 | Done | 無 | Task doc: [I008-01 Profile build migration semantics](./sprints/Sprint%201/I008-01-profile-build-migration-semantics.md) |
 | I008-02 | I008 | Profile build schema、切換與設定 UI | Sprint 2 | Done | I008-01 | Task doc: [I008-02 Profile build schema switching settings UI](./sprints/Sprint%202/I008-02-profile-build-schema-switching-settings-ui.md)。單一後續 task：擴 profile `buildFile` schema、Rust/TS 型別與 IPC payload；舊 `settings.buildFile` migration；換角或手動切 profile 時載入對應 build 並 reload area hints；設定頁 Profile 區作為唯一選 BD 入口；同步 `USER_GUIDE.md`、`ARCHITECTURE.md` 與 migration note。 |
 | I010-01 | I010 | Overlay 熱鍵 | Sprint 2 | Done | 無 | Task doc: [I010-01 Overlay hotkey](./sprints/Sprint%202/I010-01-overlay-hotkey.md)。單一 task：在實作前先於 task doc 決定 window-focused 或 global shortcut；實作快速顯示、隱藏或恢復 overlay；若採 global shortcut，包含 Tauri capability / Rust 註冊 / 設定項；同步 `USER_GUIDE.md` 與必要的 `ARCHITECTURE.md`。 |
+| I009-01 | I009 | 浮球換區 hint | Sprint 3 | Done | 無 | Task doc: [I009-01 Compact area hint](./sprints/Sprint%203/I009-01-compact-area-hint.md)。浮球換區短暫 hint、設定 enabled/duration、BD extraHints、Alt 互動、compact session 重啟持久化。 |
+| ad-hoc-001 | — | 裝備卡槽展開狀態持久化 | Sprint 3 | Done | 無 | Task doc: [ad-hoc-001](./sprints/Sprint%203/ad-hoc-001-gear-slot-visibility-persist.md)。localStorage 按 profile 名分桶。 |
+| ad-hoc-002 | — | 裝備詞條 `/` 邊界換行 | Sprint 3 | Done | 無 | Task doc: [ad-hoc-002](./sprints/Sprint%203/ad-hoc-002-gear-affix-line-wrap.md)。詞綴只在 `/` 分隔處換行。 |
+| ad-hoc-003 | — | 浮球換區提示含區域獎勵 | Sprint 3 | Done | 無 | Task doc: [ad-hoc-003](./sprints/Sprint%203/ad-hoc-003-compact-toast-rewards.md)。浮球 toast 含 rewards，對齊 overlay 區域卡。 |
 
 ## Sprint History
 
 本區只保留已收尾 sprint。**不使用 `Next Sprint`**；Step 3 sprint planning 確認後，新 plan 直接寫入上方 [Current Sprint](#current-sprint)。
 
 從 [Task List](#task-list) 挑選可並行、可完成的一組 task 排入 sprint；sprint 區塊與 summary 模板見 [sprints/README.md](./sprints/README.md)。若排新 sprint 時 Current 仍有未完成 task，須先 Step 6 收尾、延後移出，或明確寫入「刻意不包含」與後續狀態，不可靜默覆蓋。
+
+#### Sprint 3
+
+Sprint 3 目標：完成首次啟動與最小化使用體驗，讓新玩家更容易開始使用，也讓浮球模式能在換區時提供提示；同時把 BD Manager 從 shell 推進到可瀏覽 build 的列表界面。
+
+並行方式：I026-01、I009-01、I002-03 沒有互相硬依賴，可並行。Sprint 3 **ad-hoc**（ad-hoc-001～003）為 Overlay 體驗熱修，與 I002-03 無硬依賴，可並行。
+
+| ID | Item | Progress | Notes |
+|----|------|----------|-------|
+| I002-03 | BD 列表界面 | Done | [Task doc](./sprints/Sprint%203/I002-03-bd-list-view.md) |
+| I026-01 | 首次啟動引導 | Done | [Task doc](./sprints/Sprint%203/I026-01-onboarding-wizard.md) |
+| I009-01 | 浮球換區 hint | Done | [Task doc](./sprints/Sprint%203/I009-01-compact-area-hint.md) |
+| ad-hoc-001 | 裝備卡槽展開狀態持久化 | Done | [Task doc](./sprints/Sprint%203/ad-hoc-001-gear-slot-visibility-persist.md) |
+| ad-hoc-002 | 裝備詞條 `/` 邊界換行 | Done | [Task doc](./sprints/Sprint%203/ad-hoc-002-gear-affix-line-wrap.md) |
+| ad-hoc-003 | 浮球換區提示含區域獎勵 | Done | [Task doc](./sprints/Sprint%203/ad-hoc-003-compact-toast-rewards.md) |
+
+本 sprint 刻意不包含：I002-04 / I002-05；I013-01；I004-*；I011-* / I012-*。
+
+驗收報告：[Sprint 3 SUMMARY.md](./sprints/Sprint%203/SUMMARY.md)
 
 #### Sprint 2
 

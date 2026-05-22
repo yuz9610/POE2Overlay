@@ -218,7 +218,7 @@ export default function App() {
 
   const walkthroughRequested =
     !walkthroughDismissed &&
-    (settings.devMode || settingsFileMissing || walkthroughReplay);
+    (settingsFileMissing || walkthroughReplay);
   const walkthroughSessionActive = walkthroughRequested && walkthroughPrimed;
   const walkthroughCompactPreview =
     walkthroughSessionActive && isWalkthroughCompactPreviewStep(walkthroughStep);

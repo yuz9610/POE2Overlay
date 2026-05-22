@@ -61,7 +61,8 @@ Non-goals：
 ## 決策記錄
 
 - Sprint planning 確認本 task 與 I009-01 同 sprint，但 scope 分離：本 task 只說明浮球入口，不實作換區 hint toast。
-- 引導完成語意以「無 `settings.json` → 首次 walkthrough；之後僅設定頁手動重播 / Dev 模式每次啟動」為準，不另加 `onboardingCompleted` 欄位。
+- 引導完成語意：無 `settings.json` → 首次 walkthrough；之後僅 **設定頁手動重播**（`walkthroughReplay`）。**不**因 Dev 模式每次啟動；不另加 `onboardingCompleted` 欄位（以是否已有 `settings.json` 為準）。
+- 頂欄 **×** 改為 **退出進程**（`quit_application`）；**─** 仍為最小化浮球。Tray 保留顯示／退出選單，但 **× 不再最小化到 tray**。
 - 裝備／技能／天賦旁注使用與左側卡片相同的 `build-card__*` 樣式片段，不複製整張卡片、不在左側卡片加標籤。
 
 ## 成果
@@ -71,3 +72,4 @@ Non-goals：
 - 設定頁 **重新查看功能引導**；Alt+Ctrl 全視窗拖曳；修正 `settingsFileMissing` 與 `settings_file_exists` 語意。
 - 文檔：`USER_GUIDE.md`、`ARCHITECTURE.md` IPC 表。
 - 驗證：`npm.cmd run build`、`cargo clippy -- -D warnings`；本機與 portable zip 換機測試通過。
+- Step 6 清理（2026-05-22）：移除 `settings.devMode` 觸發 walkthrough 的殘留；文檔對齊「僅首次無 settings 或設定頁重播」。

@@ -158,9 +158,10 @@ POE2Overlay/
 |------|------|
 | `useOverlayData` | settings、area、build、character、profiles、reminder 配置、watcher 狀態、`watcherStartError`、session 區域／角色事件、`watcherStatusView`、`clientTxtHealth`；**唯一** `collection-tasks-changed` 訂閱 |
 | `watcherStatusView.ts` | 依 I001 taxonomy 推導內部 watcher view model；`deriveClientTxtHealth` 提供玩家可見紅／黃／綠 health 文案；監聽中若超過 60s 無**任何新 tailed 日誌行**則降為黃燈（`CLIENT_TXT_LOG_STALE_MS`，由 `client-txt-activity` 更新） |
+| `App.tsx` walkthrough | 無 `settings.json`（`settingsFileMissing`）或設定頁 **重新查看功能引導**（`walkthroughReplay`）時進入 13 步旁注；完成寫入 `settings.json`。頂欄 **×** → `quit_application` 退出進程；**─** → 浮球 compact |
 | `App.tsx` compact toast | `isCompact` 時消費 `lastArea`；`buildCompactAreaToast` 組裝 hint、extraHint、`displayableRewards`；依 settings 與 `showWhenNoHint` 決定是否顯示；量測內容後自適應視窗大小；`floatingHintLayout.ts` 依 monitor work area 決定四角 placement；**Alt+Ctrl 拖曳**移動視窗／浮球、**Alt+點擊**還原浮球；完整 overlay 展開時抑制 toast |
 | `floatingHintLayout.ts` | 浮球 hint placement 與 expand/collapse 幾何；toast 尺寸 clamp |
-| `CompactAreaToastView.tsx` | 浮球換區 hint 內容（hint → extraHint → rewards；顯示與 offscreen 量測共用）；rewards 复用 `rewardDisplay.ts` |
+| `CompactAreaToastView.tsx` | 浮球換區 hint 內容（hint → extraHint → rewards；顯示與 offscreen 量測共用）；rewards 復用 `rewardDisplay.ts` |
 | `compactModeDebug.ts` | Dev 模式下 overlay 診斷 log（寫入 `overlayDevLog.ts` 並 `console.debug`） |
 | `overlayDevLog.ts` | Dev 面板 Overlay 分欄的 tail 緩衝 |
 | `ClientTxtHealthIndicator.tsx` | Overlay header 狀態燈；紅燈可點擊開啟設定 |
@@ -217,7 +218,7 @@ flowchart LR
 | 命令 | 用途 |
 |------|------|
 | `quit_application` | 頂欄 **×** 退出進程（保存視窗狀態後 `app.exit`） |
-| `settings_file_exists` | 是否已有 `data/settings.json`（首次啟動 walkthrough 觸發） |
+| `settings_file_exists` | 是否已有 `data/settings.json`（**首次** walkthrough 觸發；不含 Dev 模式每次啟動） |
 | `load_settings` / `save_settings` | 讀寫 `data/settings.json`（含 `overlayHotkeyEnabled`、`overlayHotkey`、浮球換區 hint 設定） |
 | `set_walkthrough_session_active` | 引導進行中為 true 時，Rust 略過 resize debounce 寫入 `window_state` / `compact_ball_state` |
 | `cancel_pending_window_state_saves` | 作廢尚未執行的 debounced 視窗 geometry 寫入（引導結束 restore 後避免舊 seq 覆蓋） |
