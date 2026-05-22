@@ -161,7 +161,8 @@ POE2Overlay/
 | `App.tsx` walkthrough | 無 `settings.json`（`settingsFileMissing`）或設定頁 **重新查看功能引導**（`walkthroughReplay`）時進入 13 步旁注；完成寫入 `settings.json`。頂欄 **×** → `quit_application` 退出進程；**─** → 浮球 compact |
 | `App.tsx` compact toast | `isCompact` 時消費 `lastArea`；`buildCompactAreaToast` 組裝 hint、extraHint、`displayableRewards`；依 settings 與 `showWhenNoHint` 決定是否顯示；**`overlayWindowLayout/`** 量測 toast 並展開視窗（`compact-hint`）；`floatingHintLayout.ts` 四角 placement；**Alt+Ctrl 拖曳**移動視窗／浮球、**Alt+點擊**還原浮球；完整 overlay 展開時抑制 toast |
 | `overlayWindowLayout/` | **Overlay 視窗 sizing 統一入口**：`collectLayoutEnvironment`（`scaleFactor` + work area）→ DOM 量測 → `resolveWindowFrame`（logical↔physical、max 寬 25%／高 90% work area）→ `applyOverlayWindowLayout`。模式：`overlay`／`overlay-settings`／`overlay-walkthrough`／`compact-ball`／`compact-hint`。日常 overlay **僅在智能 resize 開啟**時自動長高視窗；啟動時 `startup-normalize` 僅抬升極端過小持久化 frame。Rust `window_state.rs` 以 `scale_factor()` 對齊 physical 下限 |
-| `floatingHintLayout.ts` | 浮球 hint placement 與 expand/collapse 幾何；toast 尺寸 clamp |
+| `floatingHintLayout.ts` | 浮球 hint placement 與 expand/collapse 幾何；toast 尺寸 clamp；`clampFrameToWorkArea`；`nudgeOverlayWindowIntoWorkArea`（拖曳結束後依 `currentMonitor` work area 貼邊） |
+| `window_state.rs` | 持久化 frame normalize（`apply_window_frame` 時全框入 work area）；compact ball 持久化以 `scale_factor` 判定 ball 尺寸 |
 | `CompactAreaToastView.tsx` | 浮球換區 hint 內容（hint → extraHint → rewards；顯示與 offscreen 量測共用）；rewards 復用 `rewardDisplay.ts` |
 | `compactModeDebug.ts` | Dev 模式下 overlay 診斷 log（寫入 `overlayDevLog.ts` 並 `console.debug`） |
 | `overlayDevLog.ts` | Dev 面板 Overlay 分欄的 tail 緩衝 |
@@ -224,6 +225,8 @@ flowchart LR
 | `set_walkthrough_session_active` | 引導進行中為 true 時，Rust 略過 resize debounce 寫入 `window_state` / `compact_ball_state` |
 | `cancel_pending_window_state_saves` | 作廢尚未執行的 debounced 視窗 geometry 寫入（引導結束 restore 後避免舊 seq 覆蓋） |
 | `persist_overlay_window_state` | 依目前模式將視窗 frame 寫入 settings |
+| `trace_window_layout` | 前端 layout 診斷：`event` + JSON `payload` → `overlay.log`（target `wt-layout`） |
+| `trace_window_layout_snapshot` | Rust 讀取目前外框／work area／scale／是否浮球 → `overlay.log` |
 | `get_overlay_hotkey_status` / `reapply_overlay_hotkey` | 查詢 global 熱鍵註冊狀態；手動重試 register |
 | `load_character` / `list_profiles` / `switch_profile` / `set_active_profile_build_file` | 角色與 profile；`ProfilesState` 含 `activeBuildFile` |
 | `detect_client_txt` | 自動偵測 PoE2 日誌路徑 |

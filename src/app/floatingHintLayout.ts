@@ -168,16 +168,14 @@ function frameFitsWorkArea(
   );
 }
 
-export function resolveFloatingHintPlacement(
+function rankPlacementsByInwardCorner(
   ballRect: ScreenRect,
-  toastWidth: number,
-  toastHeight: number,
   workArea: WorkAreaRect,
-): FloatingHintPlacement {
+): FloatingHintPlacement[] {
   const ballCenterX = (ballRect.left + ballRect.right) / 2;
   const ballCenterY = (ballRect.top + ballRect.bottom) / 2;
 
-  const ranked = PLACEMENT_CORNERS.map((placement) => {
+  return PLACEMENT_CORNERS.map((placement) => {
     const corner = workAreaCorner(placement, workArea);
     return {
       placement,
@@ -188,20 +186,29 @@ export function resolveFloatingHintPlacement(
         corner.y,
       ),
     };
-  }).sort((a, b) => {
-    if (a.distance !== b.distance) {
-      return a.distance - b.distance;
-    }
-    if (a.placement === DEFAULT_FLOATING_HINT_PLACEMENT) {
-      return -1;
-    }
-    if (b.placement === DEFAULT_FLOATING_HINT_PLACEMENT) {
-      return 1;
-    }
-    return 0;
-  });
+  })
+    .sort((a, b) => {
+      if (a.distance !== b.distance) {
+        return a.distance - b.distance;
+      }
+      if (a.placement === DEFAULT_FLOATING_HINT_PLACEMENT) {
+        return -1;
+      }
+      if (b.placement === DEFAULT_FLOATING_HINT_PLACEMENT) {
+        return 1;
+      }
+      return 0;
+    })
+    .map(({ placement }) => placement);
+}
 
-  for (const { placement } of ranked) {
+export function resolveFloatingHintPlacement(
+  ballRect: ScreenRect,
+  toastWidth: number,
+  toastHeight: number,
+  workArea: WorkAreaRect,
+): FloatingHintPlacement {
+  for (const placement of rankPlacementsByInwardCorner(ballRect, workArea)) {
     const frame = computeExpandedHintFrame(
       ballRect,
       toastWidth,
@@ -214,6 +221,110 @@ export function resolveFloatingHintPlacement(
   }
 
   return DEFAULT_FLOATING_HINT_PLACEMENT;
+}
+
+/** Align overlay corner with floating ball; expand toward screen interior. */
+export function computeOverlayRestoreFrame(
+  ballRect: ScreenRect,
+  overlayWidth: number,
+  overlayHeight: number,
+  placement: FloatingHintPlacement,
+) {
+  switch (placement) {
+    case "top-left":
+      return {
+        x: ballRect.left,
+        y: ballRect.top,
+        width: overlayWidth,
+        height: overlayHeight,
+      };
+    case "top-right":
+      return {
+        x: ballRect.right - overlayWidth,
+        y: ballRect.top,
+        width: overlayWidth,
+        height: overlayHeight,
+      };
+    case "bottom-left":
+      return {
+        x: ballRect.left,
+        y: ballRect.bottom - overlayHeight,
+        width: overlayWidth,
+        height: overlayHeight,
+      };
+    case "bottom-right":
+      return {
+        x: ballRect.right - overlayWidth,
+        y: ballRect.bottom - overlayHeight,
+        width: overlayWidth,
+        height: overlayHeight,
+      };
+  }
+}
+
+export function clampFrameToWorkArea(
+  frame: { x: number; y: number; width: number; height: number },
+  workArea: WorkAreaRect,
+) {
+  let { x, y, width, height } = frame;
+
+  if (width <= workArea.width) {
+    const maxX = workArea.x + workArea.width - width;
+    x = Math.min(Math.max(x, workArea.x), maxX);
+  } else {
+    x = workArea.x;
+  }
+
+  if (height <= workArea.height) {
+    const maxY = workArea.y + workArea.height - height;
+    y = Math.min(Math.max(y, workArea.y), maxY);
+  } else {
+    y = workArea.y;
+  }
+
+  return { x, y, width, height };
+}
+
+export function resolveOverlayRestorePlacement(
+  ballRect: ScreenRect,
+  overlayWidth: number,
+  overlayHeight: number,
+  workArea: WorkAreaRect,
+): FloatingHintPlacement {
+  for (const placement of rankPlacementsByInwardCorner(ballRect, workArea)) {
+    const frame = computeOverlayRestoreFrame(
+      ballRect,
+      overlayWidth,
+      overlayHeight,
+      placement,
+    );
+    if (frameFitsWorkArea(frame, workArea)) {
+      return placement;
+    }
+  }
+
+  return DEFAULT_FLOATING_HINT_PLACEMENT;
+}
+
+export function resolveOverlayRestoreFrame(
+  ballRect: ScreenRect,
+  overlayWidth: number,
+  overlayHeight: number,
+  workArea: WorkAreaRect,
+) {
+  const placement = resolveOverlayRestorePlacement(
+    ballRect,
+    overlayWidth,
+    overlayHeight,
+    workArea,
+  );
+  const frame = computeOverlayRestoreFrame(
+    ballRect,
+    overlayWidth,
+    overlayHeight,
+    placement,
+  );
+  return clampFrameToWorkArea(frame, workArea);
 }
 
 export function computeExpandedHintFrame(

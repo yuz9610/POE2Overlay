@@ -8,15 +8,33 @@ import { listen } from "@tauri-apps/api/event";
 import {
   currentMonitor,
   getCurrentWindow,
-  LogicalSize,
   PhysicalPosition,
   PhysicalSize,
 } from "@tauri-apps/api/window";
 import { applyOverlayWindowLayout } from "../app/overlayWindowLayout/apply";
+import { cancelScheduledOverlayLayout } from "../app/overlayWindowLayout/schedule";
 import { logicalToPhysical } from "../app/overlayWindowLayout/coordinates";
+import {
+  OVERLAY_ABSOLUTE_MIN_LOGICAL_HEIGHT,
+  OVERLAY_ABSOLUTE_MIN_LOGICAL_WIDTH,
+} from "../app/overlayWindowLayout/constants";
+import {
+  applyCompactBallWindowSize,
+  isBallOuterSize,
+  restoreOverlayWindowSizeConstraints,
+} from "../app/compactBallWindow";
+import {
+  isCompactModeActive,
+  setCompactModeActive,
+} from "../app/compactWindowMode";
+import {
+  traceWindowLayout,
+  traceWindowLayoutSnapshot,
+} from "../app/windowLayoutTrace";
 import type { FloatingHintPlacement } from "../app/floatingHintLayout";
 import {
   computeCompactBallFrame,
+  clampFrameToWorkArea,
   DEFAULT_FLOATING_HINT_PLACEMENT,
   getBallScreenRect,
   type ScreenRect,
@@ -79,6 +97,7 @@ export function isValidOverlayFrame(frame: WindowFrameState): boolean {
 }
 
 export function setCompactWindowMode(compact: boolean) {
+  setCompactModeActive(compact);
   return invoke("set_compact_window_mode", { compact });
 }
 
@@ -377,46 +396,112 @@ export async function moveWindowToFloatingBall(
   ballSize: number,
 ): Promise<MinimizeToBallResult> {
   const appWindow = getCurrentWindow();
-  await persistOverlayWindowState();
-  const [position, size, scaleFactor] = await Promise.all([
+  traceWindowLayout("minimize.begin", {
+    anchorClientX,
+    anchorClientY,
+    ballSizeLogical: ballSize,
+  });
+
+  let enteredCompact = false;
+  try {
+    await persistOverlayWindowState();
+  const [position, size, scaleFactor, workArea] = await Promise.all([
     appWindow.outerPosition(),
     appWindow.outerSize(),
     appWindow.scaleFactor(),
+    getMonitorWorkArea(),
   ]);
   const anchorScreenX = position.x + anchorClientX * scaleFactor;
   const anchorScreenY = position.y + anchorClientY * scaleFactor;
 
-  await setCompactWindowMode(true);
+  traceWindowLayout("minimize.pre-shrink", {
+    overlayFrame: {
+      x: position.x,
+      y: position.y,
+      w: size.width,
+      h: size.height,
+    },
+    scaleFactor,
+    workArea,
+    anchorScreen: { x: anchorScreenX, y: anchorScreenY },
+  });
+
+    if (
+      isCompactModeActive() &&
+      !isBallOuterSize(size.width, size.height, ballSize, scaleFactor)
+    ) {
+      traceWindowLayout("minimize.reset-stale-compact", {
+        outer: { w: size.width, h: size.height },
+      });
+      await setCompactWindowMode(false);
+    }
+
+    await setCompactWindowMode(true);
+    enteredCompact = true;
+    cancelScheduledOverlayLayout();
   const ballPhysical = logicalToPhysical(ballSize, scaleFactor);
-  await appWindow.setSize(new LogicalSize(ballSize, ballSize));
+  const ballOuterSize = await applyCompactBallWindowSize(ballSize);
+  const intendedBallFrame = {
+    x: Math.round(anchorScreenX - ballPhysical / 2),
+    y: Math.round(anchorScreenY - ballPhysical / 2),
+    width: ballOuterSize.width,
+    height: ballOuterSize.height,
+  };
+  const ballFrame = clampFrameToWorkArea(intendedBallFrame, workArea);
+  traceWindowLayout("minimize.ball-frame", {
+    intended: intendedBallFrame,
+    clamped: ballFrame,
+    shifted:
+      ballFrame.x !== intendedBallFrame.x ||
+      ballFrame.y !== intendedBallFrame.y,
+  });
   await appWindow.setPosition(
-    new PhysicalPosition(
-      Math.round(anchorScreenX - ballPhysical / 2),
-      Math.round(anchorScreenY - ballPhysical / 2),
-    ),
+    new PhysicalPosition(ballFrame.x, ballFrame.y),
   );
 
   const ballPosition = await appWindow.outerPosition();
-  const ballOuterSize = await appWindow.outerSize();
+  const finalOuterSize = await appWindow.outerSize();
   const anchorOffset = {
     x: anchorScreenX - position.x,
     y: anchorScreenY - position.y,
   };
 
+  traceWindowLayout("minimize.after-set", {
+    ballFrame: {
+      x: ballPosition.x,
+      y: ballPosition.y,
+      w: finalOuterSize.width,
+      h: finalOuterSize.height,
+    },
+    anchorOffset,
+    savedOverlayFrame: { x: position.x, y: position.y, w: size.width, h: size.height },
+  });
+  await traceWindowLayoutSnapshot("minimize.after-set");
+
   await saveCompactSession(
     {
       x: ballPosition.x,
       y: ballPosition.y,
-      width: ballOuterSize.width,
-      height: ballOuterSize.height,
+      width: finalOuterSize.width,
+      height: finalOuterSize.height,
     },
     anchorOffset,
   );
 
-  return {
-    frame: { position, size },
-    anchorOffset,
-  };
+    return {
+      frame: { position, size },
+      anchorOffset,
+    };
+  } catch (error) {
+    traceWindowLayout("minimize.failed", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    if (enteredCompact) {
+      await setCompactWindowMode(false);
+      cancelScheduledOverlayLayout();
+    }
+    throw error;
+  }
 }
 
 export async function readWindowFrame(): Promise<WindowFrameState> {
@@ -429,23 +514,171 @@ export async function readWindowFrame(): Promise<WindowFrameState> {
   return { position, size };
 }
 
+function resolveClampFrameDimensions(
+  compact: boolean,
+  outerWidth: number,
+  outerHeight: number,
+  scaleFactor: number,
+  ballLogicalSize: number,
+): { width: number; height: number; branch: string } {
+  const compactActive = compact || isCompactModeActive();
+  if (!compactActive) {
+    return { width: outerWidth, height: outerHeight, branch: "overlay-actual" };
+  }
+
+  if (isBallOuterSize(outerWidth, outerHeight, ballLogicalSize, scaleFactor)) {
+    return {
+      width: outerWidth,
+      height: outerHeight,
+      branch: "compact-ball-actual",
+    };
+  }
+
+  const ballPhys = logicalToPhysical(ballLogicalSize, scaleFactor);
+  const overlayMinW = logicalToPhysical(
+    OVERLAY_ABSOLUTE_MIN_LOGICAL_WIDTH,
+    scaleFactor,
+  );
+  const overlayMinH = logicalToPhysical(
+    OVERLAY_ABSOLUTE_MIN_LOGICAL_HEIGHT,
+    scaleFactor,
+  );
+
+  if (outerWidth >= overlayMinW - 32 || outerHeight >= overlayMinH - 32) {
+    return { width: ballPhys, height: ballPhys, branch: "compact-stale-overlay-as-ball" };
+  }
+
+  return { width: outerWidth, height: outerHeight, branch: "compact-hint-frame" };
+}
+
+/** After drag ends: nudge only when frame extends outside monitor work area. */
+export async function nudgeOverlayWindowIntoWorkArea(
+  compact: boolean,
+  ballLogicalSize: number,
+) {
+  const compactActive = compact || isCompactModeActive();
+  const appWindow = getCurrentWindow();
+  let [position, outerSize, scaleFactor, workArea] = await Promise.all([
+    appWindow.outerPosition(),
+    appWindow.outerSize(),
+    appWindow.scaleFactor(),
+    getMonitorWorkArea(),
+  ]);
+
+  if (
+    compactActive &&
+    !isBallOuterSize(outerSize.width, outerSize.height, ballLogicalSize, scaleFactor)
+  ) {
+    traceWindowLayout("nudge.shrink-stale-overlay", {
+      outer: { w: outerSize.width, h: outerSize.height },
+    });
+    outerSize = await applyCompactBallWindowSize(ballLogicalSize);
+    position = await appWindow.outerPosition();
+    scaleFactor = await appWindow.scaleFactor();
+  }
+
+  const resolved = resolveClampFrameDimensions(
+    compactActive,
+    outerSize.width,
+    outerSize.height,
+    scaleFactor,
+    ballLogicalSize,
+  );
+  const clamped = clampFrameToWorkArea(
+    {
+      x: position.x,
+      y: position.y,
+      width: resolved.width,
+      height: resolved.height,
+    },
+    workArea,
+  );
+
+  traceWindowLayout("nudge.evaluate", {
+    compact: compactActive,
+    scaleFactor,
+    workArea,
+    outerFrame: {
+      x: position.x,
+      y: position.y,
+      w: outerSize.width,
+      h: outerSize.height,
+    },
+    clampBranch: resolved.branch,
+    clampDimensions: { w: resolved.width, h: resolved.height },
+    clampedPosition: { x: clamped.x, y: clamped.y },
+    willMove: clamped.x !== position.x || clamped.y !== position.y,
+  });
+
+  if (clamped.x === position.x && clamped.y === position.y) {
+    traceWindowLayout("nudge.noop", { reason: "already-in-bounds" });
+    return false;
+  }
+
+  await appWindow.setPosition(new PhysicalPosition(clamped.x, clamped.y));
+  await traceWindowLayoutSnapshot("nudge.after-set");
+  traceWindowLayout("nudge.applied", {
+    from: { x: position.x, y: position.y },
+    to: { x: clamped.x, y: clamped.y },
+  });
+  return true;
+}
+
 export async function restoreWindowFrameFromBallAnchor(
   savedFrame: WindowFrameState,
   anchorOffset: FloatingBallAnchorOffset,
-  ballSize: number,
+  _ballSize: number,
 ) {
+  traceWindowLayout("restore.begin", {
+    savedFrame: {
+      x: savedFrame.position.x,
+      y: savedFrame.position.y,
+      w: savedFrame.size.width,
+      h: savedFrame.size.height,
+    },
+    anchorOffset,
+  });
   await setCompactWindowMode(false);
+  restoreOverlayWindowSizeConstraints();
   const appWindow = getCurrentWindow();
-  const ballPosition = await appWindow.outerPosition();
+  const [ballPosition, ballOuterSize, workArea] = await Promise.all([
+    appWindow.outerPosition(),
+    appWindow.outerSize(),
+    getMonitorWorkArea(),
+  ]);
+  const ballCenterX = ballPosition.x + ballOuterSize.width / 2;
+  const ballCenterY = ballPosition.y + ballOuterSize.height / 2;
+  const intended = {
+    x: ballCenterX - anchorOffset.x,
+    y: ballCenterY - anchorOffset.y,
+    width: savedFrame.size.width,
+    height: savedFrame.size.height,
+  };
+  const restored = clampFrameToWorkArea(intended, workArea);
+  traceWindowLayout("restore.frame", {
+    ballFrame: {
+      x: ballPosition.x,
+      y: ballPosition.y,
+      w: ballOuterSize.width,
+      h: ballOuterSize.height,
+    },
+    ballCenter: { x: ballCenterX, y: ballCenterY },
+    workArea,
+    intended,
+    clamped: restored,
+    shifted:
+      restored.x !== intended.x || restored.y !== intended.y,
+  });
   const overlayPosition = new PhysicalPosition(
-    Math.round(ballPosition.x + ballSize / 2 - anchorOffset.x),
-    Math.round(ballPosition.y + ballSize / 2 - anchorOffset.y),
+    Math.round(restored.x),
+    Math.round(restored.y),
   );
 
   await appWindow.setSize(savedFrame.size);
   await appWindow.setPosition(overlayPosition);
   await persistOverlayWindowState();
   await clearCompactSession();
+  await traceWindowLayoutSnapshot("restore.after-set");
 
   return {
     ballPosition,
@@ -456,15 +689,26 @@ export async function restoreWindowFrameFromBallAnchor(
 export async function getMonitorWorkArea(): Promise<WorkAreaRect> {
   const monitor = await currentMonitor();
   if (!monitor) {
+    traceWindowLayout("work-area.fallback", { reason: "no-monitor" });
     return { x: 0, y: 0, width: 1920, height: 1080 };
   }
 
-  return {
+  const workArea = {
     x: monitor.workArea.position.x,
     y: monitor.workArea.position.y,
     width: monitor.workArea.size.width,
     height: monitor.workArea.size.height,
   };
+  traceWindowLayout("work-area", {
+    monitorName: monitor.name,
+    monitorScale: monitor.scaleFactor,
+    monitorSize: {
+      w: monitor.size.width,
+      h: monitor.size.height,
+    },
+    workArea,
+  });
+  return workArea;
 }
 
 export async function getFloatingBallScreenRect(
@@ -522,6 +766,14 @@ export async function expandFloatingBallForHint(
   activeHintPlacement: FloatingHintPlacement | null = null,
 ) {
   const ballRect = await getFloatingBallScreenRect(ballSize, activeHintPlacement);
+  traceWindowLayout("expand-hint.begin", {
+    toastWidth,
+    toastHeight,
+    placement,
+    ballSize,
+    activeHintPlacement,
+    ballRect,
+  });
   await applyOverlayWindowLayout({
     mode: "compact-hint",
     reason: "compact-area-hint",
@@ -559,13 +811,23 @@ export async function collapseFloatingBallFrame(
     ballPhysical,
     hintPlacement,
   );
-  const frame = computeCompactBallFrame(ballRect, ballPhysical);
+  const workArea = await getMonitorWorkArea();
+  const intended = computeCompactBallFrame(ballRect, ballPhysical);
+  const frame = clampFrameToWorkArea(intended, workArea);
+  traceWindowLayout("collapse-hint.ball-frame", {
+    hintPlacement,
+    intended,
+    clamped: frame,
+    ballRect,
+  });
 
   await applyOverlayWindowLayout({
     mode: "compact-ball",
     reason: "collapse-hint",
   });
+  await applyCompactBallWindowSize(ballSize);
   await appWindow.setPosition(
     new PhysicalPosition(Math.round(frame.x), Math.round(frame.y)),
   );
+  await traceWindowLayoutSnapshot("collapse-hint.after-set");
 }

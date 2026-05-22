@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { onOverlayWindowResized } from "../api/tauri";
+import { isCompactModeActive } from "../app/compactWindowMode";
 import { scheduleOverlayLayout } from "../app/overlayWindowLayout/schedule";
 import type { GemReminderConfig } from "../reminders/types";
 import type { AreaEvent, BuildInfo, CharacterInfo } from "../types";
@@ -231,6 +232,8 @@ export function useCardStack({
 
   fitPanelsToStackRef.current = fitPanelsToStack;
 
+  const compactLayoutLocked = isCompact || isCompactModeActive();
+
   const refitExpandedPanels = useCallback(() => {
     requestAnimationFrame(() => {
       fitPanelsToStackRef.current("preserve");
@@ -244,6 +247,10 @@ export function useCardStack({
 
     smartResizeFrameRef.current = requestAnimationFrame(() => {
       smartResizeFrameRef.current = null;
+      if (compactLayoutLocked) {
+        fitPanelsToStackRef.current("auto");
+        return;
+      }
       if (smartResizeEnabled) {
         scheduleOverlayLayout({
           mode: settingsOpen ? "overlay-settings" : "overlay",
@@ -257,7 +264,7 @@ export function useCardStack({
       }
       fitPanelsToStackRef.current("auto");
     });
-  }, [settingsOpen, smartResizeEnabled]);
+  }, [compactLayoutLocked, settingsOpen, smartResizeEnabled]);
 
   const togglePanelExpand = (panel: CardPanelKey) => {
     setPanelExpandToggles((current) => {
@@ -472,7 +479,7 @@ export function useCardStack({
   };
 
   useEffect(() => {
-    if (isCompact || settingsOpen) {
+    if (compactLayoutLocked || settingsOpen) {
       return;
     }
 
@@ -499,14 +506,14 @@ export function useCardStack({
   }, [isCompact, settingsOpen, walkthroughMode]);
 
   useLayoutEffect(() => {
-    if (isCompact || settingsOpen || walkthroughMode) {
+    if (compactLayoutLocked || settingsOpen || walkthroughMode) {
       return;
     }
     fitPanelsToStackRef.current("auto");
   }, [devMode, isCompact, settingsOpen, walkthroughMode]);
 
   useLayoutEffect(() => {
-    if (isCompact || settingsOpen || walkthroughMode) {
+    if (compactLayoutLocked || settingsOpen || walkthroughMode) {
       return;
     }
     if (pendingExpandPanelRef.current ?? preserveExpandPanelRef.current) {
@@ -517,7 +524,7 @@ export function useCardStack({
   }, [isCompact, settingsOpen, collapsedPanels, walkthroughMode]);
 
   useLayoutEffect(() => {
-    if (isCompact || settingsOpen || walkthroughMode) {
+    if (compactLayoutLocked || settingsOpen || walkthroughMode) {
       return;
     }
     if (!lastArea) {
@@ -531,7 +538,7 @@ export function useCardStack({
   }, [isCompact, settingsOpen, lastArea, walkthroughMode]);
 
   useEffect(() => {
-    if (isCompact || settingsOpen || walkthroughMode || !smartResizeEnabled) {
+    if (compactLayoutLocked || settingsOpen || walkthroughMode || !smartResizeEnabled) {
       return;
     }
 

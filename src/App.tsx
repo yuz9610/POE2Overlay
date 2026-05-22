@@ -17,6 +17,7 @@ import {
   isValidOverlayFrame,
   loadPersistedOverlayWindowFrame,
   moveWindowToFloatingBall,
+  nudgeOverlayWindowIntoWorkArea,
   onOverlayHotkeyVisible,
   persistOverlayWindowState,
   readWindowFrame,
@@ -76,6 +77,8 @@ import {
 import { detectClientTxt, loadBuildInfo, loadSettings } from "./api/tauri";
 import { clampOpacity, useOverlayData } from "./app/useOverlayData";
 import { clampCompactAreaHintDurationMs } from "./app/overlayState";
+import { isCompactModeActive } from "./app/compactWindowMode";
+import { isBallOuterSize } from "./app/compactBallWindow";
 import { debugCompactMode } from "./app/compactModeDebug";
 import { appendOverlayDevLog, clearOverlayDevLog, useOverlayDevLogLines } from "./app/overlayDevLog";
 import {
@@ -86,6 +89,8 @@ import {
   resolveFloatingHintSizeLimits,
   type FloatingHintPlacement,
 } from "./app/floatingHintLayout";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { traceWindowLayout } from "./app/windowLayoutTrace";
 import { CardStack, useCardStack } from "./cards";
 import {
   CompactAreaToastView,
@@ -623,10 +628,45 @@ export default function App() {
   }, [settings.devMode]);
 
   useEffect(() => {
-    if (isCompact || walkthroughSessionActive) {
+    if (isCompact || walkthroughSessionActive || settings.compactMode) {
       return;
     }
     void normalizeOverlayWindowAtStartup();
+  }, [isCompact, walkthroughSessionActive, settings.compactMode]);
+
+  useEffect(() => {
+    if (walkthroughSessionActive) {
+      return;
+    }
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unlistenPromise = getCurrentWindow().onMoved(() => {
+      if (timer) {
+        clearTimeout(timer);
+      }
+      const compactActive = isCompact || isCompactModeActive();
+      traceWindowLayout("drag.moved", { compact: compactActive });
+      timer = setTimeout(() => {
+        if (cancelled || isRestoringFromBallRef.current) {
+          traceWindowLayout("nudge.skipped", {
+            cancelled,
+            restoring: isRestoringFromBallRef.current,
+          });
+          return;
+        }
+        traceWindowLayout("nudge.scheduled", { compact: compactActive });
+        void nudgeOverlayWindowIntoWorkArea(compactActive, FLOATING_BALL_SIZE);
+      }, 350);
+    });
+
+    return () => {
+      cancelled = true;
+      if (timer) {
+        clearTimeout(timer);
+      }
+      void unlistenPromise.then((unlisten) => unlisten());
+    };
   }, [isCompact, walkthroughSessionActive]);
 
   useEffect(() => {
@@ -638,14 +678,40 @@ export default function App() {
     void (async () => {
       const frame = await loadPersistedOverlayWindowFrame();
       const anchorOffset = settings.compactOverlayAnchorOffset;
+      const ballState = settings.compactBallState;
+      const scaleFactor = await getCurrentWindow().scaleFactor();
+      const validBall =
+        ballState != null &&
+        isBallOuterSize(
+          ballState.width,
+          ballState.height,
+          FLOATING_BALL_SIZE,
+          scaleFactor,
+        );
+
       if (frame && anchorOffset) {
         savedWindowStateRef.current = {
           frame,
           anchorOffset,
         };
       }
+
+      if (!validBall) {
+        traceWindowLayout("compact-session.restore-skipped", {
+          ballState: ballState ?? null,
+          reason: "invalid-ball-frame",
+        });
+        await setCompactWindowMode(false);
+        return;
+      }
+
       await setCompactWindowMode(true);
       setIsCompact(true);
+      traceWindowLayout("compact-session.restore", {
+        ballState,
+        anchorOffset: anchorOffset ?? null,
+        savedOverlayFrame: frame ?? null,
+      });
       debugCompactMode(settings.devMode, "restored compact session from settings", {
         ballState: settings.compactBallState ?? null,
         anchorOffset: anchorOffset ?? null,
@@ -827,28 +893,43 @@ export default function App() {
     const buttonRect = event.currentTarget.getBoundingClientRect();
     const anchorClientX = buttonRect.left + buttonRect.width / 2;
     const anchorClientY = buttonRect.top + buttonRect.height / 2;
+    traceWindowLayout("minimize.button", {
+      buttonRect: {
+        left: buttonRect.left,
+        top: buttonRect.top,
+        width: buttonRect.width,
+        height: buttonRect.height,
+      },
+      anchorClient: { x: anchorClientX, y: anchorClientY },
+    });
 
     setCompactAreaToast(null);
     setHintLayout(null);
     hintExpandedRef.current = false;
     hintPlacementRef.current = DEFAULT_FLOATING_HINT_PLACEMENT;
-    const saved = await moveWindowToFloatingBall(
-      anchorClientX,
-      anchorClientY,
-      FLOATING_BALL_SIZE,
-    );
-    savedWindowStateRef.current = saved;
-    setIsCompact(true);
+    try {
+      const saved = await moveWindowToFloatingBall(
+        anchorClientX,
+        anchorClientY,
+        FLOATING_BALL_SIZE,
+      );
+      savedWindowStateRef.current = saved;
+      setIsCompact(true);
 
-    debugCompactMode(settings.devMode, "minimized to floating ball", {
-      overlayFrame: {
-        x: saved.frame.position.x,
-        y: saved.frame.position.y,
-        width: saved.frame.size.width,
-        height: saved.frame.size.height,
-      },
-      anchorOffset: saved.anchorOffset,
-    });
+      debugCompactMode(settings.devMode, "minimized to floating ball", {
+        overlayFrame: {
+          x: saved.frame.position.x,
+          y: saved.frame.position.y,
+          width: saved.frame.size.width,
+          height: saved.frame.size.height,
+        },
+        anchorOffset: saved.anchorOffset,
+      });
+    } catch (error) {
+      debugCompactMode(settings.devMode, "minimize to floating ball failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   };
 
   const restoreFromFloatingBall = async (source: string) => {
@@ -1009,6 +1090,10 @@ export default function App() {
       debugCompactMode(settings.devMode, "floating ball drag started", {
         altKey: event.altKey,
         ctrlKey: event.ctrlKey,
+      });
+      traceWindowLayout("drag.begin", {
+        pointerId: event.pointerId,
+        compact: isCompact,
       });
       void startOverlayDragging();
       return;

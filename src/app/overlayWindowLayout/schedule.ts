@@ -1,7 +1,23 @@
+import { isCompactModeActive } from "../compactWindowMode";
 import { applyOverlayWindowLayout } from "./apply";
 import { measureOverlayContentSize } from "./measure";
 import { logOverlayWindowLayout } from "./log";
 import type { OverlayLayoutRequest, OverlayWindowMode } from "./types";
+
+function isOverlayFamilyMode(mode: OverlayWindowMode): boolean {
+  return (
+    mode === "overlay" ||
+    mode === "overlay-settings" ||
+    mode === "overlay-walkthrough" ||
+    mode === "walkthrough-compact-preview"
+  );
+}
+
+export function cancelScheduledOverlayLayout(): void {
+  scheduled = false;
+  pendingRequest = null;
+  pendingCallbacks = [];
+}
 
 let scheduled = false;
 let pendingRequest: OverlayLayoutRequest | null = null;
@@ -18,6 +34,14 @@ export interface ScheduleOverlayLayoutOptions {
 }
 
 export function scheduleOverlayLayout(options: ScheduleOverlayLayoutOptions): void {
+  if (isCompactModeActive() && isOverlayFamilyMode(options.mode)) {
+    logOverlayWindowLayout("schedule skipped: compact mode", {
+      mode: options.mode,
+      reason: options.reason,
+    });
+    return;
+  }
+
   const request: OverlayLayoutRequest = {
     mode: options.mode,
     reason: options.reason,

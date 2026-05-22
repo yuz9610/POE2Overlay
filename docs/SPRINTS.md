@@ -22,17 +22,18 @@
 
 #### Sprint 5
 
-Sprint 5 目標：**ad-hoc-004**（DPI／layout）已 Done；**完整交付 I032 AI build 入庫 v1**——對外 **AI prompt** + **BD Manager 草稿檢視／編輯／發布**（draft → published，依現有 schema 寫入 `data/build/`）。**ad-hoc-005**（遊戲前台 Alt 互動）已 **Deferred**（2026-05-22），待 F6／換鍵／Alt 等 feedback 後再開 Step 4。
+Sprint 5 目標：**ad-hoc-004**、**ad-hoc-006**（浮球／layout）已 Done；**完整交付 I032 AI build 入庫 v1**——對外 **AI prompt** + **BD Manager 草稿檢視／編輯／發布**（draft → published，依現有 schema 寫入 `data/build/`）。**ad-hoc-005**（遊戲前台 Alt 互動）已 **Deferred**（2026-05-22），待 F6／換鍵／Alt 等 feedback 後再開 Step 4。
 
-並行方式：**I032-01**～**I032-03**；I032 硬依賴仍為 I032-01 → I032-02 → I032-03。**ad-hoc-004** Done；**ad-hoc-005** Deferred。
+並行方式：**I032-01**～**I032-03**；I032 硬依賴仍為 I032-01 → I032-02 → I032-03。**ad-hoc-004**、**ad-hoc-006** Done；**ad-hoc-005** Deferred。
 
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
-| ad-hoc-004 | Overlay UI 分辨率／DPI 顯示不全 | Done | [Task doc](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
-| ad-hoc-005 | 遊戲前台無法 Alt 互動／拖拽 | Deferred | [Task doc](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) — 等待 feedback（F6／換鍵／Alt） |
 | I032-01 | AI build prompt pack | Planned | [Task doc](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
 | I032-02 | Draft 檢視與編輯（`.drafts/`） | Planned | [Task doc](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
 | I032-03 | 發布 gate（draft → published） | Planned | [Task doc](./sprints/Sprint%205/I032-03-publish-gate.md) |
+| ad-hoc-005 | 遊戲前台無法 Alt 互動／拖拽 | Deferred | [Task doc](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) — 等待 feedback（F6／換鍵／Alt） |
+| ad-hoc-004 | Overlay UI 分辨率／DPI 顯示不全 | Done | [Task doc](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
+| ad-hoc-006 | 浮球展開 overlay 位置反直覺 | Done | [Task doc](./sprints/Sprint%205/ad-hoc-006-floating-ball-restore-placement.md) |
 
 本 sprint 刻意不包含：I004（passives）；I027／I029（catalog）；I030（locale）；I031（計時）；I011／I012 資料擴充；I013-01（Deferred）。
 
@@ -115,11 +116,12 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I031-01 | I031 | 計時語意與儲存 schema | Unscheduled | Unscheduled | 無 | Task doc：BRAINSTORM I031 定案；Act 完成／map 累計／profile session |
 | I031-02 | I031 | 計時後端（watcher + 持久化） | Unscheduled | Unscheduled | I031-01 | `Client.txt` 換區 + areas section |
 | I031-03 | I031 | 計時 UI | Unscheduled | Unscheduled | I031-02 | 設定頁或專區顯示 Act／map 累計 |
-| ad-hoc-004 | — | Overlay UI 分辨率／DPI 顯示不全 | Sprint 5 | Done | 無 | 統一 `overlayWindowLayout/`（DPI logical↔physical、work area 25%×90% max）；智能 resize 門控；手動 resize 關閉智能；卡片預設折疊持久化。Task doc: [ad-hoc-004](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
-| ad-hoc-005 | — | 遊戲前台無法 Alt 互動／拖拽 | Sprint 5 | Deferred | 無 | **Deferred 2026-05-22** — 開發机無法復現；待 feedback 分類 F6／換鍵／Alt 失敗模式後再 Step 4。Task doc: [ad-hoc-005](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) |
 | I032-01 | I032 | AI build prompt pack | Sprint 5 | Planned | 無 | 可複製 prompt + 使用說明；任意 AI + 攻略來源 → draft JSON；對齊 `BUILD_JSON.md`／`CREATE_BUILD.md`；draft 存 `.drafts/`、發布前勿直寫 `data/build/`。Task doc: [I032-01](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
 | I032-02 | I032 | Draft 檢視與編輯（`.drafts/`） | Sprint 5 | Planned | I032-01 | BD Manager 列出／開啟 `.drafts/` JSON；Draft 標籤；沿用 I002-04 詳情編輯。Task doc: [I032-02](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
 | I032-03 | I032 | 發布 gate（draft → published） | Sprint 5 | Planned | I032-02 | 發布按鈕：`check:build-schema` → 寫入 `data/build/<檔名>.json` → UI Published、列表可見。Task doc: [I032-03](./sprints/Sprint%205/I032-03-publish-gate.md) |
+| ad-hoc-005 | — | 遊戲前台無法 Alt 互動／拖拽 | Sprint 5 | Deferred | 無 | **Deferred 2026-05-22** — 開發机無法復現；待 feedback 分類 F6／換鍵／Alt 失敗模式後再 Step 4。Task doc: [ad-hoc-005](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) |
+| ad-hoc-004 | — | Overlay UI 分辨率／DPI 顯示不全 | Sprint 5 | Done | 無 | 統一 `overlayWindowLayout/`（DPI logical↔physical、work area 25%×90% max）；智能 resize 門控；手動 resize 關閉智能；卡片預設折疊持久化。Task doc: [ad-hoc-004](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
+| ad-hoc-006 | — | 浮球展開 overlay 位置反直覺 | Sprint 5 | Done | 無 | 最小化浮球 ─ 锚点 + work area clamp；compact 真缩球 + nudge；layout trace log。**Accept 2026-05-22**。Task doc: [ad-hoc-006](./sprints/Sprint%205/ad-hoc-006-floating-ball-restore-placement.md) |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | Unscheduled | Unscheduled | 無 | 定義第一版語意並同步 `BUILD_JSON.md`，必要時同步 `CREATE_BUILD.md` |
 | I004-02 | I004 | Passives 型別與 build parsing | Unscheduled | Unscheduled | I004-01 | 更新 Rust / TS 型別與讀取路徑，保持與 build JSON schema 對齊 |
 | I004-03 | I004 | Passives 卡片渲染 | Unscheduled | Unscheduled | I004-02 | 在現有 Passives 卡顯示文字步驟、關鍵節點或等級段 |

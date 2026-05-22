@@ -554,7 +554,6 @@ fn apply_startup_window_state(window: &tauri::WebviewWindow) {
     window_state::apply_window_frame(window, state, "overlay");
 }
 
-const COMPACT_BALL_MAX_SIZE: u32 = 52;
 
 pub(crate) fn persist_compact_ball_state(window: &tauri::WebviewWindow) {
     if !should_persist_window_geometry() {
@@ -572,15 +571,38 @@ pub(crate) fn persist_compact_ball_state(window: &tauri::WebviewWindow) {
         return;
     }
     let Some(state) = current_window_state(window) else {
-        log::warn!(target: "wt-layout", "persist_compact_ball_state skipped: invalid frame");
+        if let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) {
+            log::warn!(
+                target: "wt-layout",
+                "persist_compact_ball_state skipped: invalid frame x={} y={} w={} h={} scale={} \
+                 is_ball={}",
+                position.x,
+                position.y,
+                size.width,
+                size.height,
+                window.scale_factor().unwrap_or(1.0),
+                window_state::is_compact_ball_state(
+                    window,
+                    &settings::WindowState {
+                        x: position.x,
+                        y: position.y,
+                        width: size.width,
+                        height: size.height,
+                    },
+                )
+            );
+        } else {
+            log::warn!(target: "wt-layout", "persist_compact_ball_state skipped: invalid frame");
+        }
         return;
     };
-    if state.width > COMPACT_BALL_MAX_SIZE || state.height > COMPACT_BALL_MAX_SIZE {
+    if !window_state::is_compact_ball_state(window, &state) {
         log::info!(
             target: "wt-layout",
-            "persist_compact_ball_state skipped: size too large w={} h={}",
+            "persist_compact_ball_state skipped: size too large w={} h={} scale={}",
             state.width,
-            state.height
+            state.height,
+            window.scale_factor().unwrap_or(1.0)
         );
         return;
     }
@@ -626,6 +648,19 @@ pub(crate) fn persist_current_window_state(window: &tauri::WebviewWindow) {
     } else {
         log::warn!(target: "wt-layout", "persist_current_window_state skipped: invalid frame");
     }
+}
+
+#[tauri::command]
+fn trace_window_layout(event: String, payload: Option<serde_json::Value>) {
+    match payload {
+        Some(value) => log::info!(target: "wt-layout", "fe {event} {value}"),
+        None => log::info!(target: "wt-layout", "fe {event}"),
+    }
+}
+
+#[tauri::command]
+fn trace_window_layout_snapshot(window: tauri::WebviewWindow, event: String) {
+    window_state::log_layout_snapshot(&window, &event, is_compact_window_mode());
 }
 
 #[tauri::command]
@@ -697,6 +732,11 @@ fn schedule_window_state_save(window: tauri::WebviewWindow, save_sequence: Arc<A
         log::info!(
             target: "wt-layout",
             "schedule_window_state_save executing seq={sequence}"
+        );
+        window_state::log_layout_snapshot(
+            &window,
+            "pre-save",
+            COMPACT_WINDOW_MODE.load(Ordering::Relaxed),
         );
         if COMPACT_WINDOW_MODE.load(Ordering::Relaxed) {
             persist_compact_ball_state(&window);
@@ -805,6 +845,8 @@ pub fn run_overlay() {
             set_walkthrough_session_active,
             cancel_pending_window_state_saves,
             persist_overlay_window_state,
+            trace_window_layout,
+            trace_window_layout_snapshot,
             save_compact_session,
             clear_compact_session,
             get_overlay_hotkey_status,

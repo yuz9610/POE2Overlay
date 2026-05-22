@@ -40,12 +40,12 @@ pub(crate) fn valid_window_state(window: &WebviewWindow, state: &WindowState) ->
     state.width >= min_w && state.height >= min_h
 }
 
-fn primary_work_area(window: &WebviewWindow) -> (i32, i32, u32, u32) {
+fn window_work_area(window: &WebviewWindow) -> (i32, i32, u32, u32) {
     let monitor = window
-        .primary_monitor()
+        .current_monitor()
         .ok()
         .flatten()
-        .or_else(|| window.current_monitor().ok().flatten());
+        .or_else(|| window.primary_monitor().ok().flatten());
 
     if let Some(monitor) = monitor {
         let work = monitor.work_area();
@@ -133,7 +133,7 @@ pub(crate) fn normalize_window_state(
     source: &str,
 ) -> WindowState {
     if is_compact_ball_state(window, &state) {
-        let (work_x, work_y, work_w, work_h) = primary_work_area(window);
+        let (work_x, work_y, work_w, work_h) = window_work_area(window);
         let width = state.width;
         let height = state.height;
         let max_x = work_x + work_w as i32 - width as i32;
@@ -147,7 +147,7 @@ pub(crate) fn normalize_window_state(
     }
 
     if !valid_window_state(window, &state) {
-        let (work_x, work_y, work_w, work_h) = primary_work_area(window);
+        let (work_x, work_y, work_w, work_h) = window_work_area(window);
         let fallback = default_window_state(window, work_x, work_y, work_w, work_h);
         log::warn!(
             target: "wt-layout",
@@ -163,9 +163,30 @@ pub(crate) fn normalize_window_state(
         return fallback;
     }
 
-    let (work_x, work_y, work_w, work_h) = primary_work_area(window);
+    let (work_x, work_y, work_w, work_h) = window_work_area(window);
     if window_intersects_work_area(&state, work_x, work_y, work_w, work_h) {
-        return state;
+        let prev_x = state.x;
+        let prev_y = state.y;
+        let clamped =
+            clamp_window_state_to_work_area(window, state, work_x, work_y, work_w, work_h);
+        if clamped.x != prev_x || clamped.y != prev_y {
+            log::info!(
+                target: "wt-layout",
+                "normalize {source} nudge x={} y={} -> x={} y={} w={} h={} \
+                 work_area x={} y={} w={} h={}",
+                prev_x,
+                prev_y,
+                clamped.x,
+                clamped.y,
+                clamped.width,
+                clamped.height,
+                work_x,
+                work_y,
+                work_w,
+                work_h
+            );
+        }
+        return clamped;
     }
 
     log::warn!(
@@ -199,6 +220,49 @@ pub(crate) fn normalize_window_state(
         fallback.height
     );
     fallback
+}
+
+pub(crate) fn log_layout_snapshot(
+    window: &WebviewWindow,
+    event: &str,
+    compact_mode: bool,
+) {
+    let scale = window_scale_factor(window);
+    let (work_x, work_y, work_w, work_h) = window_work_area(window);
+    match (window.outer_position(), window.outer_size()) {
+        (Ok(position), Ok(size)) => {
+            let state = WindowState {
+                x: position.x,
+                y: position.y,
+                width: size.width,
+                height: size.height,
+            };
+            let is_ball = is_compact_ball_state(window, &state);
+            let (overlay_min_w, overlay_min_h) = overlay_min_physical(window);
+            let ball_phys = (COMPACT_BALL_LOGICAL_SIZE * scale).round() as u32;
+            let ball_max = ((COMPACT_BALL_LOGICAL_SIZE + 8.0) * scale).round() as u32;
+            log::info!(
+                target: "wt-layout",
+                "snapshot {event} compact_mode={compact_mode} scale={scale} \
+                 frame x={} y={} w={} h={} is_ball={} ball_phys={} ball_max={} \
+                 overlay_min={}x{} work_area x={} y={} w={} h={}",
+                position.x,
+                position.y,
+                size.width,
+                size.height,
+                is_ball,
+                ball_phys,
+                ball_max,
+                overlay_min_w,
+                overlay_min_h,
+                work_x,
+                work_y,
+                work_w,
+                work_h
+            );
+        }
+        _ => log::warn!(target: "wt-layout", "snapshot {event} frame unavailable"),
+    }
 }
 
 pub(crate) fn apply_window_frame(window: &WebviewWindow, state: WindowState, source: &str) {
