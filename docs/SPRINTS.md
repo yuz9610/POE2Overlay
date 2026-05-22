@@ -35,6 +35,8 @@
 | I004-01 | I004 | `passives[]` v1 schema 決策 | 無硬依賴，可作為天賦支持 foundation |
 | I032-01 | I032 | AI build prompt pack | 無硬依賴；可與 I027/I029 並行 |
 | I031-01 | I031 | Act／地圖計時語意與儲存 schema | BRAINSTORM 已定案；可排 task doc |
+| ad-hoc-004 | — | Overlay UI 分辨率／DPI 顯示不全 | 玩家 feedback；P0 熱修；無硬依賴 |
+| ad-hoc-005 | — | 遊戲前台無法 Alt 互動／拖拽 | 玩家 feedback；P0 熱修；無硬依賴；可與 ad-hoc-004 並行 |
 
 ### Blocked Or Waiting
 
@@ -104,6 +106,8 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I032-01 | I032 | AI build prompt pack | Unscheduled | Unscheduled | 無 | 對齊 `BUILD_JSON.md`／`CREATE_BUILD.md` |
 | I032-02 | I032 | 草稿 import（`.drafts/`） | Unscheduled | Unscheduled | I032-01 | `data/build/.drafts/` → BD Manager 可開 |
 | I032-03 | I032 | 發布 gate | Unscheduled | Unscheduled | I032-02 | 校驗 → 寫入 `data/build/<檔名>.json` → 列表可見 |
+| ad-hoc-004 | — | Overlay UI 分辨率／DPI 顯示不全 | Unscheduled | Unscheduled | 無 | 玩家 feedback：卡片／頂欄裁切或顯示不全；疑分辨率、Windows 縮放、視窗尺寸與 CSS 溢出；復現矩陣 + 修復可讀性（滾動／最小尺寸／scaleFactor） |
+| ad-hoc-005 | — | 遊戲前台無法 Alt 互動／拖拽 | Unscheduled | Unscheduled | 無 | 玩家 feedback：PoE2 前台時 Alt 點擊、Alt+Ctrl 拖拽無效；切出遊戲恢復；調查 `start_alt_click_gate`／`GetAsyncKeyState`／`cursor_position`／全螢幕 Raw Input |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | Unscheduled | Unscheduled | 無 | 定義第一版語意並同步 `BUILD_JSON.md`，必要時同步 `CREATE_BUILD.md` |
 | I004-02 | I004 | Passives 型別與 build parsing | Unscheduled | Unscheduled | I004-01 | 更新 Rust / TS 型別與讀取路徑，保持與 build JSON schema 對齊 |
 | I004-03 | I004 | Passives 卡片渲染 | Unscheduled | Unscheduled | I004-02 | 在現有 Passives 卡顯示文字步驟、關鍵節點或等級段 |
