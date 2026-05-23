@@ -1,20 +1,14 @@
+import { appLog } from "../shared/appLog";
 import { appendOverlayDevLog } from "./overlayDevLog";
 
 export function debugCompactMode(
   devMode: boolean,
-  message: string,
+  event: string,
   data?: Record<string, unknown>,
 ) {
+  appLog.debug("overlay-ui-compact", event, data);
   if (!devMode) {
     return;
   }
-
-  appendOverlayDevLog(message, data);
-
-  if (data) {
-    console.debug(`[poe2-overlay] ${message}`, data);
-    return;
-  }
-
-  console.debug(`[poe2-overlay] ${message}`);
+  appendOverlayDevLog(event, data);
 }

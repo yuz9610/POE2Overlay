@@ -1,7 +1,7 @@
 import { LogicalSize, PhysicalPosition, PhysicalSize } from "@tauri-apps/api/dpi";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isCompactModeActive } from "../compactWindowMode";
-import { traceWindowLayout, traceWindowLayoutSnapshot } from "../windowLayoutTrace";
+import { appLog, traceOverlayWindowSnapshot } from "../../shared/appLog";
 import { logOverlayWindowLayout } from "./log";
 import { collectLayoutEnvironment, currentLogicalSize } from "./environment";
 import { resolveWindowLayoutRequest } from "./resolve";
@@ -49,7 +49,7 @@ export async function applyOverlayWindowLayout(
   request: OverlayLayoutRequest,
 ): Promise<ResolvedWindowLayout> {
   if (isCompactModeActive() && isOverlayFamilyRequest(request)) {
-    traceWindowLayout("layout.apply.skipped", {
+    appLog.debug("overlay-ui-layout", "layout.apply.skipped", {
       mode: request.mode,
       reason: request.reason,
       compact: true,
@@ -66,7 +66,7 @@ export async function applyOverlayWindowLayout(
 
   const resolved = await resolveWindowLayoutRequest(request);
   logOverlayWindowLayout(`apply ${request.mode}/${request.reason}`, resolved.debug);
-  traceWindowLayout(`layout.apply.${request.mode}`, {
+  appLog.debug("overlay-ui-layout", `layout.apply.${request.mode}`, {
     reason: request.reason,
     changed: resolved.changed,
     sizeKind: resolved.sizeKind,
@@ -81,7 +81,7 @@ export async function applyOverlayWindowLayout(
 
   if (resolved.changed || forceApply) {
     await applyResolvedLayout(resolved);
-    await traceWindowLayoutSnapshot(`layout.apply.${request.mode}.after-set`);
+    await traceOverlayWindowSnapshot(`layout.apply.${request.mode}.after-set`);
   }
 
   return resolved;

@@ -1,21 +1,28 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import BuildDetailView from "./BuildDetailView";
 import BuildListView from "./BuildListView";
 import { useBuildList } from "./useBuildList";
+import { appLog } from "../src/shared/appLog";
 
 type ManagerView = "list" | "detail";
 
 export default function App() {
+  useEffect(() => {
+    appLog.info("bd-ui-app", "mount");
+  }, []);
+
   const { items, listError, loading, reload } = useBuildList();
   const [view, setView] = useState<ManagerView>("list");
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
 
   const openDetail = (fileName: string) => {
+    appLog.info("bd-ui-app", "view.detail", { file: fileName });
     setSelectedFileName(fileName);
     setView("detail");
   };
 
   const backToList = () => {
+    appLog.info("bd-ui-app", "view.list");
     setView("list");
     setSelectedFileName(null);
   };

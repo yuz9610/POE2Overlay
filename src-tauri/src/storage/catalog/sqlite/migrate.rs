@@ -32,7 +32,7 @@ pub fn ensure_migrated(conn: &Connection) -> Result<(), StorageError> {
         )?;
     }
 
-    log::info!(target: "storage", "catalog.db migrated to schema v{SCHEMA_V2}");
+    log::info!(target: "overlay-rust-catalog", "catalog.db migrated to schema v{SCHEMA_V2}");
     Ok(())
 }
 

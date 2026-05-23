@@ -5,6 +5,7 @@ import {
   onBuildFilesChanged,
 } from "../src/api/tauri";
 import type { BuildInfo } from "../src/types";
+import { appLog } from "../src/shared/appLog";
 
 /** Overlay 引導專用；與 `onboardingSampleData.ts` 的 `ONBOARDING_SAMPLE_BUILD_FILE` 一致。 */
 const EXCLUDED_BUILD_FILES = new Set(["onboarding-sample.json"]);
@@ -116,6 +117,7 @@ export function useBuildList(): BuildListState {
 
         if (files.length === 0) {
           setItems([]);
+          appLog.info("bd-ui-list", "loaded", { count: 0 });
           return;
         }
 
@@ -128,10 +130,15 @@ export function useBuildList(): BuildListState {
         const loadedItems = await loadBuildListItems(files);
         if (!cancelled) {
           setItems(loadedItems);
+          appLog.info("bd-ui-list", "loaded", {
+            count: loadedItems.length,
+            errors: loadedItems.filter((item) => item.status === "error").length,
+          });
         }
       } catch (err: unknown) {
         if (!cancelled) {
           const message = err instanceof Error ? err.message : String(err);
+          appLog.warn("bd-ui-list", "load.failed", { error: message });
           setListError(message);
           setItems([]);
         }

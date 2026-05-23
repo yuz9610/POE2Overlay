@@ -6,7 +6,7 @@ import {
   OVERLAY_ABSOLUTE_MIN_LOGICAL_WIDTH,
 } from "./overlayWindowLayout/constants";
 import { logicalToPhysical } from "./overlayWindowLayout/coordinates";
-import { traceWindowLayout } from "./windowLayoutTrace";
+import { appLog } from "../shared/appLog";
 
 const MIN_SIZE_INVOKE_TIMEOUT_MS = 300;
 
@@ -38,7 +38,7 @@ function trySetMinSizeBestEffort(
       throw new Error("setMinSize timeout");
     }),
   ]).catch((error: unknown) => {
-    traceWindowLayout("compact-ball.set-min-size-skipped", {
+    appLog.debug("overlay-ui-compact","compact-ball.set-min-size-skipped", {
       reason,
       error: error instanceof Error ? error.message : String(error),
     });
@@ -55,7 +55,7 @@ export async function applyCompactBallWindowSize(
   const ballPhysical = logicalToPhysical(ballLogical, scaleFactor);
   const ballPhysicalSize = new PhysicalSize(ballPhysical, ballPhysical);
 
-  traceWindowLayout("compact-ball.apply-size.begin", {
+  appLog.debug("overlay-ui-compact","compact-ball.apply-size.begin", {
     ballLogical,
     scaleFactor,
   });
@@ -81,7 +81,7 @@ export async function applyCompactBallWindowSize(
 
   trySetMinSizeBestEffort(ballLogicalSize, "after-shrink");
 
-  traceWindowLayout("compact-ball.apply-size", {
+  appLog.debug("overlay-ui-compact","compact-ball.apply-size", {
     ballLogical,
     scaleFactor,
     outer: { w: outerSize.width, h: outerSize.height },
@@ -107,7 +107,7 @@ export function restoreOverlayWindowSizeConstraints(): void {
   void getCurrentWindow()
     .setMaxSize(null)
     .catch((error: unknown) => {
-      traceWindowLayout("compact-ball.set-max-size-skipped", {
+      appLog.debug("overlay-ui-compact","compact-ball.set-max-size-skipped", {
         error: error instanceof Error ? error.message : String(error),
       });
     });

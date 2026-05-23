@@ -57,6 +57,7 @@ import type {
   WatcherStatus,
 } from "../types";
 import { migrateBuildInfo } from "../utils/buildSchema";
+import { appLog } from "../shared/appLog";
 
 export { clampOpacity } from "./overlayState";
 
@@ -214,6 +215,11 @@ export function useOverlayData() {
           // hotkey status optional at bootstrap
         }
         bootstrapDoneRef.current = true;
+        appLog.info("overlay-ui-app", "bootstrap.complete", {
+          profile: loadedProfiles.activeProfileName,
+          buildFile: bootstrapBuild.effectiveBuildFile,
+          watcherPath: nextSettings.clientTxtPath || null,
+        });
         if (settingsFilePresent && nextSettings.clientTxtPath) {
           try {
             const initialArea = await startWatcher(
@@ -233,6 +239,7 @@ export function useOverlayData() {
           }
         }
       } catch (e) {
+        appLog.error("overlay-ui-app", "bootstrap.failed", { error: String(e) });
         console.error("[poe2-overlay] overlay bootstrap failed:", e);
         setError(String(e));
         setWatcherStatus({ state: "stopped", message: String(e) });
@@ -295,6 +302,10 @@ export function useOverlayData() {
 
   useEffect(() => {
     const unlisten = onAreaChanged((payload) => {
+      appLog.info("overlay-ui-app", "area.changed", {
+        area: payload.area,
+        section: payload.section,
+      });
       setSessionAreaEvent(payload);
       if (shouldShowArea(payload, settings.showWhenNoHint)) {
         setLastArea(payload);
@@ -307,6 +318,10 @@ export function useOverlayData() {
 
   useEffect(() => {
     const unlisten = onCharacterChanged((payload) => {
+      appLog.info("overlay-ui-app", "character.changed", {
+        name: payload.name,
+        level: payload.level,
+      });
       setSessionCharacterEvent(payload);
       setCharacter(payload);
     });
@@ -346,6 +361,7 @@ export function useOverlayData() {
 
   const switchProfile = useCallback(
     async (name: string) => {
+      appLog.info("overlay-ui-app", "profile.switch", { name });
       await switchAppProfile(name);
       const [nextCharacter, nextProfiles] = await Promise.all([
         loadCharacter(),
@@ -404,6 +420,10 @@ export function useOverlayData() {
     };
     try {
       await saveAppSettings(normalized);
+      appLog.info("overlay-ui-settings", "settings.saved", {
+        clientTxtPath: normalized.clientTxtPath,
+        devMode: normalized.devMode,
+      });
       setSettingsFileMissing(false);
       setBuildFiles(await listBuildFiles());
       setSettings(normalized);

@@ -283,7 +283,7 @@
 - 我確認後，先把 confirmed execution plan 寫入 task doc。
 - 將 `SPRINTS.md` 和 task doc 狀態更新為 `In progress`（若尚未）。
 - 按 plan 實作，保持最小 diff，不做未請求重構。
-- 依 PROJECT_WORKFLOW「Diagnostic logging」：在相關路徑盡量加入暫時性 diagnostic log（Rust `log::debug!` / `trace!`、前端 `console.debug` 等），並在 task doc 註明驗收時如何觀察（target、關鍵字、`RUST_LOG` 建議）。
+- 依 PROJECT_WORKFLOW「Diagnostic logging」：**功能／行为改动须伴随相应 log**；在相关路径加入 diagnostic log（Rust `log::debug!` / `trace!`、前端统一 `appLog` 模组）；task doc 填写 **「验收操作与 log 对照表」**（手動步骤、预期 log 文件/target/关键字、`POE2OVERLAY_LOG` 建议）。
 - 若實作中發現 scope、dependency 或設計假設變了，先停下來回報，不要自行擴 scope。
 - 執行必要驗證；若不能執行某項驗證，記錄原因。
 - 執行完成後，將主要改動、驗證結果、log 觀察方式、未解問題、後續注意事項寫回 task doc。
@@ -300,10 +300,11 @@
 5. Likely files to touch
 6. Docs sync expected
 7. Verification plan
-8. Diagnostic logging plan（預計加 log 的模組／情境、驗收時如何觀察）
-9. Open questions
-10. Commit timing reminder：Step 4 不 commit；驗收通過後 Step 5 才 commit
-11. **Confirmation needed before edits** — 明確寫「等待確認後才進入階段 B」
+8. Diagnostic logging plan（模块／情境、对照表草稿、`POE2OVERLAY_LOG` 建议）
+9. 验收操作与 log 对照表（手動步骤 → 预期 log）
+10. Open questions
+11. Commit timing reminder：Step 4 不 commit；驗收通過後 Step 5 才 commit
+12. **Confirmation needed before edits** — 明確寫「等待確認後才進入階段 B」
 ```
 
 ---
@@ -325,12 +326,14 @@
 - dependency task docs（若相關）
 - 本次 diff 或相關修改文件
 - 驗證命令結果
-- 相關同步文檔，例如 USER_GUIDE.md、ARCHITECTURE.md、BUILD_JSON.md、CREATE_BUILD.md
+- **logs/overlay.log** 和／或 **logs/bd_manager.log**（agent **自行读取**，对照 task doc「验收操作与 log 对照表」）
 
 要求：
 - 這一步先輸出 acceptance review；除非我明確要求，先不要修改程式、文檔或狀態。
-- 對照 task doc 的 goal、scope、non-goals、驗收標準、execution result 與 completion checklist。
-- 檢查 execute 期間的 diagnostic log 是否足以支援驗收；若 Accept，確認後續需清理哪些暫時性 log。
+- 人类应已按 task doc 完成手動步骤；若尚未，在 review 中标注并仍可读现有 log 评估。
+- 對照 task doc 的 goal、scope、non-goals、驗收標準、execution result 与 completion checklist。
+- **Log verification（必须）**：读取对应 log 文件 tail，逐步对照对照表；输出匹配／缺失／异常 warn/error。
+- 檢查 execute 期間的 diagnostic log 是否足以支援驗收；若 Accept，确认后续需 downgrade 哪些 log、保留哪些 milestones。
 - 檢查 `SPRINTS.md` 中 task 的 sprint/status/dependency 是否一致。
 - 檢查文檔同步是否完成；若 task 聲稱無需同步，要判斷理由是否成立。
 - 檢查驗證命令與手動驗證是否足夠；若有未跑的驗證，要判斷是否可接受。
@@ -354,7 +357,8 @@
    - Missing or not needed
 6. Verification check
    - Commands run
-   - Manual checks
+   - Manual checks（人类是否已完成 task doc 手動步骤）
+   - **Log verification**（读取 logs/*.log，对照对照表）
    - Missing checks
 7. Task doc quality check
    - Execution plan recorded
@@ -363,10 +367,12 @@
 8. Residual issues
 9. Decision recommendation: Accept / Needs changes / Blocked
 10. Diagnostic logging check
-   - Logs sufficient for acceptance?
-   - Logs to trim after Accept (if any)
+   - 对照表是否完整？
+   - Agent 读 log 结果：匹配 / 缺失 / warn-error
+   - Logs to downgrade after Accept (if any)
+   - Milestones to keep at info
 11. Proposed writeback after human confirmation
-   - trim temporary logs
+   - downgrade temporary logs（保留 milestones）
    - task doc status/result changes
    - SPRINTS.md status changes
    - git commit (Step 5 only; includes code + docs + Done)

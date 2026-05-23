@@ -145,7 +145,7 @@ impl AreaHints {
     pub fn load_with_build(build_file: &str) -> Result<Self, Box<dyn std::error::Error>> {
         let loaded = load_hints(build_file)?;
         log::info!(
-            target: "area_hints",
+            target: "overlay-rust-hints",
             "loaded {} map(s), {} town(s), build={build_file}",
             loaded.maps.len(),
             loaded.towns.len()
@@ -163,7 +163,7 @@ impl AreaHints {
     pub fn replace_with_build(&self, build_file: &str) -> Result<(), Box<dyn std::error::Error>> {
         let loaded = load_hints(build_file)?;
         log::debug!(
-            target: "area_hints",
+            target: "overlay-rust-hints",
             "replaced hints: {} map(s), build={build_file}",
             loaded.maps.len()
         );

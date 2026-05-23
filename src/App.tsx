@@ -90,7 +90,7 @@ import {
   type FloatingHintPlacement,
 } from "./app/floatingHintLayout";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { traceWindowLayout } from "./app/windowLayoutTrace";
+import { appLog } from "./shared/appLog";
 import { CardStack, useCardStack } from "./cards";
 import {
   CompactAreaToastView,
@@ -181,6 +181,11 @@ export default function App() {
     useState<CompactAreaToastData | null>(null);
   const [hintLayout, setHintLayout] = useState<HintLayoutState | null>(null);
   const overlayDevLogLines = useOverlayDevLogLines();
+
+  useEffect(() => {
+    appLog.debug("overlay-ui-app", "mount");
+  }, []);
+
   const savedWindowStateRef = useRef<SavedWindowState | null>(null);
   const lastAreaToastKeyRef = useRef<string | null>(null);
   const hintPlacementRef = useRef<FloatingHintPlacement>(
@@ -646,16 +651,16 @@ export default function App() {
         clearTimeout(timer);
       }
       const compactActive = isCompact || isCompactModeActive();
-      traceWindowLayout("drag.moved", { compact: compactActive });
+      appLog.debug("overlay-ui-compact","drag.moved", { compact: compactActive });
       timer = setTimeout(() => {
         if (cancelled || isRestoringFromBallRef.current) {
-          traceWindowLayout("nudge.skipped", {
+          appLog.debug("overlay-ui-compact","nudge.skipped", {
             cancelled,
             restoring: isRestoringFromBallRef.current,
           });
           return;
         }
-        traceWindowLayout("nudge.scheduled", { compact: compactActive });
+        appLog.debug("overlay-ui-compact","nudge.scheduled", { compact: compactActive });
         void nudgeOverlayWindowIntoWorkArea(compactActive, FLOATING_BALL_SIZE);
       }, 350);
     });
@@ -697,7 +702,7 @@ export default function App() {
       }
 
       if (!validBall) {
-        traceWindowLayout("compact-session.restore-skipped", {
+        appLog.debug("overlay-ui-compact","compact-session.restore-skipped", {
           ballState: ballState ?? null,
           reason: "invalid-ball-frame",
         });
@@ -707,7 +712,7 @@ export default function App() {
 
       await setCompactWindowMode(true);
       setIsCompact(true);
-      traceWindowLayout("compact-session.restore", {
+      appLog.debug("overlay-ui-compact","compact-session.restore", {
         ballState,
         anchorOffset: anchorOffset ?? null,
         savedOverlayFrame: frame ?? null,
@@ -893,7 +898,7 @@ export default function App() {
     const buttonRect = event.currentTarget.getBoundingClientRect();
     const anchorClientX = buttonRect.left + buttonRect.width / 2;
     const anchorClientY = buttonRect.top + buttonRect.height / 2;
-    traceWindowLayout("minimize.button", {
+    appLog.debug("overlay-ui-compact","minimize.button", {
       buttonRect: {
         left: buttonRect.left,
         top: buttonRect.top,
@@ -1091,7 +1096,7 @@ export default function App() {
         altKey: event.altKey,
         ctrlKey: event.ctrlKey,
       });
-      traceWindowLayout("drag.begin", {
+      appLog.debug("overlay-ui-compact","drag.begin", {
         pointerId: event.pointerId,
         compact: isCompact,
       });

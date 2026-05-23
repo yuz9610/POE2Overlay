@@ -18,7 +18,7 @@ struct GemReminderBook {
 }
 
 pub fn load() -> Result<Vec<GemReminder>, Box<dyn std::error::Error>> {
-    log::debug!(target: "catalog", "loading gem_reminders");
+    log::debug!(target: "overlay-rust-catalog", "loading gem_reminders");
     let mut book: GemReminderBook = read_catalog_json(CatalogResource::GemReminders)?;
     book.reminders.sort_by_key(|reminder| reminder.req_level);
     Ok(book.reminders)

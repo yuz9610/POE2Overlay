@@ -1,3 +1,4 @@
+import { appLog } from "../shared/appLog";
 import { appendOverlayDevLog } from "./overlayDevLog";
 import type { readWindowFrame } from "../api/tauri";
 
@@ -19,11 +20,6 @@ export function logWalkthroughLayout(
   event: string,
   data?: Record<string, unknown>,
 ) {
-  const suffix =
-    data && Object.keys(data).length > 0
-      ? ` ${JSON.stringify(data)}`
-      : "";
-  const line = `[wt-layout] ${event}${suffix}`;
-  console.log(line);
-  appendOverlayDevLog(line);
+  appLog.debug("overlay-ui-walkthrough", event, data);
+  appendOverlayDevLog(`[walkthrough] ${event}`, data);
 }

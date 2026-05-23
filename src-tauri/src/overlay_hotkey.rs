@@ -9,7 +9,7 @@ use crate::settings::{default_overlay_hotkey, AppSettings};
 
 fn emit_status(app: &AppHandle, status: &OverlayHotkeyStatus) {
     log::debug!(
-        target: "overlay_hotkey",
+        target: "overlay-rust-hotkey",
         "status changed enabled={} registered={} shortcut={}",
         status.enabled,
         status.registered,
@@ -127,7 +127,7 @@ impl OverlayHotkeyManager {
 
         if let Err(error) = self.unregister_active(app) {
             log::warn!(
-                target: "overlay_hotkey",
+                target: "overlay-rust-hotkey",
                 "failed to unregister previous shortcut: {error}"
             );
         }
@@ -149,7 +149,7 @@ impl OverlayHotkeyManager {
                 }) {
                 Ok(()) => {
                     log::info!(
-                        target: "overlay_hotkey",
+                        target: "overlay-rust-hotkey",
                         "registered overlay hotkey: {shortcut}"
                     );
                     if let Ok(mut active) = self.active_shortcut.lock() {
@@ -164,7 +164,7 @@ impl OverlayHotkeyManager {
                 }
                 Err(error) => {
                     log::warn!(
-                        target: "overlay_hotkey",
+                        target: "overlay-rust-hotkey",
                         "failed to register overlay hotkey {shortcut}: {error}"
                     );
                     OverlayHotkeyStatus {
@@ -200,7 +200,7 @@ impl OverlayHotkeyManager {
                 .unregister(shortcut.as_str())
                 .map_err(|e| e.to_string())?;
             log::debug!(
-                target: "overlay_hotkey",
+                target: "overlay-rust-hotkey",
                 "unregistered overlay hotkey: {shortcut}"
             );
         }
@@ -210,7 +210,7 @@ impl OverlayHotkeyManager {
 
 pub fn toggle_overlay(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
-        log::warn!(target: "overlay_hotkey", "toggle skipped: main window missing");
+        log::warn!(target: "overlay-rust-hotkey", "toggle skipped: main window missing");
         return;
     };
 
@@ -218,7 +218,7 @@ pub fn toggle_overlay(app: &AppHandle) {
     if visible {
         let Some(snapshot) = capture_hotkey_hidden_snapshot(&window) else {
             log::warn!(
-                target: "overlay_hotkey",
+                target: "overlay-rust-hotkey",
                 "hide skipped snapshot: invalid current window frame"
             );
             let _ = window.hide();
@@ -231,7 +231,7 @@ pub fn toggle_overlay(app: &AppHandle) {
         }
 
         log::info!(
-            target: "overlay_hotkey",
+            target: "overlay-rust-hotkey",
             "overlay hidden compact={} x={} y={} w={} h={}",
             snapshot.compact,
             snapshot.frame.x,
@@ -252,7 +252,7 @@ pub fn toggle_overlay(app: &AppHandle) {
     let Some(snapshot) = snapshot else {
         crate::show_main_window(app);
         log::warn!(
-            target: "overlay_hotkey",
+            target: "overlay-rust-hotkey",
             "overlay shown without snapshot; using current frame"
         );
         return;
@@ -267,7 +267,7 @@ pub fn toggle_overlay(app: &AppHandle) {
         },
     );
     log::info!(
-        target: "overlay_hotkey",
+        target: "overlay-rust-hotkey",
         "overlay shown compact={} x={} y={} w={} h={}",
         snapshot.compact,
         snapshot.frame.x,

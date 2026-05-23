@@ -17,7 +17,7 @@
 |---------------|----------------------|-------------------|
 | `brainstorm …` / `review brainstorm` / `sprint planning` | proposal | 寫回 BRAINSTORM / SPRINTS |
 | `執行 task Ixxx-yy` | **階段 A execution plan**（不改檔） | 寫 plan → `In progress` → 實作；**不 commit** |
-| `驗收 task Ixxx-yy` | acceptance review（不標 Done） | Accept 後清 log、標 Done、**commit** |
+| `驗收 task Ixxx-yy` | acceptance review（不標 Done） | Accept 後 downgrade log、標 Done、**commit**；agent **自行讀** `logs/*.log` |
 | `做 Sprint X summary` | summary proposal（含 workflow / project / docs review、status / ordering writeback） | 寫 `SUMMARY.md`、移 sprint 至 Sprint History；同步 Current Snapshot、item/task status 並重排 SPRINTS.md；小型 cleanup 可同步，較大改進回 brainstorm / review |
 
 **要 agent 直接改檔**（跳過 proposal）— 必須在**同一則訊息**寫明其一：
@@ -26,7 +26,19 @@
 
 **不算**跳過：`快点做`、`帮我做完`、task 已是 `In progress` / `Planned`。
 
-**Step 5 commit（agent）**：第一行 `Ixxx Item Name Ixxx-yy Accept task`；body 含驗收與 log 清理；最後一行 `Co-authored-by: CursorAgent`；Windows 用 `git commit -F`（UTF-8 無 BOM message 檔）。
+**Step 5 commit（agent）**：第一行 `Ixxx Item Name Ixxx-yy Accept task`；body 含驗收、log downgrade 摘要；最後一行 `Co-authored-by: CursorAgent`；Windows 用 `git commit -F`（UTF-8 無 BOM message 檔）。
+
+### 验收读 log（agent）
+
+Step 5 acceptance review 时 agent **自行读取** workspace log（人类只需确认已完成 task doc 手動步骤）：
+
+```pwsh
+Get-Content -Path logs/overlay.log -Tail 120 -Encoding utf8
+Get-Content -Path logs/bd_manager.log -Tail 80 -Encoding utf8
+$env:POE2OVERLAY_LOG='debug'   # 需要更细 log 时
+```
+
+对照 task doc「验收操作与 log 对照表」。规则全文：[PROJECT_WORKFLOW.md § Diagnostic logging](./PROJECT_WORKFLOW.md#diagnostic-loggingtask-execute--accept)。
 
 ### 恢復 session（建議首則訊息）
 

@@ -104,17 +104,17 @@ Design task：寫候選方案、最後決策、邊界、後續 task 如何承接
 
 ## Diagnostic logging（execute → accept）
 
-Step 4 實作時盡量加入可協助驗收的暫時性 log；Step 5 `Accept` 確認後再適當清理並與程式一併 commit。規則見 [PROJECT_WORKFLOW.md § Diagnostic logging](../PROJECT_WORKFLOW.md#diagnostic-loggingtask-execute--accept)。
+Step 4：**功能／行为改动须伴随相应 log**；填写 **「验收操作与 log 对照表」**（手動步骤 → 预期 log 文件 / target / 关键字 → 最低 level）。Step 5：人类完成手動步骤后，**agent 自行读取** `logs/overlay.log` / `logs/bd_manager.log` 对照验收。Accept 后 **downgrade** 暂时性 log，**保留** milestones 的 `info` 与 warn/error。规则见 [PROJECT_WORKFLOW.md § Diagnostic logging](../PROJECT_WORKFLOW.md#diagnostic-loggingtask-execute--accept)。
 
 Execute 完成後在此記錄：
 
-- 觀察方式（例如 `RUST_LOG=module=debug`、log target、關鍵字）
-- 手動驗收時預期看到的 log 片段或狀態
+- **验收操作与 log 对照表**（完整版）
+- `POE2OVERLAY_LOG` 建议与 agent 读 log 命令
 
 Accept 通過後：
 
-- 已移除／降級哪些暫時性 log
-- 保留哪些長期 `info` / `warn` / `error`
+- 已 downgrade／删除哪些 log
+- **保留**哪些 milestone `info` / `warn` / `error`
 
 ## Completion checklist
 
@@ -124,14 +124,14 @@ Execution 完成前確認：
 - Non-goals 沒有被偷偷實作。
 - 文檔同步已完成，或已寫明無需同步原因。
 - 驗證命令與手動驗證結果已記錄。
-- Diagnostic logging 觀察方式已記錄（見上方小節）。
+- Diagnostic logging 对照表与 agent 读 log 结果已记录（见上方小節）。
 - 本文件「成果」已回填。
 - Task 尚未標為 `Done`，等待 Step 5 驗收。
 - **尚未** git commit（Step 4 不 commit）。
 
 Acceptance 通過後確認：
 
-- 暫時性 diagnostic log 已適當清理。
+- 暂时性 diagnostic log 已适当 **downgrade**（milestones 保留 info）。
 - `SPRINTS.md` 的 Task List 狀態已更新為 `Done`。
 - 本文件 `Status` 已更新為 `Done`。
 - 已建立 git commit；格式見 [PROJECT_WORKFLOW.md § Commit Message](../PROJECT_WORKFLOW.md#commit-message)：

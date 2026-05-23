@@ -13,14 +13,14 @@ pub struct GemData {
 }
 
 fn read_part(label: &str, resource: CatalogResource) -> Result<Value, Box<dyn std::error::Error>> {
-    log::debug!(target: "gem_data", "loading {label}");
+    log::debug!(target: "overlay-rust-catalog", "loading {label}");
     let value = read_catalog_json(resource)?;
-    log::debug!(target: "gem_data", "loaded {label}");
+    log::debug!(target: "overlay-rust-catalog", "loaded {label}");
     Ok(value)
 }
 
 pub fn load() -> Result<GemData, Box<dyn std::error::Error>> {
-    log::info!(target: "gem_data", "loading gem catalog (4 files)");
+    log::info!(target: "overlay-rust-catalog", "loading gem catalog (4 files)");
     let started = std::time::Instant::now();
     let result = (|| {
         Ok(GemData {
@@ -35,12 +35,12 @@ pub fn load() -> Result<GemData, Box<dyn std::error::Error>> {
     })();
     match &result {
         Ok(_) => log::info!(
-            target: "gem_data",
+            target: "overlay-rust-catalog",
             "gem catalog ready ({:.2}s)",
             started.elapsed().as_secs_f64()
         ),
         Err(error) => log::error!(
-            target: "gem_data",
+            target: "overlay-rust-catalog",
             "gem catalog failed ({:.2}s): {error}",
             started.elapsed().as_secs_f64()
         ),

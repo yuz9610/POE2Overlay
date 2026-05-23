@@ -50,7 +50,7 @@ fn log_unknown_area(hints: &AreaHints, area: &str) {
         return;
     }
     log::error!(
-        target: "watcher",
+        target: "overlay-rust-watcher",
         "area not found in areas.json: {area}"
     );
 }
@@ -117,18 +117,18 @@ impl LogWatcher {
     ) -> Result<(Self, Option<AreaEvent>), String> {
         let file_path = PathBuf::from(&path);
         if !file_path.is_file() {
-            log::error!(target: "watcher", "Client.txt not found: {path}");
+            log::error!(target: "overlay-rust-watcher", "Client.txt not found: {path}");
             return Err(format!("找不到 Client.txt：{path}"));
         }
 
         log::info!(
-            target: "watcher",
+            target: "overlay-rust-watcher",
             "cold-start scan path={} bytes={COLD_START_SCAN_BYTES}",
             file_path.display()
         );
         let startup_lines =
             read_recent_lines(&file_path, COLD_START_SCAN_BYTES).map_err(|error| {
-                log::error!(target: "watcher", "cold-start read failed: {error}");
+                log::error!(target: "overlay-rust-watcher", "cold-start read failed: {error}");
                 error.to_string()
             })?;
         if let Some((_, character)) =
@@ -145,7 +145,7 @@ impl LogWatcher {
             }
             if let Some(character) = active_character {
                 log::info!(
-                    target: "watcher",
+                    target: "overlay-rust-watcher",
                     "cold-start character {} Lv{}",
                     character.name,
                     character.level
@@ -170,7 +170,7 @@ impl LogWatcher {
             );
             let _ = app.emit("area-changed", &payload);
             log::info!(
-                target: "watcher",
+                target: "overlay-rust-watcher",
                 "cold-start area={} level={:?}",
                 payload.area,
                 payload.area_level
@@ -201,7 +201,7 @@ impl LogWatcher {
             let mut retrying = false;
             while !worker_stop.load(Ordering::Relaxed) {
                 if matches!(hints.reload_if_changed(), Ok(true)) {
-                    log::info!(target: "area_hints", "hot reload detected, refreshing area event");
+                    log::info!(target: "overlay-rust-hints", "hot reload detected, refreshing area event");
                     collection_tasks.rebuild_definitions(&hints);
                     if let Some(area) = last_area.clone() {
                         let timestamp = Local::now().to_rfc3339();
@@ -247,7 +247,7 @@ impl LogWatcher {
                             if let Some(character) = parse_character_level(&line, timestamp.clone())
                             {
                                 log::debug!(
-                                    target: "watcher",
+                                    target: "overlay-rust-watcher",
                                     "character update {} Lv{}",
                                     character.name,
                                     character.level
@@ -260,7 +260,7 @@ impl LogWatcher {
                                     continue;
                                 }
                                 log::info!(
-                                    target: "watcher",
+                                    target: "overlay-rust-watcher",
                                     "area changed to {area} level={:?}",
                                     latest_generated_area.as_ref().map(|info| info.level)
                                 );
@@ -286,7 +286,7 @@ impl LogWatcher {
                         }
                     }
                     Err(error) => {
-                        log::warn!(target: "watcher", "tail read failed, retrying: {error}");
+                        log::warn!(target: "overlay-rust-watcher", "tail read failed, retrying: {error}");
                         buffer.clear();
                         retrying = true;
                         emit_watcher_status(&app, "retrying", format!("重試中：{}", error));
@@ -297,7 +297,7 @@ impl LogWatcher {
                 }
                 thread::sleep(WATCH_INTERVAL);
             }
-            log::info!(target: "watcher", "worker thread stopped");
+            log::info!(target: "overlay-rust-watcher", "worker thread stopped");
             emit_watcher_status(&app, "stopped", "未啟動");
         });
 
@@ -311,7 +311,7 @@ impl LogWatcher {
     }
 
     pub fn stop(self) {
-        log::info!(target: "watcher", "stop requested");
+        log::info!(target: "overlay-rust-watcher", "stop requested");
         self.stop_flag.store(true, Ordering::Relaxed);
         if let Some(handle) = self.handle {
             let _ = handle.join();

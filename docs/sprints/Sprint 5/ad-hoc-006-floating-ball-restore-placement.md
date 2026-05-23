@@ -70,7 +70,7 @@ Non-goals：
 - `floatingHintLayout.ts`：`clampFrameToWorkArea`；hint 共用 placement helpers。
 - `tauri.ts`：最小化浮球以 ─ 为中心 + clamp；还原 **anchorOffset + clamp**；`nudgeOverlayWindowIntoWorkArea` 拖曳后贴边。
 - `compactBallWindow.ts` / `compactWindowMode.ts`：compact 下真正缩至浮球尺寸；`setMinSize` best-effort（Win borderless 不阻塞）；compact 期间阻断 smart-resize。
-- `windowLayoutTrace.ts` + Rust `trace_window_layout*`：layout 诊断 log（target `wt-layout`）。
+- `windowLayoutTrace.ts` 已移除；`src/shared/appLog.ts` + Rust `trace_app_log`；layout 诊断 target 见下表（**ad-hoc-007** 重命名，不双写旧 `wt-layout` / `fe …` 前缀）。
 - `window_state.rs`：compact ball 判定、`log_layout_snapshot`；`normalize` 全框 clamp。
 - `App.tsx` / `useCardStack.tsx`：compact 过渡 guard、启动 compact session 校验。
 - 已同步 `USER_GUIDE.md`、`ARCHITECTURE.md`。
@@ -80,22 +80,22 @@ Non-goals：
 
 复现后提供 `logs/overlay.log`（**无需 devMode**；`info` 级别即写入）。
 
-| 前缀 / event | 含义 |
+| target / event | 含义 |
 |--------------|------|
-| `fe minimize.*` | 点 ─：锚点、intended/clamped 浮球框、是否 shift |
-| `fe minimize.button` | ─ 按钮 `getBoundingClientRect` 与 anchor 客户端坐标 |
-| `fe drag.*` | 浮球 Alt+Ctrl 拖曳：`begin` / `moved` / `nudge.scheduled` |
-| `fe nudge.*` | 拖曳结束：`clampBranch`、`willMove`、`noop`（未移动） |
-| `fe layout.apply.*` | `overlayWindowLayout` 改 size/position（hint 展开等） |
-| `fe expand-hint.*` / `fe collapse-hint.*` | 换区 toast 展开／收回合浮球 |
-| `fe compact-session.restore` | 启动时从 settings 恢复 compact 会话 |
-| `fe work-area` | 前端 `currentMonitor` 的 work area 与 scale |
-| `snapshot …` | Rust 侧外框 + work area + `is_ball` / `ball_max` |
-| `pre-save` | debounce 持久化前 Rust 读到的 frame |
-| `normalize … nudge` | `apply_window_frame` / 启动 normalize 时的贴边 |
-| `persist_compact_ball_state skipped` | 浮球尺寸未通过 `is_compact_ball_state`（常见 DPI 问题） |
+| `overlay-ui-compact` · `minimize.*` | 点 ─：锚点、intended/clamped 浮球框、是否 shift |
+| `overlay-ui-compact` · `minimize.button` | ─ 按钮 `getBoundingClientRect` 与 anchor 客户端坐标 |
+| `overlay-ui-compact` · `drag.*` | 浮球 Alt+Ctrl 拖曳：`begin` / `moved` / `nudge.scheduled` |
+| `overlay-ui-compact` · `nudge.*` | 拖曳结束：`clampBranch`、`willMove`、`noop`（未移动） |
+| `overlay-ui-layout` · `layout.apply.*` | `overlayWindowLayout` 改 size/position（hint 展开等） |
+| `overlay-ui-compact` · `expand-hint.*` / `collapse-hint.*` | 换区 toast 展开／收回合浮球 |
+| `overlay-ui-compact` · `compact-session.restore` | 启动时从 settings 恢复 compact 会话 |
+| `overlay-ui-compact` · `work-area` | 前端 `currentMonitor` 的 work area 与 scale |
+| `overlay-rust-window` · `snapshot …` | Rust 侧外框 + work area + `is_ball` / `ball_max` |
+| `overlay-rust-window` · `pre-save` | debounce 持久化前 Rust 读到的 frame |
+| `overlay-rust-window` · `normalize … nudge` | `apply_window_frame` / 启动 normalize 时的贴边 |
+| `overlay-rust-window` · `persist_compact_ball_state skipped` | 浮球尺寸未通过 `is_compact_ball_state`（常见 DPI 问题） |
 
-对比 **`fe work-area`** 与 **`snapshot … work_area`** 是否一致；对比 **`nudge.evaluate.outerFrame.h`** 与 **`clampBranch`** 是否误用 overlay 高度。
+对比 **`overlay-ui-compact` · `work-area`** 与 **`overlay-rust-window` · `snapshot … work_area`** 是否一致；对比 **`nudge.evaluate.outerFrame.h`** 与 **`clampBranch`** 是否误用 overlay 高度。
 
 ## 修复（log 根因）
 

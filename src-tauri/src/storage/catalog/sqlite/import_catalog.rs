@@ -101,7 +101,7 @@ pub fn import_resource(db: &CatalogDb, resource: CatalogResource) -> Result<(), 
     tx.commit()?;
 
     log::info!(
-        target: "storage",
+        target: "overlay-rust-catalog",
         "imported {} ({} rows) into {}",
         resource.label(),
         row_count,

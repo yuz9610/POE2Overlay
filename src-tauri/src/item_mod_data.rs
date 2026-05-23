@@ -26,7 +26,7 @@ pub fn preload() {
     for resource in [CatalogResource::ItemBases, CatalogResource::Modifiers] {
         if let Err(error) = ensure_resource_imported(db, resource) {
             log::error!(
-                target: "catalog",
+                target: "overlay-rust-catalog",
                 "preload {} failed: {error}",
                 resource.label()
             );

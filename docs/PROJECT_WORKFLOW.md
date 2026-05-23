@@ -230,7 +230,7 @@ Agent 行為：
 - **階段 A（預設第一次回覆）**：提出 execution plan；**不得**修改 repo；**不得**因 `In progress` 跳過。
 - 在人類確認前不開始修改程式或文檔，除非人類在同一則訊息明確要求跳過確認（見 § Agent 強制規則）。
 - **階段 B（確認後）**：先把 plan 寫入 task doc，再執行；將 `SPRINTS.md` 與 task doc 標為 `In progress`（若尚未）。
-- 實作期間依「Diagnostic logging」一節盡量加入可協助驗收與手動測試的 log（Rust `log`、前端 `console` 等）；log 內容應能對照 task doc 的驗收步驟。
+- 實作期間依「Diagnostic logging」一節加入可协助验收的 log；**功能／行为改动须伴随相应 log**；task doc 须含「验收操作与 log 对照表」；log 内容应能对照手動步骤。
 - 執行後跑必要驗證，並將成果、驗證結果、後續注意事項寫入 task doc。
 - **不要**建立 git commit；task 的程式與文檔變更留在工作區，等待 Step 5 驗收通過後再 commit。
 
@@ -259,7 +259,9 @@ Input：
 
 Agent 行為：
 
-- 對照 task doc 的 scope、non-goals、驗收標準與 completion checklist。
+- 對照 task doc 的 scope、non-goals、驗收標準、**验收操作与 log 对照表**与 completion checklist。
+- **自行读取** workspace 内 `logs/overlay.log` 和／或 `logs/bd_manager.log`（依 task 范围），对照人类已完成的手動步骤与 task doc 预期 log；缺失或矛盾 → 倾向 `Needs changes`。
+- 檢查 execute 期間的 diagnostic log 是否足以支援驗收；若 Accept，确认后续需 downgrade 哪些 log、保留哪些 milestones。
 - 檢查文檔同步是否完成。
 - 檢查驗證命令與手動驗證是否足夠。
 - 給出 `Accept`、`Needs changes` 或 `Blocked` 建議。
@@ -274,7 +276,7 @@ Human confirmation：
 Writeback：
 
 - `Accept` 且人類確認後：
-  1. 依「Diagnostic logging」一節適當降低或移除 execute 期間的暫時性 log（保留長期有價值的 `info` / `warn` / `error`）。
+  1. 依「Diagnostic logging」一節 **downgrade** execute 期间的暂时性 log（删除一次性 trace；临时 info 降为 debug；**保留** milestones 的 info 与所有 warn/error）。
   2. 更新 task doc 狀態與成果，並更新 `SPRINTS.md` Task List / sprint 表格為 `Done`。
   3. **建立 git commit**（本 task 的第一次 commit）：包含程式、文檔、task doc、`SPRINTS.md` 狀態與 log 清理；commit 格式見「Commit Message」。
 - `Needs changes` 或 `Blocked` 時，回填 task doc 的 open issues 或 blocked reason，不標 Done，不 commit。
@@ -454,26 +456,60 @@ Task execution 完成後，task 仍等待 Step 5 驗收。只有 acceptance revi
 
 ## Diagnostic logging（task execute / accept）
 
-Execute 與 Accept 之間，程式可能帶有較詳細的 log，方便人類與 agent 對照 task doc 做手動驗收。規則如下。
+Execute 與 Accept 之間，程式应带有足够 log，使**人类手動操作**后 **agent 读 log 文件**即可对照 task doc 验收。规则如下。
 
-### Step 4（Execute）— 盡量多 log
+**Log 文件（本专案应用 log，非 PoE2 `Client.txt`）**：
 
-- 在與本 task 相關的路徑、分支、狀態轉換、IPC、檔案 I/O、解析結果邊界加入 **暫時性** diagnostic log。
-- Rust：優先 `log::debug!` / `log::trace!`，必要時 `log::info!`；使用 `target:` 區分模組（例如 `watcher`、`client_log`），訊息含足夠上下文（路徑摘要、計數、狀態名稱），避免記錄敏感或過大 payload。
-- 前端：開發期可用 `console.debug` / `console.info`；若已有統一 logger，沿用專案慣例。
-- 在 task doc「驗證」或「成果」註明：哪些 log target／關鍵字可用來確認行為、預設 log level 建議（例如 dev 設 `RUST_LOG=debug`）。
-- 不要為了 log 而大幅改變對外 API 或永久提高全域 log level。
+| 二进制 | 路径 | 前端 target 前缀示例 |
+|--------|------|----------------------|
+| Overlay | `logs/overlay.log` | `overlay-ui-app`、`overlay-ui-layout`、`overlay-ui-compact`、… |
+| BD Manager | `logs/bd_manager.log` | `bd-ui-app`、`bd-ui-editor`、… |
 
-### Step 5（Accept 確認後）— 適當清理
+Level 开关：**`POE2OVERLAY_LOG`**（`error` / `warn` / `info` / `debug` / `trace`）。Release 默认 `info`；`dev_mode` 或 debug 环境可为 `debug`。Rust 使用 `log` crate + `target:`；前端应经统一模组 IPC 写入对应 log 文件，**勿**仅依赖 `console.debug` 或 DevPanel 内存 buffer 作为验收依据。
 
-- 驗收通過、準備 commit 前，移除或降級 **僅為本次驗收** 的 log（刪除明顯 debug 行、將 `trace`/`debug` 改回合理預設、刪除一次性 `println!` / `console.log`）。
-- **保留** 對長期維護有價值的 `info` / `warn` / `error`（錯誤路徑、罕見但重要的狀態、使用者可見的失敗原因）。
-- 若清理後仍須保留較詳細 log，改為 `debug` + 文件說明如何啟用，而非永久 `info` 洗版。
-- log 清理與程式、文檔、狀態更新放在 **同一個** Step 5 commit，勿拆成未記錄的後續 commit。
+模组与 target 表见 [ARCHITECTURE.md § 应用 log](./ARCHITECTURE.md#应用-log)。
 
-### Needs changes 時
+### Step 4（Execute）— 改动伴随 log
 
-- 若驗收未通過需回到 Step 4 修改，可保留既有 diagnostic log 直到下次 Accept 通過再一併清理與 commit。
+- **行为／功能改动须伴随相应 log**：状态转换、IPC、文件 I/O、用户可见操作的结果摘要。
+- Task doc 必须有 **「验收操作与 log 对照表」**（建议表格）：手動步骤 → 预期 log 文件 / target / 关键字 → 最低 level。
+- Execution plan 须含 **Diagnostic logging plan**，与上表一致。
+- Rust：`log::debug!` / `log::trace!` 用于验收期；里程碑用 `log::info!`；`target:` 使用三段式名（如 `overlay-rust-watcher`、`overlay-rust-window`）。消息含上下文摘要，避免敏感或过大 payload。
+- 前端：经 `src/app/appLog.ts`（Overlay）或 `src-bd-manager/appLog.ts`（BD Manager）写入 **各自 log 文件**；DevPanel 可镜像，但 SOT 为文件。
+- 在 task doc 注明默认 level 建议（如 `$env:POE2OVERLAY_LOG='info'`）与 agent 读 log 命令（见下）。
+- 不要为 log 大幅改变对外 API 或永久提高 release 全域 level。
+
+### Step 5（Accept review）— 人类手動、agent 读 log
+
+- Task doc「验证方式」须列出人类应做的 **逐步手動操作**（checklist）。
+- 人类回复已完成手動步骤后，agent **必须自行读取** log 文件（无需人类粘贴全文）：
+
+```pwsh
+Get-Content -Path logs/overlay.log -Tail 120 -Encoding utf8
+Get-Content -Path logs/bd_manager.log -Tail 80 -Encoding utf8
+```
+
+- Acceptance review 须含 **Log verification** 段：逐步对照对照表；检查顺序、是否出现 `error`/`warn`、是否缺行。
+- 仅 diff 不足以 Accept；log 与对照表明显不符 → `Needs changes`。
+
+### Step 5（Accept 确认后）— downgrade 但保留追溯
+
+- 移除 **仅用于本次排查** 的 log（一次性 dump、每帧 `trace`、临时 `println!`）。
+- 验收期间临时 **`info` 洗版** → **降为 `debug`**（仍可通过 `POE2OVERLAY_LOG=debug` 启用）。
+- **保留** 用户操作链 **milestones** 的 `info`（启动、mode 切换、save/load、profile/area 变更、IPC 结果摘要）。
+- **保留** 所有 `warn` / `error` 与错误路径。
+- Task doc 更新「Accept 后保留的 log」列；log 清理与程式、文档、状态放在 **同一** Step 5 commit。
+
+| 类型 | Accept 后处理 |
+|------|----------------|
+| 一次性排查 | 删除 |
+| 临时 info 细节 | 降为 debug |
+| 操作链 milestone | 保留 info |
+| 错误路径 | 保留 warn / error |
+
+### Needs changes 时
+
+- 若验收未通过需回到 Step 4 修改，可保留既有 diagnostic log 直到下次 Accept 通过再一并 downgrade 与 commit。
 
 常用命令：
 

@@ -57,7 +57,7 @@ fn window_work_area(window: &WebviewWindow) -> (i32, i32, u32, u32) {
         );
     }
 
-    log::warn!(target: "app", "no monitor detected; using fallback work area");
+    log::warn!(target: "overlay-rust-app", "no monitor detected; using fallback work area");
     (0, 0, 1920, 1080)
 }
 
@@ -150,7 +150,7 @@ pub(crate) fn normalize_window_state(
         let (work_x, work_y, work_w, work_h) = window_work_area(window);
         let fallback = default_window_state(window, work_x, work_y, work_w, work_h);
         log::warn!(
-            target: "wt-layout",
+            target: "overlay-rust-window",
             "invalid {source} window size ({}x{} scale={}); using default frame x={} y={} w={} h={}",
             state.width,
             state.height,
@@ -170,8 +170,8 @@ pub(crate) fn normalize_window_state(
         let clamped =
             clamp_window_state_to_work_area(window, state, work_x, work_y, work_w, work_h);
         if clamped.x != prev_x || clamped.y != prev_y {
-            log::info!(
-                target: "wt-layout",
+            log::debug!(
+                target: "overlay-rust-window",
                 "normalize {source} nudge x={} y={} -> x={} y={} w={} h={} \
                  work_area x={} y={} w={} h={}",
                 prev_x,
@@ -190,7 +190,7 @@ pub(crate) fn normalize_window_state(
     }
 
     log::warn!(
-        target: "wt-layout",
+        target: "overlay-rust-window",
         "off-screen {source} window (x={} y={} w={} h={}); clamping to primary work area",
         state.x,
         state.y,
@@ -200,7 +200,7 @@ pub(crate) fn normalize_window_state(
     let clamped = clamp_window_state_to_work_area(window, state, work_x, work_y, work_w, work_h);
     if window_intersects_work_area(&clamped, work_x, work_y, work_w, work_h) {
         log::debug!(
-            target: "wt-layout",
+            target: "overlay-rust-window",
             "clamped {source} window frame to x={} y={} w={} h={}",
             clamped.x,
             clamped.y,
@@ -212,7 +212,7 @@ pub(crate) fn normalize_window_state(
 
     let fallback = default_window_state(window, work_x, work_y, work_w, work_h);
     log::warn!(
-        target: "wt-layout",
+        target: "overlay-rust-window",
         "clamped {source} window still off-screen; using default frame x={} y={} w={} h={}",
         fallback.x,
         fallback.y,
@@ -241,8 +241,8 @@ pub(crate) fn log_layout_snapshot(
             let (overlay_min_w, overlay_min_h) = overlay_min_physical(window);
             let ball_phys = (COMPACT_BALL_LOGICAL_SIZE * scale).round() as u32;
             let ball_max = ((COMPACT_BALL_LOGICAL_SIZE + 8.0) * scale).round() as u32;
-            log::info!(
-                target: "wt-layout",
+            log::debug!(
+                target: "overlay-rust-window",
                 "snapshot {event} compact_mode={compact_mode} scale={scale} \
                  frame x={} y={} w={} h={} is_ball={} ball_phys={} ball_max={} \
                  overlay_min={}x{} work_area x={} y={} w={} h={}",
@@ -261,14 +261,14 @@ pub(crate) fn log_layout_snapshot(
                 work_h
             );
         }
-        _ => log::warn!(target: "wt-layout", "snapshot {event} frame unavailable"),
+        _ => log::warn!(target: "overlay-rust-window", "snapshot {event} frame unavailable"),
     }
 }
 
 pub(crate) fn apply_window_frame(window: &WebviewWindow, state: WindowState, source: &str) {
     let normalized = normalize_window_state(window, state, source);
-    log::info!(
-        target: "wt-layout",
+    log::debug!(
+        target: "overlay-rust-window",
         "apply {source} window frame x={} y={} w={} h={} scale={}",
         normalized.x,
         normalized.y,
@@ -290,11 +290,11 @@ pub(crate) fn apply_window_frame(window: &WebviewWindow, state: WindowState, sou
 pub(crate) fn ensure_main_window_visible(window: &WebviewWindow) {
     match window.is_visible() {
         Ok(false) => {
-            log::warn!(target: "app", "main window was hidden at startup; showing");
+            log::warn!(target: "overlay-rust-app", "main window was hidden at startup; showing");
         }
         Err(error) => {
             log::warn!(
-                target: "app",
+                target: "overlay-rust-app",
                 "main window visibility check failed: {error}; attempting show"
             );
         }
@@ -302,7 +302,7 @@ pub(crate) fn ensure_main_window_visible(window: &WebviewWindow) {
     }
 
     if let Ok(true) = window.is_minimized() {
-        log::info!(target: "app", "main window was minimized at startup; restoring");
+        log::info!(target: "overlay-rust-app", "main window was minimized at startup; restoring");
     }
 
     let _ = window.show();
@@ -310,8 +310,8 @@ pub(crate) fn ensure_main_window_visible(window: &WebviewWindow) {
     let _ = window.set_focus();
 
     if let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) {
-        log::info!(
-            target: "wt-layout",
+        log::debug!(
+            target: "overlay-rust-window",
             "main window visible after startup x={} y={} w={} h={} scale={}",
             position.x,
             position.y,

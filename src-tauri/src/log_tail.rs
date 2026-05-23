@@ -11,6 +11,10 @@ pub fn tail_new_lines(
     let mut file = fs::File::open(path)?;
     let len = file.metadata()?.len();
     if len < *position {
+        log::debug!(
+            target: "overlay-rust-watcher",
+            "Client.txt truncated or rotated; resetting tail position"
+        );
         *position = 0;
         buffer.clear();
     }

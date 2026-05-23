@@ -18,7 +18,7 @@ struct FlaskReminderBook {
 }
 
 pub fn load() -> Result<Vec<FlaskReminder>, Box<dyn std::error::Error>> {
-    log::debug!(target: "catalog", "loading flask_reminders");
+    log::debug!(target: "overlay-rust-catalog", "loading flask_reminders");
     let mut book: FlaskReminderBook = read_catalog_json(CatalogResource::FlaskReminders)?;
     book.reminders.sort_by_key(|reminder| reminder.level);
     Ok(book.reminders)

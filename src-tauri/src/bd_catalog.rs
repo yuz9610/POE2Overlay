@@ -229,7 +229,7 @@ fn affix_options_by_category(modifiers: &[Value]) -> HashMap<String, Vec<GearAff
 }
 
 pub fn load_areas_catalog_summary() -> Result<AreasCatalogSummary, String> {
-    log::debug!(target: "catalog", "load_areas_catalog_summary");
+    log::debug!(target: "overlay-rust-catalog", "load_areas_catalog_summary");
     let catalog = read_areas_catalog().map_err(|error| error.to_string())?;
     let mut areas = Vec::new();
 
@@ -264,7 +264,7 @@ pub fn load_areas_catalog_summary() -> Result<AreasCatalogSummary, String> {
 
     areas.sort_by(|left, right| left.name.cmp(&right.name));
     log::debug!(
-        target: "catalog",
+        target: "overlay-rust-catalog",
         "load_areas_catalog_summary ready areas={}",
         areas.len()
     );
@@ -288,7 +288,7 @@ fn modifier_label_from_entry(entry: &Value, mod_family: &str) -> String {
 }
 
 pub fn load_modifier_families() -> Result<Vec<ModifierFamilyEntry>, String> {
-    log::debug!(target: "catalog", "load_modifier_families");
+    log::debug!(target: "overlay-rust-catalog", "load_modifier_families");
     let raw: Value = read_catalog_json(CatalogResource::Modifiers).map_err(|error| error.to_string())?;
     let Some(array) = raw.as_array() else {
         return Err("modifiers catalog is not an array".to_string());
@@ -325,7 +325,7 @@ pub fn load_modifier_families() -> Result<Vec<ModifierFamilyEntry>, String> {
             .then(left.generation_type.cmp(&right.generation_type))
     });
     log::debug!(
-        target: "catalog",
+        target: "overlay-rust-catalog",
         "load_modifier_families ready families={}",
         families.len()
     );
@@ -333,7 +333,7 @@ pub fn load_modifier_families() -> Result<Vec<ModifierFamilyEntry>, String> {
 }
 
 pub fn load_gear_catalog() -> Result<GearCatalogSummary, String> {
-    log::debug!(target: "catalog", "load_gear_catalog");
+    log::debug!(target: "overlay-rust-catalog", "load_gear_catalog");
     let bases_raw: Value =
         read_catalog_json(CatalogResource::ItemBases).map_err(|error| error.to_string())?;
     let modifiers_raw: Value =
@@ -370,7 +370,7 @@ pub fn load_gear_catalog() -> Result<GearCatalogSummary, String> {
     }
 
     log::debug!(
-        target: "catalog",
+        target: "overlay-rust-catalog",
         "load_gear_catalog ready slots={} categories={}",
         slot_options.len(),
         categories.len()

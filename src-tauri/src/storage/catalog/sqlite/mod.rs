@@ -131,7 +131,7 @@ impl SqliteAreasCatalogLoader {
 
         tx.commit()?;
         log::info!(
-            target: "storage",
+            target: "overlay-rust-catalog",
             "imported areas catalog into {}",
             self.db.path().display()
         );

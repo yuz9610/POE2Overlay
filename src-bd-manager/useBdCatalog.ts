@@ -11,6 +11,7 @@ import type {
   ModifierFamilyEntry,
 } from "../src/types";
 import { loadGemIndex, type GemIndex } from "../src/utils/gemIndex";
+import { appLog } from "../src/shared/appLog";
 
 export type CatalogLoadState<T> =
   | { status: "loading" }
@@ -33,12 +34,14 @@ export function useAreasCatalog() {
           summary.areas.map((entry) => [entry.name, entry]),
         );
         setState({ status: "ready", data: byName });
+        appLog.debug("bd-ui-catalog", "areas.ready", { count: byName.size });
       })
       .catch((error: unknown) => {
         logInvokeFailure("load_areas_catalog_summary", error);
         if (!cancelled) {
           const message =
             error instanceof Error ? error.message : String(error);
+          appLog.warn("bd-ui-catalog", "areas.failed", { error: message });
           setState({ status: "error", message });
         }
       });
@@ -90,6 +93,9 @@ export function useGemCatalog() {
       .then((index) => {
         if (!cancelled) {
           setState({ status: "ready", data: index });
+          appLog.debug("bd-ui-catalog", "gems.ready", {
+            count: index.allGems().length,
+          });
         }
       })
       .catch((error: unknown) => {
@@ -97,6 +103,7 @@ export function useGemCatalog() {
         if (!cancelled) {
           const message =
             error instanceof Error ? error.message : String(error);
+          appLog.warn("bd-ui-catalog", "gems.failed", { error: message });
           setState({ status: "error", message });
         }
       });
@@ -119,6 +126,9 @@ export function useGearCatalog() {
       .then((catalog) => {
         if (!cancelled) {
           setState({ status: "ready", data: catalog });
+          appLog.debug("bd-ui-catalog", "gear.ready", {
+            slotOptions: catalog.slotOptions.length,
+          });
         }
       })
       .catch((error: unknown) => {
@@ -126,6 +136,7 @@ export function useGearCatalog() {
         if (!cancelled) {
           const message =
             error instanceof Error ? error.message : String(error);
+          appLog.warn("bd-ui-catalog", "gear.failed", { error: message });
           setState({ status: "error", message });
         }
       });

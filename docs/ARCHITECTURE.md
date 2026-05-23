@@ -164,7 +164,7 @@ POE2Overlay/
 | `floatingHintLayout.ts` | 浮球 hint placement 與 expand/collapse 幾何；toast 尺寸 clamp；`clampFrameToWorkArea`；`nudgeOverlayWindowIntoWorkArea`（拖曳結束後依 `currentMonitor` work area 貼邊） |
 | `window_state.rs` | 持久化 frame normalize（`apply_window_frame` 時全框入 work area）；compact ball 持久化以 `scale_factor` 判定 ball 尺寸 |
 | `CompactAreaToastView.tsx` | 浮球換區 hint 內容（hint → extraHint → rewards；顯示與 offscreen 量測共用）；rewards 復用 `rewardDisplay.ts` |
-| `compactModeDebug.ts` | Dev 模式下 overlay 診斷 log（寫入 `overlayDevLog.ts` 並 `console.debug`） |
+| `src/shared/appLog.ts` | **统一前端 file log**：`appLog.*(target, event, payload?)` → IPC `trace_app_log`；`traceOverlayWindowSnapshot` → Rust window snapshot |
 | `overlayDevLog.ts` | Dev 面板 Overlay 分欄的 tail 緩衝 |
 | `ClientTxtHealthIndicator.tsx` | Overlay header 狀態燈；紅燈可點擊開啟設定 |
 | `WatcherStatusSection.tsx` | 設定頁 Client.txt 連線狀態診斷（healthy 極簡、problem 顯示可行動原因） |
@@ -225,8 +225,8 @@ flowchart LR
 | `set_walkthrough_session_active` | 引導進行中為 true 時，Rust 略過 resize debounce 寫入 `window_state` / `compact_ball_state` |
 | `cancel_pending_window_state_saves` | 作廢尚未執行的 debounced 視窗 geometry 寫入（引導結束 restore 後避免舊 seq 覆蓋） |
 | `persist_overlay_window_state` | 依目前模式將視窗 frame 寫入 settings |
-| `trace_window_layout` | 前端 layout 診斷：`event` + JSON `payload` → `overlay.log`（target `wt-layout`） |
-| `trace_window_layout_snapshot` | Rust 讀取目前外框／work area／scale／是否浮球 → `overlay.log` |
+| `trace_app_log` | 前端统一 file log：`level` + `target` + `event` + 可选 JSON `payload` → 对应 binary 的 log 文件 |
+| `trace_window_layout_snapshot` | Rust 读目前外框／work area／scale／是否浮球 → `overlay.log`（target `overlay-rust-window`） |
 | `get_overlay_hotkey_status` / `reapply_overlay_hotkey` | 查詢 global 熱鍵註冊狀態；手動重試 register |
 | `load_character` / `list_profiles` / `switch_profile` / `set_active_profile_build_file` | 角色與 profile；`ProfilesState` 含 `activeBuildFile` |
 | `detect_client_txt` | 自動偵測 PoE2 日誌路徑 |
@@ -295,7 +295,60 @@ flowchart LR
 
 `paths.rs` 解析順序：**exe 同級 `data/`**（portable；與 CWD 無關）→ **相對目前工作目錄** 的 `data`、`../data`、…（`cargo tauri dev` 從 repo 根執行時命中 `./data`）。啟動時若皆未找到，**`eprintln` 提示並 `exit(1)`**，不自動建立空目錄。應用 log 為 **`data/` 父目錄下的 `logs/`**（`overlay.log`、`bd_manager.log`）。
 
-**應用 log**：Rust 後端在啟動時初始化（`app_log::init` / `app_log::init_for`）。Overlay 用 `overlay.log`；BD Manager 用 `bd_manager.log`。預設 `INFO`；Overlay 在 `dev_mode: true` 或環境變數 `POE2OVERLAY_LOG=debug` 可輸出 `DEBUG`。`ERROR`/`WARN` 同時寫 stderr。主要 target：`app`、`bd_manager`、`watcher`、`build_watcher`、`settings`、`profiles`、`area_hints`、`catalog`、`gem_data`。
+## 应用 log
+
+**SOT**：本節；workflow 验收规则见 [PROJECT_WORKFLOW.md § Diagnostic logging](./PROJECT_WORKFLOW.md#diagnostic-loggingtask-execute--accept)。实现 task：[ad-hoc-007](./sprints/Sprint%205/ad-hoc-007-project-logging-module.md)。
+
+### 文件与初始化
+
+| 二进制 | 文件 | Rust 初始化 |
+|--------|------|-------------|
+| Overlay | `logs/overlay.log` | `app_log::init` / `AppLogKind::Overlay` |
+| BD Manager | `logs/bd_manager.log` | `app_log::init_for(BdManager, …)` |
+
+- Level 开关：**`POE2OVERLAY_LOG`**（`error` / `warn` / `info` / `debug` / `trace`）。Release 默认 `info`；`dev_mode: true` 时 Overlay 默认 `debug`。
+- `ERROR` / `WARN` 同时写 stderr。
+- PoE2 **`Client.txt`** 解析与 tail 见 `client_log.rs` / `watcher.rs`；**不**与上述应用 log 混写。
+
+### 统一前端模组
+
+| 路径 | 写入 |
+|------|------|
+| `src/shared/appLog.ts` | Overlay 与 BD Manager 共用；IPC `trace_app_log` → 各自 binary 的 log 文件 |
+
+DevPanel（`overlayDevLog.ts`）可镜像 compact／walkthrough 调试行；**验收与追溯以文件 log 为准**。
+
+### Level 策略
+
+| Level | 用途 | Release 默认 |
+|-------|------|----------------|
+| `error` / `warn` | 失败、降级 | 始终保留 |
+| `info` | 操作链 milestone | 保留 |
+| `debug` | 分支、IPC 摘要 | 需 `POE2OVERLAY_LOG=debug` |
+| `trace` | 高频细粒度 | 仅 debug 环境 |
+
+Step 5 Accept 后：删除一次性 trace；临时 `info` 降为 `debug`；**保留** milestone `info`。
+
+### Target 命名（`{binary}-{layer}-{module}`，不双写旧名）
+
+| Target 前缀 | 侧 | 示例 |
+|-------------|-----|------|
+| `overlay-rust-*` | Overlay Rust | `overlay-rust-app`、`overlay-rust-watcher`、`overlay-rust-window`、`overlay-rust-settings`、`overlay-rust-profiles`、`overlay-rust-hints`、`overlay-rust-build`、`overlay-rust-hotkey`、`overlay-rust-catalog` |
+| `overlay-ui-*` | Overlay 前端 | `overlay-ui-app`、`overlay-ui-layout`、`overlay-ui-compact`、`overlay-ui-settings`、`overlay-ui-cards`、`overlay-ui-walkthrough` |
+| `bd-rust-*` | BD Manager Rust | `bd-rust-app`、`bd-rust-watcher`、`bd-rust-build`、`bd-rust-catalog` |
+| `bd-ui-*` | BD Manager 前端 | `bd-ui-app`、`bd-ui-list`、`bd-ui-editor`、`bd-ui-catalog`、`bd-ui-gear`、`bd-ui-skill` |
+
+前端调用：`appLog.info("overlay-ui-compact", "minimize.begin", { … })`。
+
+### 验收读 log（agent / 开发者）
+
+```pwsh
+Get-Content -Path logs/overlay.log -Tail 120 -Encoding utf8
+Get-Content -Path logs/bd_manager.log -Tail 80 -Encoding utf8
+$env:POE2OVERLAY_LOG='debug'; npm.cmd run tauri -- dev
+```
+
+Task doc 须含「验收操作与 log 对照表」；Step 5 agent **自行读取**上列文件对照，无需人类粘贴 log。
 
 **Catalog 讀取逾時**：`read_catalog_json` / `read_areas_catalog` 在背景 thread 執行，逾時 30s（單檔）／45s（areas 合併）；失敗寫 `catalog` / `gem_data` log。前端 `invokeWithTimeout`（`src/api/invokeTimeout.ts`）對 `load_gem_data` 等命令另有逾時，避免 UI 永遠停在 Loading。
 

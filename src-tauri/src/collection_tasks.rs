@@ -45,7 +45,13 @@ impl CollectionTaskTracker {
     }
 
     pub fn rebuild_definitions(&self, hints: &AreaHints) {
-        *rw_write(&self.definitions) = hints.collect_collection_task_definitions();
+        let definitions = hints.collect_collection_task_definitions();
+        log::debug!(
+            target: "overlay-rust-hints",
+            "collection tasks rebuilt count={}",
+            definitions.len()
+        );
+        *rw_write(&self.definitions) = definitions;
     }
 
     pub fn list_with_status(&self) -> Vec<CollectionTaskItem> {

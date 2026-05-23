@@ -6,6 +6,7 @@ import {
 } from "../src/api/tauri";
 import type { BuildInfo } from "../src/types";
 import { migrateBuildInfo, prepareBuildForSave } from "../src/utils/buildSchema";
+import { appLog } from "../src/shared/appLog";
 
 const SELF_SAVE_SUPPRESS_MS = 800;
 const BUILD_FILES_CHANGED_DEBOUNCE_MS = 350;
@@ -80,6 +81,7 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
   }, [phase]);
 
   const loadDetail = useCallback(async (targetFile: string) => {
+    appLog.info("bd-ui-editor", "load.begin", { file: targetFile });
     setPhase("loading");
     setLoadError(null);
     setSaveError(null);
@@ -100,8 +102,10 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
       setDraftState(normalized);
       setBaseline(snapshot);
       setPhase("ready");
+      appLog.info("bd-ui-editor", "load.ready", { file: targetFile });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
+      appLog.warn("bd-ui-editor", "load.failed", { file: targetFile, error: message });
       setPhase("loadFailed");
       setDraftState(null);
       setBaseline("");
@@ -164,6 +168,7 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
         }
 
         if (isDirtyRef.current) {
+          appLog.info("bd-ui-editor", "disk.updated.conflict", { file: fileName });
           setDiskUpdated(true);
           return;
         }
@@ -236,6 +241,7 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
     setDiskUpdated(false);
     try {
       const payload = prepareBuildForSave(draft);
+      appLog.info("bd-ui-editor", "save.begin", { file: fileName });
       await saveBuildInfo(fileName, payload);
       const normalized = normalizeBuildInfo(payload);
       const snapshot = serializeDraft(normalized);
@@ -243,12 +249,14 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
       setBaseline(snapshot);
       setPhase("ready");
       setSaveSuccess(true);
+      appLog.info("bd-ui-editor", "save.ready", { file: fileName });
       suppressDiskCheckUntilRef.current = Date.now() + SELF_SAVE_SUPPRESS_MS;
       return true;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       setPhase("ready");
       setSaveError(message);
+      appLog.warn("bd-ui-editor", "save.failed", { file: fileName, error: message });
       return false;
     }
   }, [draft, fileName, phase]);

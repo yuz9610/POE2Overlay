@@ -108,7 +108,7 @@ pub fn save_build_info(build_file: &str, build: &BuildInfo) -> Result<(), String
         .ok_or_else(|| format!("invalid build file: {normalized_build_file}"))?;
 
     log::info!(
-        target: "bd_manager",
+        target: "bd-rust-build",
         "save_build_info file={normalized_build_file}"
     );
     let mut to_save = build.clone();

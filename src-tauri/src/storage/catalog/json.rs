@@ -62,7 +62,7 @@ impl CatalogStore for JsonCatalogStore {
         let path = Self::resolve_path(resource)?;
         if !path.is_file() {
             log::error!(
-                target: "catalog",
+                target: "overlay-rust-catalog",
                 "{} missing: {}",
                 resource.label(),
                 path.display()
@@ -73,7 +73,7 @@ impl CatalogStore for JsonCatalogStore {
             });
         }
         log::debug!(
-            target: "catalog",
+            target: "overlay-rust-catalog",
             "reading {} from {}",
             resource.label(),
             path.display()

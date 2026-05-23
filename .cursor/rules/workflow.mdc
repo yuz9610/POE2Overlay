@@ -16,7 +16,7 @@ When the user uses a **workflow short command**, follow the matching step in `AI
 1. **First response = proposal only** (read-only exploration OK). No writes, no commit, no `Done`.
 2. **Skip gate** only if the user says in the **same message**: `跳过确认` / `跳過確認` / `skip confirmation` / `直接修改` / `直接执行` / `直接實作` / `不用等确认` / `不必等確認`. Vague urgency or `In progress` / `Planned` does **not** skip.
 3. **`執行 task`** → Phase A execution plan first; Phase B after human confirms. **`In progress` does not skip Phase A.**
-4. **Step 4 never commits.** **`驗收 task`** → acceptance review first; commit only after human confirms **Accept** (plus log cleanup).
+4. **Step 4 never commits.** **`驗收 task`** → acceptance review first; agent **reads `logs/*.log`**; commit only after human confirms **Accept** (plus log downgrade).
 5. **Changing workflow rules** → update `PROJECT_WORKFLOW.md` first, then sync `AI_AGENT_PROMPTS.md` intro, `AGENTS.md`, `AI_AGENT_SETUP.md`, this file.
 
 ## Step 4 / Step 5 pointers

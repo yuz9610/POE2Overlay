@@ -15,7 +15,7 @@ where
     T: Send + 'static,
     F: FnOnce() -> Result<T, StorageError> + Send + 'static,
 {
-    log::debug!(target: "catalog", "read start: {label}");
+    log::debug!(target: "overlay-rust-catalog", "read start: {label}");
     let started = std::time::Instant::now();
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
@@ -25,7 +25,7 @@ where
     match rx.recv_timeout(timeout) {
         Ok(Ok(value)) => {
             log::info!(
-                target: "catalog",
+                target: "overlay-rust-catalog",
                 "read ok: {label} ({:.2}s)",
                 started.elapsed().as_secs_f64()
             );
@@ -33,7 +33,7 @@ where
         }
         Ok(Err(error)) => {
             log::error!(
-                target: "catalog",
+                target: "overlay-rust-catalog",
                 "read failed: {label} ({:.2}s): {error}",
                 started.elapsed().as_secs_f64()
             );
@@ -41,7 +41,7 @@ where
         }
         Err(mpsc::RecvTimeoutError::Timeout) => {
             log::error!(
-                target: "catalog",
+                target: "overlay-rust-catalog",
                 "read timed out: {label} after {}s",
                 timeout.as_secs()
             );
@@ -51,7 +51,7 @@ where
             })
         }
         Err(mpsc::RecvTimeoutError::Disconnected) => {
-            log::error!(target: "catalog", "read thread dropped: {label}");
+            log::error!(target: "overlay-rust-catalog", "read thread dropped: {label}");
             Err(StorageError::InvalidResource(format!(
                 "catalog read thread dropped: {label}"
             )))

@@ -190,7 +190,7 @@ impl CatalogStore for SqliteCatalogStore {
     fn read_json<T: DeserializeOwned>(&self, resource: CatalogResource) -> Result<T, StorageError> {
         if resource.sqlite_backed() {
             log::debug!(
-                target: "catalog",
+                target: "overlay-rust-catalog",
                 "reading {} from sqlite {}",
                 resource.label(),
                 self.db.path().display()

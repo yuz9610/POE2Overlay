@@ -97,8 +97,12 @@ pub fn init_for(kind: AppLogKind, dev_mode: bool) -> Result<(), SetLoggerError> 
         LevelFilter::Info
     });
     log::set_max_level(level);
+    let target = match kind {
+        AppLogKind::Overlay => "overlay-rust-app",
+        AppLogKind::BdManager => "bd-rust-app",
+    };
     log::info!(
-        target: "app",
+        target: target,
         "logging initialized kind={kind:?} data_dir={} path={} level={level}",
         paths::data_dir().display(),
         log_path.display()

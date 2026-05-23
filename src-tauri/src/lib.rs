@@ -39,8 +39,8 @@ fn should_persist_window_geometry() -> bool {
 
 fn log_window_frame(event: &str, window: &tauri::WebviewWindow, extra: &str) {
     match (window.outer_position(), window.outer_size()) {
-        (Ok(position), Ok(size)) => log::info!(
-            target: "wt-layout",
+        (Ok(position), Ok(size)) => log::debug!(
+            target: "overlay-rust-window",
             "{event} x={} y={} w={} h={} mode={}",
             position.x,
             position.y,
@@ -48,7 +48,7 @@ fn log_window_frame(event: &str, window: &tauri::WebviewWindow, extra: &str) {
             size.height,
             extra
         ),
-        _ => log::warn!(target: "wt-layout", "{event} frame unavailable {extra}"),
+        _ => log::warn!(target: "overlay-rust-window", "{event} frame unavailable {extra}"),
     }
 }
 use std::time::Duration;
@@ -100,7 +100,7 @@ fn should_ignore_cursor_events(window: &tauri::WebviewWindow, alt_down: bool) ->
         Ok(_) => true,
         Err(error) => {
             log::debug!(
-                target: "app",
+                target: "overlay-rust-app",
                 "cursor_position unavailable for click-through gate: {error}"
             );
             true
@@ -152,7 +152,7 @@ fn emit_profile_changed(app: &AppHandle, profiles: &ProfilesStore) {
 
 #[tauri::command]
 fn quit_application(app: AppHandle, window: tauri::WebviewWindow) {
-    log::info!(target: "app", "quit requested from UI");
+    log::info!(target: "overlay-rust-app", "quit requested from UI");
     if COMPACT_WINDOW_MODE.load(Ordering::Relaxed) {
         persist_compact_ball_state(&window);
     } else {
@@ -169,7 +169,7 @@ fn settings_file_exists() -> bool {
 #[tauri::command]
 fn load_settings() -> Result<AppSettings, String> {
     settings::load().map_err(|e| {
-        log::error!(target: "settings", "load failed: {e}");
+        log::error!(target: "overlay-rust-settings", "load failed: {e}");
         e.to_string()
     })
 }
@@ -180,14 +180,14 @@ fn save_settings(
     state: State<AppState>,
     settings: AppSettings,
 ) -> Result<(), String> {
-    log::info!(target: "wt-layout", "save_settings invoked from frontend");
+    log::info!(target: "overlay-rust-settings", "save_settings invoked from frontend");
     settings::save_user_settings(settings.clone()).map_err(|e| {
-        log::error!(target: "settings", "save failed: {e}");
+        log::error!(target: "overlay-rust-settings", "save failed: {e}");
         e.to_string()
     })?;
     let status = state.overlay_hotkey.apply(&app, &settings);
     log::debug!(
-        target: "overlay_hotkey",
+        target: "overlay-rust-hotkey",
         "save_settings reapply registered={} shortcut={}",
         status.registered,
         status.shortcut
@@ -207,7 +207,7 @@ fn reapply_overlay_hotkey(
 ) -> Result<OverlayHotkeyStatus, String> {
     let status = state.overlay_hotkey.retry(&app);
     log::debug!(
-        target: "overlay_hotkey",
+        target: "overlay-rust-hotkey",
         "manual reapply registered={} shortcut={}",
         status.registered,
         status.shortcut
@@ -235,13 +235,13 @@ fn list_profiles(state: State<AppState>) -> Result<ProfilesState, String> {
 
 #[tauri::command]
 fn switch_profile(app: AppHandle, state: State<AppState>, name: String) -> Result<(), String> {
-    log::info!(target: "profiles", "switch profile to {name}");
+    log::info!(target: "overlay-rust-profiles", "switch profile to {name}");
     {
         let mut profiles = state.profiles.lock().map_err(|e| e.to_string())?;
         profiles.switch_profile(&name)?;
         emit_profile_changed(&app, &profiles);
         log::debug!(
-            target: "profiles",
+            target: "overlay-rust-profiles",
             "switched active buildFile={}",
             profiles.active_build_file()
         );
@@ -264,7 +264,7 @@ fn set_active_profile_build_file(
     state: State<AppState>,
     build_file: String,
 ) -> Result<(), String> {
-    log::info!(target: "profiles", "set active profile build_file={build_file}");
+    log::info!(target: "overlay-rust-profiles", "set active profile build_file={build_file}");
     {
         let mut profiles = state.profiles.lock().map_err(|e| e.to_string())?;
         profiles.set_active_build_file(&build_file)?;
@@ -310,27 +310,27 @@ fn load_gear_catalog() -> Result<bd_catalog::GearCatalogSummary, String> {
 
 #[tauri::command]
 fn load_flask_reminders() -> Result<Vec<FlaskReminder>, String> {
-    log::debug!(target: "catalog", "command load_flask_reminders");
+    log::debug!(target: "overlay-rust-catalog", "command load_flask_reminders");
     flask_reminders::load().map_err(|e| {
-        log::error!(target: "catalog", "load_flask_reminders failed: {e}");
+        log::error!(target: "overlay-rust-catalog", "load_flask_reminders failed: {e}");
         e.to_string()
     })
 }
 
 #[tauri::command]
 fn load_gem_reminders() -> Result<Vec<GemReminder>, String> {
-    log::debug!(target: "catalog", "command load_gem_reminders");
+    log::debug!(target: "overlay-rust-catalog", "command load_gem_reminders");
     gem_reminders::load().map_err(|e| {
-        log::error!(target: "catalog", "load_gem_reminders failed: {e}");
+        log::error!(target: "overlay-rust-catalog", "load_gem_reminders failed: {e}");
         e.to_string()
     })
 }
 
 #[tauri::command]
 fn load_gem_data() -> Result<GemData, String> {
-    log::info!(target: "gem_data", "command load_gem_data");
+    log::info!(target: "overlay-rust-catalog", "command load_gem_data");
     gem_data::load().map_err(|e| {
-        log::error!(target: "gem_data", "load_gem_data failed: {e}");
+        log::error!(target: "overlay-rust-catalog", "load_gem_data failed: {e}");
         e.to_string()
     })
 }
@@ -340,19 +340,19 @@ fn get_equipment_recommendation(
     gear: serde_json::Value,
     character_level: u32,
 ) -> Result<EquipmentRecommendation, String> {
-    log::debug!(target: "catalog", "command get_equipment_recommendation");
+    log::debug!(target: "overlay-rust-catalog", "command get_equipment_recommendation");
     item_mod_data::equipment_recommendation(gear, character_level).map_err(|e| {
-        log::error!(target: "catalog", "get_equipment_recommendation failed: {e}");
+        log::error!(target: "overlay-rust-catalog", "get_equipment_recommendation failed: {e}");
         e.to_string()
     })
 }
 
 #[tauri::command]
 fn reload_area_hints(state: State<AppState>, build_file: String) -> Result<(), String> {
-    log::info!(target: "area_hints", "reload build={build_file}");
+    log::info!(target: "overlay-rust-hints", "reload build={build_file}");
     let hints = state.hints.lock().map_err(|e| e.to_string())?.clone();
     hints.replace_with_build(&build_file).map_err(|e| {
-        log::error!(target: "area_hints", "reload failed: {e}");
+        log::error!(target: "overlay-rust-hints", "reload failed: {e}");
         e.to_string()
     })?;
     state
@@ -380,10 +380,10 @@ fn start_watcher(
     collection_tasks.rebuild_definitions(&hints);
     let mut slot = state.watcher.lock().map_err(|e| e.to_string())?;
     if let Some(existing) = slot.take() {
-        log::info!(target: "watcher", "stopping existing watcher before restart");
+        log::info!(target: "overlay-rust-watcher", "stopping existing watcher before restart");
         existing.stop();
     }
-    log::info!(target: "watcher", "starting watcher path={path} dev_mode={dev_mode}");
+    log::info!(target: "overlay-rust-watcher", "starting watcher path={path} dev_mode={dev_mode}");
     let (watcher, initial_event) = LogWatcher::start(
         app.clone(),
         path,
@@ -394,7 +394,7 @@ fn start_watcher(
     )?;
     *slot = Some(watcher);
     if initial_event.is_some() {
-        log::debug!(target: "watcher", "cold-start area event emitted");
+        log::debug!(target: "overlay-rust-watcher", "cold-start area event emitted");
     }
     Ok(initial_event)
 }
@@ -407,10 +407,10 @@ fn start_build_watcher(
 ) -> Result<(), String> {
     let mut slot = state.build_watcher.lock().map_err(|e| e.to_string())?;
     if let Some(existing) = slot.take() {
-        log::info!(target: "build_watcher", "stopping existing build watcher");
+        log::info!(target: "overlay-rust-build", "stopping existing build watcher");
         existing.stop();
     }
-    log::info!(target: "build_watcher", "starting build watcher build={build_file}");
+    log::info!(target: "overlay-rust-build", "starting build watcher build={build_file}");
     let watcher = BuildWatcher::start(app, build_file)?;
     *slot = Some(watcher);
     Ok(())
@@ -438,7 +438,7 @@ fn set_active_build_watch(state: State<AppState>, build_file: String) -> Result<
 fn stop_watcher(state: State<AppState>) -> Result<(), String> {
     let mut slot = state.watcher.lock().map_err(|e| e.to_string())?;
     if let Some(existing) = slot.take() {
-        log::info!(target: "watcher", "watcher stopped");
+        log::info!(target: "overlay-rust-watcher", "watcher stopped");
         existing.stop();
     }
     Ok(())
@@ -459,6 +459,10 @@ fn set_collection_task_completed(
     id: String,
     completed: bool,
 ) -> Result<(), String> {
+    log::info!(
+        target: "overlay-rust-profiles",
+        "collection task {id} completed={completed}"
+    );
     state
         .collection_tasks
         .lock()
@@ -497,6 +501,7 @@ fn dismiss_gem_reminder(state: State<AppState>, skill_level: u32) -> Result<(), 
 
 #[tauri::command]
 fn get_process_stats(state: State<AppState>) -> Result<ProcessStats, String> {
+    log::trace!(target: "overlay-rust-app", "get_process_stats");
     state
         .process_monitor
         .lock()
@@ -526,7 +531,7 @@ pub(crate) fn current_window_state(window: &tauri::WebviewWindow) -> Option<Wind
 
 fn apply_startup_window_state(window: &tauri::WebviewWindow) {
     let Ok(settings) = settings::load() else {
-        log::warn!(target: "app", "startup window: settings load failed; using tauri defaults");
+        log::warn!(target: "overlay-rust-app", "startup window: settings load failed; using tauri defaults");
         return;
     };
 
@@ -540,14 +545,14 @@ fn apply_startup_window_state(window: &tauri::WebviewWindow) {
                 return;
             }
             log::warn!(
-                target: "app",
+                target: "overlay-rust-app",
                 "startup compact ball state invalid; falling back to overlay window state"
             );
         }
     }
 
     let Some(state) = settings.window_state else {
-        log::info!(target: "app", "startup window: no saved window_state; using tauri defaults");
+        log::info!(target: "overlay-rust-app", "startup window: no saved window_state; using tauri defaults");
         return;
     };
 
@@ -557,15 +562,15 @@ fn apply_startup_window_state(window: &tauri::WebviewWindow) {
 
 pub(crate) fn persist_compact_ball_state(window: &tauri::WebviewWindow) {
     if !should_persist_window_geometry() {
-        log::info!(
-            target: "wt-layout",
+        log::debug!(
+            target: "overlay-rust-window",
             "persist_compact_ball_state skipped: walkthrough active"
         );
         return;
     }
     if !COMPACT_WINDOW_MODE.load(Ordering::Relaxed) {
-        log::info!(
-            target: "wt-layout",
+        log::debug!(
+            target: "overlay-rust-window",
             "persist_compact_ball_state skipped: not compact mode"
         );
         return;
@@ -573,7 +578,7 @@ pub(crate) fn persist_compact_ball_state(window: &tauri::WebviewWindow) {
     let Some(state) = current_window_state(window) else {
         if let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) {
             log::warn!(
-                target: "wt-layout",
+                target: "overlay-rust-window",
                 "persist_compact_ball_state skipped: invalid frame x={} y={} w={} h={} scale={} \
                  is_ball={}",
                 position.x,
@@ -592,13 +597,13 @@ pub(crate) fn persist_compact_ball_state(window: &tauri::WebviewWindow) {
                 )
             );
         } else {
-            log::warn!(target: "wt-layout", "persist_compact_ball_state skipped: invalid frame");
+            log::warn!(target: "overlay-rust-window", "persist_compact_ball_state skipped: invalid frame");
         }
         return;
     };
     if !window_state::is_compact_ball_state(window, &state) {
-        log::info!(
-            target: "wt-layout",
+        log::debug!(
+            target: "overlay-rust-window",
             "persist_compact_ball_state skipped: size too large w={} h={} scale={}",
             state.width,
             state.height,
@@ -610,14 +615,14 @@ pub(crate) fn persist_compact_ball_state(window: &tauri::WebviewWindow) {
         return;
     };
     if !settings.compact_mode {
-        log::info!(
-            target: "wt-layout",
+        log::debug!(
+            target: "overlay-rust-window",
             "persist_compact_ball_state skipped: settings.compact_mode=false"
         );
         return;
     }
-    log::info!(
-        target: "wt-layout",
+    log::debug!(
+        target: "overlay-rust-window",
         "persist_compact_ball_state write x={} y={} w={} h={}",
         state.x,
         state.y,
@@ -630,15 +635,15 @@ pub(crate) fn persist_compact_ball_state(window: &tauri::WebviewWindow) {
 
 pub(crate) fn persist_current_window_state(window: &tauri::WebviewWindow) {
     if !should_persist_window_geometry() {
-        log::info!(
-            target: "wt-layout",
+        log::debug!(
+            target: "overlay-rust-window",
             "persist_current_window_state skipped: walkthrough active"
         );
         return;
     }
     if COMPACT_WINDOW_MODE.load(Ordering::Relaxed) {
-        log::info!(
-            target: "wt-layout",
+        log::debug!(
+            target: "overlay-rust-window",
             "persist_current_window_state skipped: compact mode"
         );
         return;
@@ -646,15 +651,27 @@ pub(crate) fn persist_current_window_state(window: &tauri::WebviewWindow) {
     if let Some(state) = current_window_state(window) {
         let _ = settings::save_window_state(state);
     } else {
-        log::warn!(target: "wt-layout", "persist_current_window_state skipped: invalid frame");
+        log::warn!(target: "overlay-rust-window", "persist_current_window_state skipped: invalid frame");
     }
 }
 
 #[tauri::command]
-fn trace_window_layout(event: String, payload: Option<serde_json::Value>) {
-    match payload {
-        Some(value) => log::info!(target: "wt-layout", "fe {event} {value}"),
-        None => log::info!(target: "wt-layout", "fe {event}"),
+fn trace_app_log(
+    level: String,
+    target: String,
+    event: String,
+    payload: Option<serde_json::Value>,
+) {
+    let message = match payload {
+        Some(value) => format!("{event} {value}"),
+        None => event,
+    };
+    match level.to_ascii_lowercase().as_str() {
+        "error" => log::error!(target: target.as_str(), "{message}"),
+        "warn" => log::warn!(target: target.as_str(), "{message}"),
+        "debug" => log::debug!(target: target.as_str(), "{message}"),
+        "trace" => log::trace!(target: target.as_str(), "{message}"),
+        _ => log::info!(target: target.as_str(), "{message}"),
     }
 }
 
@@ -665,14 +682,14 @@ fn trace_window_layout_snapshot(window: tauri::WebviewWindow, event: String) {
 
 #[tauri::command]
 fn set_compact_window_mode(compact: bool) {
-    log::info!(target: "wt-layout", "set_compact_window_mode compact={compact}");
+    log::debug!(target: "overlay-rust-window", "set_compact_window_mode compact={compact}");
     COMPACT_WINDOW_MODE.store(compact, Ordering::Relaxed);
 }
 
 #[tauri::command]
 fn set_walkthrough_session_active(active: bool) {
     WALKTHROUGH_SESSION_ACTIVE.store(active, Ordering::Relaxed);
-    log::info!(target: "wt-layout", "set_walkthrough_session_active active={active}");
+    log::debug!(target: "overlay-rust-window", "set_walkthrough_session_active active={active}");
 }
 
 #[tauri::command]
@@ -681,8 +698,8 @@ fn cancel_pending_window_state_saves(state: State<'_, AppState>) {
         .window_state_save_sequence
         .fetch_add(1_000_000, Ordering::Relaxed)
         + 1_000_000;
-    log::info!(
-        target: "wt-layout",
+    log::debug!(
+        target: "overlay-rust-window",
         "cancel_pending_window_state_saves bumped seq to {bumped}"
     );
 }
@@ -706,8 +723,8 @@ fn persist_overlay_window_state(window: tauri::WebviewWindow) -> Result<(), Stri
 
 fn schedule_window_state_save(window: tauri::WebviewWindow, save_sequence: Arc<AtomicU64>) {
     let sequence = save_sequence.fetch_add(1, Ordering::Relaxed) + 1;
-    log::info!(
-        target: "wt-layout",
+    log::debug!(
+        target: "overlay-rust-window",
         "schedule_window_state_save queued seq={sequence} walkthrough_active={}",
         WALKTHROUGH_SESSION_ACTIVE.load(Ordering::Relaxed)
     );
@@ -716,21 +733,21 @@ fn schedule_window_state_save(window: tauri::WebviewWindow, save_sequence: Arc<A
         let latest = save_sequence.load(Ordering::Relaxed);
         let walkthrough = !should_persist_window_geometry();
         if latest != sequence {
-            log::info!(
-                target: "wt-layout",
+            log::debug!(
+                target: "overlay-rust-window",
                 "schedule_window_state_save skipped seq={sequence} latest={latest} (superseded)"
             );
             return;
         }
         if walkthrough {
-            log::info!(
-                target: "wt-layout",
+            log::debug!(
+                target: "overlay-rust-window",
                 "schedule_window_state_save skipped seq={sequence} (walkthrough active)"
             );
             return;
         }
-        log::info!(
-            target: "wt-layout",
+        log::debug!(
+            target: "overlay-rust-window",
             "schedule_window_state_save executing seq={sequence}"
         );
         window_state::log_layout_snapshot(
@@ -776,7 +793,7 @@ fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main_window(app),
             "quit" => {
-                log::info!(target: "app", "quit requested from tray");
+                log::info!(target: "overlay-rust-app", "quit requested from tray");
                 if let Some(window) = app.get_webview_window("main") {
                     if COMPACT_WINDOW_MODE.load(Ordering::Relaxed) {
                         persist_compact_ball_state(&window);
@@ -818,7 +835,7 @@ pub fn run_overlay() {
     }
 
     let hints = AreaHints::load().unwrap_or_else(|error| {
-        log::error!(target: "area_hints", "initial load failed: {error}");
+        log::error!(target: "overlay-rust-hints", "initial load failed: {error}");
         AreaHints::default()
     });
     let profiles = Arc::new(Mutex::new(ProfilesStore::empty_for_init()));
@@ -845,7 +862,7 @@ pub fn run_overlay() {
             set_walkthrough_session_active,
             cancel_pending_window_state_saves,
             persist_overlay_window_state,
-            trace_window_layout,
+            trace_app_log,
             trace_window_layout_snapshot,
             save_compact_session,
             clear_compact_session,
@@ -876,7 +893,7 @@ pub fn run_overlay() {
             get_process_stats,
         ])
         .setup(|app| {
-            log::info!(target: "app", "setup started");
+            log::info!(target: "overlay-rust-app", "setup started");
             let window = app.get_webview_window("main").expect("main window");
             apply_startup_window_state(&window);
             window_state::ensure_main_window_visible(&window);
@@ -909,7 +926,7 @@ pub fn run_overlay() {
                     .overlay_hotkey
                     .apply(app.handle(), &settings);
                 log::debug!(
-                    target: "overlay_hotkey",
+                    target: "overlay-rust-hotkey",
                     "startup apply registered={} enabled={}",
                     hotkey_status.registered,
                     hotkey_status.enabled
@@ -930,18 +947,18 @@ pub fn run_overlay() {
                             let mut profiles = state.profiles.lock().map_err(|e| e.to_string())?;
                             let migrated = profiles.migrate_legacy_settings_build_file(&legacy);
                             log::debug!(
-                                target: "profiles",
+                                target: "overlay-rust-profiles",
                                 "legacy settings.buildFile migration applied={migrated}"
                             );
                         }
                         settings.build_file.clear();
                         if let Err(error) = settings::save(&settings) {
                             log::warn!(
-                                target: "settings",
+                                target: "overlay-rust-settings",
                                 "failed to clear legacy settings.buildFile: {error}"
                             );
                         } else {
-                            log::info!(target: "settings", "cleared legacy settings.buildFile");
+                            log::info!(target: "overlay-rust-settings", "cleared legacy settings.buildFile");
                         }
                     }
                 }
@@ -953,7 +970,7 @@ pub fn run_overlay() {
                 let profiles = state.profiles.lock().map_err(|e| e.to_string())?;
                 let profiles_state = profiles.list_state();
                 log::info!(
-                    target: "profiles",
+                    target: "overlay-rust-profiles",
                     "loaded {} profile(s), active={}, activeBuildFile={}",
                     profiles_state.profiles.len(),
                     profiles_state.active_profile_name,
@@ -962,7 +979,7 @@ pub fn run_overlay() {
                 emit_profile_changed(app.handle(), &profiles);
             }
 
-            log::info!(target: "app", "setup complete");
+            log::info!(target: "overlay-rust-app", "setup complete");
             Ok(())
         })
         .run(tauri::generate_context!("tauri.conf.json"))
@@ -985,7 +1002,7 @@ pub fn run_bd_manager() {
 
     let build_files = load_build_files();
     log::info!(
-        target: "bd_manager",
+        target: "bd-rust-app",
         "startup data_dir={} build_files={}",
         paths::data_dir().display(),
         build_files.len()
@@ -996,6 +1013,7 @@ pub fn run_bd_manager() {
             build_watcher: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
+            trace_app_log,
             list_build_files,
             load_build_info,
             save_build_info,
@@ -1007,10 +1025,10 @@ pub fn run_bd_manager() {
         .setup(|app| {
             let state = app.state::<BdManagerState>();
             let mut slot = state.build_watcher.lock().map_err(|e| e.to_string())?;
-            log::info!(target: "build_watcher", "starting BD Manager build watcher");
+            log::info!(target: "bd-rust-watcher", "starting BD Manager build watcher");
             let watcher = BuildWatcher::start(app.handle().clone(), String::new())?;
             *slot = Some(watcher);
-            log::info!(target: "bd_manager", "setup complete");
+            log::info!(target: "bd-rust-app", "setup complete");
             Ok(())
         })
         .run(tauri::generate_context!("tauri.bd-manager.conf.json"))

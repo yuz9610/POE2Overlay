@@ -101,12 +101,12 @@ pub fn settings_file_exists() -> bool {
 pub fn load() -> Result<AppSettings, Box<dyn std::error::Error>> {
     let path = settings_path()?;
     if !path.is_file() {
-        log::info!(target: "settings", "no settings file, using defaults");
+        log::info!(target: "overlay-rust-settings", "no settings file, using defaults");
         return Ok(AppSettings::default());
     }
     let raw = fs::read_to_string(path)?;
     let settings = serde_json::from_str(&raw)?;
-    log::debug!(target: "settings", "loaded settings from disk");
+    log::debug!(target: "overlay-rust-settings", "loaded settings from disk");
     Ok(settings)
 }
 
@@ -114,21 +114,21 @@ pub fn save(settings: &AppSettings) -> Result<(), Box<dyn std::error::Error>> {
     let path = settings_path()?;
     let raw = format!("{}\n", serde_json::to_string_pretty(settings)?);
     fs::write(path, raw)?;
-    log::debug!(target: "settings", "saved settings");
+    log::debug!(target: "overlay-rust-settings", "saved settings");
     Ok(())
 }
 
 fn log_window_state_option(event: &str, state: Option<&WindowState>) {
     match state {
-        Some(state) => log::info!(
-            target: "wt-layout",
+        Some(state) => log::debug!(
+            target: "overlay-rust-window",
             "{event} x={} y={} w={} h={}",
             state.x,
             state.y,
             state.width,
             state.height
         ),
-        None => log::info!(target: "wt-layout", "{event} none"),
+        None => log::debug!(target: "overlay-rust-window", "{event} none"),
     }
 }
 
@@ -148,7 +148,7 @@ pub fn save_user_settings(mut settings: AppSettings) -> Result<(), Box<dyn std::
         settings.compact_ball_state = existing.compact_ball_state;
         settings.compact_overlay_anchor_offset = existing.compact_overlay_anchor_offset;
     } else {
-        log::info!(target: "wt-layout", "save_user_settings no existing settings file");
+        log::debug!(target: "overlay-rust-window", "save_user_settings no existing settings file");
     }
     save(&settings)
 }
@@ -173,8 +173,8 @@ pub fn clear_compact_session() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub fn save_window_state(window_state: WindowState) -> Result<(), Box<dyn std::error::Error>> {
-    log::info!(
-        target: "wt-layout",
+    log::debug!(
+        target: "overlay-rust-window",
         "save_window_state write x={} y={} w={} h={}",
         window_state.x,
         window_state.y,
@@ -196,10 +196,10 @@ pub fn detect_client_txt() -> Option<String> {
     ];
     for path in candidates {
         if PathBuf::from(path).is_file() {
-            log::debug!(target: "settings", "detected Client.txt at {path}");
+            log::debug!(target: "overlay-rust-settings", "detected Client.txt at {path}");
             return Some(path.to_string());
         }
     }
-    log::debug!(target: "settings", "Client.txt not found in default locations");
+    log::debug!(target: "overlay-rust-settings", "Client.txt not found in default locations");
     None
 }

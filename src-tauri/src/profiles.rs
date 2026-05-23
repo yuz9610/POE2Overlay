@@ -75,7 +75,7 @@ impl ProfilesStore {
             store.active_profile_name = store.profiles.keys().min().cloned().unwrap_or_default();
         }
         if let Err(error) = store.save() {
-            log::warn!(target: "profiles", "save after load failed: {error}");
+            log::warn!(target: "overlay-rust-profiles", "save after load failed: {error}");
         }
         store
     }
@@ -95,7 +95,7 @@ impl ProfilesStore {
     fn load_profile_files(&mut self) {
         let Ok(entries) = fs::read_dir(&self.profile_dir) else {
             log::warn!(
-                target: "profiles",
+                target: "overlay-rust-profiles",
                 "profile dir unreadable: {}",
                 self.profile_dir.display()
             );
@@ -122,7 +122,7 @@ impl ProfilesStore {
             }
         }
         log::debug!(
-            target: "profiles",
+            target: "overlay-rust-profiles",
             "loaded {loaded} profile file(s) from {}",
             self.profile_dir.display()
         );
@@ -180,7 +180,7 @@ impl ProfilesStore {
         }
         if self.active_profile_name.is_empty() {
             log::debug!(
-                target: "profiles",
+                target: "overlay-rust-profiles",
                 "skip settings.buildFile migration: no active profile (legacy={legacy})"
             );
             return false;
@@ -188,7 +188,7 @@ impl ProfilesStore {
 
         let Some(profile) = self.profiles.get_mut(&self.active_profile_name) else {
             log::warn!(
-                target: "profiles",
+                target: "overlay-rust-profiles",
                 "skip settings.buildFile migration: active profile missing (legacy={legacy})"
             );
             return false;
@@ -196,7 +196,7 @@ impl ProfilesStore {
 
         if !profile.build_file.trim().is_empty() {
             log::info!(
-                target: "profiles",
+                target: "overlay-rust-profiles",
                 "ignore legacy settings.buildFile={legacy}; active profile {} already has buildFile={}",
                 self.active_profile_name,
                 profile.build_file
@@ -206,12 +206,12 @@ impl ProfilesStore {
 
         profile.build_file = legacy.to_string();
         log::info!(
-            target: "profiles",
+            target: "overlay-rust-profiles",
             "migrated legacy settings.buildFile={legacy} to active profile {}",
             self.active_profile_name
         );
         if let Err(error) = self.save() {
-            log::warn!(target: "profiles", "save after buildFile migration failed: {error}");
+            log::warn!(target: "overlay-rust-profiles", "save after buildFile migration failed: {error}");
         }
         true
     }
@@ -229,7 +229,7 @@ impl ProfilesStore {
                 .ok_or_else(|| "目前 profile 不存在。".to_string())?;
             if profile.build_file == normalized {
                 log::debug!(
-                    target: "profiles",
+                    target: "overlay-rust-profiles",
                     "active profile buildFile unchanged: {}",
                     normalized
                 );
@@ -239,7 +239,7 @@ impl ProfilesStore {
         }
 
         log::info!(
-            target: "profiles",
+            target: "overlay-rust-profiles",
             "set active profile {} buildFile={normalized}",
             self.active_profile_name
         );
@@ -269,7 +269,7 @@ impl ProfilesStore {
 
     pub fn switch_profile(&mut self, name: &str) -> Result<(), String> {
         if !self.profiles.contains_key(name) {
-            log::warn!(target: "profiles", "switch failed, profile not found: {name}");
+            log::warn!(target: "overlay-rust-profiles", "switch failed, profile not found: {name}");
             return Err(format!("找不到角色 profile：{name}"));
         }
         self.active_profile_name = name.to_string();

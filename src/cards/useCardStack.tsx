@@ -11,6 +11,7 @@ import {
 import { onOverlayWindowResized } from "../api/tauri";
 import { isCompactModeActive } from "../app/compactWindowMode";
 import { scheduleOverlayLayout } from "../app/overlayWindowLayout/schedule";
+import { appLog } from "../shared/appLog";
 import type { GemReminderConfig } from "../reminders/types";
 import type { AreaEvent, BuildInfo, CharacterInfo } from "../types";
 import { shouldShowTransitionPanel } from "../utils/buildStage";
@@ -463,6 +464,7 @@ export function useCardStack({
   const toggleSmartResize = () => {
     setSmartResizeEnabled((enabled) => {
       const next = !enabled;
+      appLog.info("overlay-ui-cards", "smart-resize.toggle", { enabled: next });
       saveSmartResizeEnabled(next);
       if (next) {
         scheduleOverlayLayout({

@@ -1,10 +1,8 @@
-export function logOverlayWindowLayout(message: string, payload?: Record<string, unknown>) {
-  if (!import.meta.env.DEV) {
-    return;
-  }
-  if (payload) {
-    console.debug(`[wt-layout] ${message}`, payload);
-  } else {
-    console.debug(`[wt-layout] ${message}`);
-  }
+import { appLog } from "../../shared/appLog";
+
+export function logOverlayWindowLayout(
+  event: string,
+  payload?: Record<string, unknown>,
+) {
+  appLog.debug("overlay-ui-layout", event, payload);
 }
