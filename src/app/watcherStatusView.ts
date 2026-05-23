@@ -51,7 +51,7 @@ const DISPLAY_META: Record<
     label: "尚未設定 Client.txt",
     severity: "error",
     suggestedAction:
-      "使用自動偵測或手動選擇 Path of Exile 2 的 Client.txt。",
+      "使用自動偵測、瀏覽或手動填寫 Path of Exile 2 的 Client.txt 路徑。",
   },
   pathInvalid: {
     label: "Client.txt 路徑無效",
@@ -294,7 +294,7 @@ const HEALTH_META: Record<
   notConfigured: {
     level: "problem",
     label: "尚未設定 Client.txt",
-    suggestedAction: "使用自動偵測或手動選擇 Path of Exile 2 的 Client.txt。",
+    suggestedAction: "使用自動偵測、瀏覽或手動填寫 Path of Exile 2 的 Client.txt 路徑。",
     isActionRequired: true,
   },
   pathInvalid: {

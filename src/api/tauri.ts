@@ -180,6 +180,10 @@ export function detectClientTxt() {
   return invoke<string | null>("detect_client_txt");
 }
 
+export function pickClientTxtPath() {
+  return invoke<string | null>("pick_client_txt_path");
+}
+
 export function listBuildFiles() {
   return invoke<string[]>("list_build_files");
 }

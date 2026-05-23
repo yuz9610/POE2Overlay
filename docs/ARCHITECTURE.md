@@ -230,6 +230,7 @@ flowchart LR
 | `get_overlay_hotkey_status` / `reapply_overlay_hotkey` | 查詢 global 熱鍵註冊狀態；手動重試 register |
 | `load_character` / `list_profiles` / `switch_profile` / `set_active_profile_build_file` | 角色與 profile；`ProfilesState` 含 `activeBuildFile` |
 | `detect_client_txt` | 自動偵測 PoE2 日誌路徑 |
+| `pick_client_txt_path` | Overlay 設定：**瀏覽…** 原生選檔（`rfd`，`.txt`） |
 | `list_build_files` / `load_build_info` / `save_build_info` | BD 列表、讀取、寫回（`save_build_info` 主要供 BD Manager） |
 | `list_build_drafts` / `load_build_draft` / `save_build_draft` / `import_build_json` / `pick_and_import_build_json` | BD Manager：draft 列表／讀寫；**Import**（原生檔案選擇 → draft-1 校驗並寫入 `.drafts/` 後刪除來源檔；v2／v3 略過校驗 → `data/build/`） |
 | `load_areas_catalog_summary` / `load_gear_catalog` | BD Manager：areas 輔助；裝備槽位／底材／詞綴 catalog |

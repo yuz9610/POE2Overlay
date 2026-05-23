@@ -78,10 +78,7 @@ pub fn import_build_json_from_path(source_path: &Path) -> Result<ImportBuildResu
 }
 
 pub fn pick_and_import_build_json() -> Result<Option<ImportBuildResult>, String> {
-    let Some(source_path) = rfd::FileDialog::new()
-        .add_filter("JSON", &["json"])
-        .pick_file()
-    else {
+    let Some(source_path) = crate::file_dialog::pick_json_file() else {
         return Ok(None);
     };
     Ok(Some(import_build_json_from_path(&source_path)?))

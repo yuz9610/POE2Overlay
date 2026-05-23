@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { clampCompactAreaHintDurationMs } from "../app/overlayState";
-import { detectClientTxt } from "../api/tauri";
+import { detectClientTxt, pickClientTxtPath } from "../api/tauri";
 import type {
   ClientTxtHealthViewModel,
   WatcherStatusViewModel,
@@ -86,7 +86,20 @@ export function SettingsPanel({
         setDraft((d) => ({ ...d, clientTxtPath: path }));
         setDetectMsg(`已找到：${path}`);
       } else {
-        setDetectMsg("未找到 Client.txt，請手動選擇或填寫路徑。");
+        setDetectMsg("未找到 Client.txt，請使用瀏覽或手動填寫路徑。");
+      }
+    } catch (e) {
+      setDetectMsg(String(e));
+    }
+  };
+
+  const browsePath = async () => {
+    setDetectMsg(null);
+    try {
+      const path = await pickClientTxtPath();
+      if (path) {
+        setDraft((d) => ({ ...d, clientTxtPath: path }));
+        setDetectMsg(`已選擇：${path}`);
       }
     } catch (e) {
       setDetectMsg(String(e));
@@ -200,7 +213,10 @@ export function SettingsPanel({
           />
         </label>
         <div className="row">
-          <button type="button" onClick={detectPath}>
+          <button type="button" onClick={() => void browsePath()}>
+            瀏覽…
+          </button>
+          <button type="button" onClick={() => void detectPath()}>
             自動偵測
           </button>
         </div>

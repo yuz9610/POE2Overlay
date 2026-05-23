@@ -6,6 +6,7 @@ mod build_draft;
 mod build_watcher;
 mod client_log;
 mod collection_tasks;
+mod file_dialog;
 mod flask_reminders;
 mod gem_data;
 mod gem_reminders;
@@ -280,6 +281,11 @@ fn set_active_profile_build_file(
 #[tauri::command]
 fn detect_client_txt() -> Option<String> {
     settings::detect_client_txt()
+}
+
+#[tauri::command]
+fn pick_client_txt_path() -> Result<Option<String>, String> {
+    Ok(file_dialog::pick_client_txt_file().map(|path| path.to_string_lossy().into_owned()))
 }
 
 #[tauri::command]
@@ -902,6 +908,7 @@ pub fn run_overlay() {
             switch_profile,
             set_active_profile_build_file,
             detect_client_txt,
+            pick_client_txt_path,
             list_build_files,
             load_build_info,
             load_flask_reminders,
