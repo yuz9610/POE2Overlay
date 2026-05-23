@@ -1,7 +1,11 @@
 import { useState, useEffect } from "react";
 import BuildDetailView from "./BuildDetailView";
+import BuildDraftDetailView from "./BuildDraftDetailView";
 import BuildListView from "./BuildListView";
-import { useBuildList } from "./useBuildList";
+import {
+  useBuildList,
+  type BuildListSelection,
+} from "./useBuildList";
 import { appLog } from "../src/shared/appLog";
 
 type ManagerView = "list" | "detail";
@@ -13,18 +17,21 @@ export default function App() {
 
   const { items, listError, loading, reload } = useBuildList();
   const [view, setView] = useState<ManagerView>("list");
-  const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
+  const [selection, setSelection] = useState<BuildListSelection | null>(null);
 
-  const openDetail = (fileName: string) => {
-    appLog.info("bd-ui-app", "view.detail", { file: fileName });
-    setSelectedFileName(fileName);
+  const openDetail = (next: BuildListSelection) => {
+    appLog.info("bd-ui-app", "view.detail", {
+      file: next.fileName,
+      kind: next.kind,
+    });
+    setSelection(next);
     setView("detail");
   };
 
   const backToList = () => {
     appLog.info("bd-ui-app", "view.list");
     setView("list");
-    setSelectedFileName(null);
+    setSelection(null);
   };
 
   return (
@@ -32,8 +39,8 @@ export default function App() {
       <header className="bd-manager-header">
         <h1>PoE2 BD Manager</h1>
         <p className="bd-manager-subtitle">
-          瀏覽與編輯 <code>data/build/</code> 中的 build JSON。角色使用哪份 BD 請在 Overlay
-          設定頁的 Profile 區選擇。
+          瀏覽與編輯 build JSON。**Import** 可匯入 AI draft（draft-1）或 published（v2／v3）。
+          Overlay 仍只讀 <code>data/build/</code> 中的 published build。
         </p>
       </header>
       <main className="bd-manager-main">
@@ -44,10 +51,17 @@ export default function App() {
             loading={loading}
             onReload={reload}
             onSelect={openDetail}
+            onImported={openDetail}
           />
-        ) : selectedFileName ? (
+        ) : selection?.kind === "draft" ? (
+          <BuildDraftDetailView
+            fileName={selection.fileName}
+            onBack={backToList}
+            onSaved={reload}
+          />
+        ) : selection ? (
           <BuildDetailView
-            fileName={selectedFileName}
+            fileName={selection.fileName}
             onBack={backToList}
             onSaved={reload}
           />

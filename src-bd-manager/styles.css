@@ -54,6 +54,11 @@ body,
   color: #f28b82;
 }
 
+.bd-build-list-import-success {
+  color: #81c995;
+  margin: 0 0 8px;
+}
+
 .bd-disk-updated {
   border: 1px solid rgba(138, 180, 248, 0.45);
   border-radius: 8px;
@@ -226,6 +231,52 @@ body,
 .bd-build-badge--error {
   background: rgba(242, 139, 130, 0.18);
   color: #f28b82;
+}
+
+.bd-build-badge--draft {
+  background: rgba(251, 188, 4, 0.18);
+  color: #fdd663;
+}
+
+.bd-build-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bd-draft-skill-links {
+  margin-top: 16px;
+}
+
+.bd-detail-section-title-row {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.bd-detail-section-title-row h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.bd-draft-skill-link-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bd-draft-skill-link-text {
+  flex: 1 1 280px;
+  min-width: 200px;
+}
+
+.bd-save-success {
+  color: #81c995;
+  margin-bottom: 12px;
 }
 
 .bd-build-row--clickable {

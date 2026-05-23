@@ -1,0 +1,539 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+use serde_json::{json, Map, Value};
+
+use crate::paths;
+
+pub const DRAFT_SCHEMA_VERSION: &str = "draft-1";
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportBuildResult {
+    pub kind: String,
+    pub file_name: String,
+    pub saved_path: String,
+}
+
+pub fn list_build_draft_files() -> Vec<String> {
+    let Some(dir) = paths::build_drafts_dir() else {
+        return Vec::new();
+    };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut files: Vec<String> = entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let path = entry.path();
+            if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
+                return None;
+            }
+            path.file_name()?.to_str().map(ToString::to_string)
+        })
+        .collect();
+    files.sort();
+    files
+}
+
+pub fn load_build_draft(build_file: &str) -> Result<Value, String> {
+    let normalized = build_file.trim();
+    if normalized.is_empty() {
+        return Err("build file name is required".to_string());
+    }
+    let path = paths::build_draft_file(normalized)
+        .ok_or_else(|| format!("draft json not found: {build_file}"))?;
+    let raw = fs::read_to_string(&path).map_err(|error| error.to_string())?;
+    serde_json::from_str(&raw).map_err(|error| error.to_string())
+}
+
+pub fn save_build_draft(build_file: &str, draft: &Value) -> Result<(), String> {
+    let normalized = build_file.trim();
+    if normalized.is_empty() {
+        return Err("build file name is required".to_string());
+    }
+    validate_draft_document(draft)?;
+    let path = paths::build_draft_file(normalized)
+        .ok_or_else(|| format!("invalid draft file: {normalized}"))?;
+    log::info!(
+        target: "bd-rust-build",
+        "save_build_draft file={normalized}"
+    );
+    write_pretty_json(&path, draft)
+}
+
+pub fn import_build_json(raw: &str) -> Result<ImportBuildResult, String> {
+    import_build_json_inner(raw, None)
+}
+
+pub fn import_build_json_from_path(source_path: &Path) -> Result<ImportBuildResult, String> {
+    let raw = fs::read_to_string(source_path).map_err(|error| {
+        format!(
+            "failed to read {}: {error}",
+            source_path.display()
+        )
+    })?;
+    import_build_json_inner(&raw, Some(source_path))
+}
+
+pub fn pick_and_import_build_json() -> Result<Option<ImportBuildResult>, String> {
+    let Some(source_path) = rfd::FileDialog::new()
+        .add_filter("JSON", &["json"])
+        .pick_file()
+    else {
+        return Ok(None);
+    };
+    Ok(Some(import_build_json_from_path(&source_path)?))
+}
+
+fn import_build_json_inner(
+    raw: &str,
+    source_path: Option<&Path>,
+) -> Result<ImportBuildResult, String> {
+    let trimmed = raw.trim().trim_start_matches('\u{feff}');
+    let mut value: Value =
+        serde_json::from_str(trimmed).map_err(|error| format!("invalid JSON: {error}"))?;
+
+    match schema_version_kind(&value) {
+        SchemaVersionKind::Draft => {
+            normalize_draft_document(&mut value)?;
+            validate_draft_document(&value)?;
+            let id = required_non_empty_string(&value, "id")?;
+            let file_name = build_file_name_from_id(&id)?;
+            paths::ensure_build_drafts_dir()?;
+            let path = paths::build_draft_file(&file_name)
+                .ok_or_else(|| format!("invalid draft path for id: {id}"))?;
+            write_pretty_json(&path, &value)?;
+            maybe_remove_import_source(source_path, &path)?;
+            Ok(build_import_result("draft", file_name, path))
+        }
+        SchemaVersionKind::Published(version) => {
+            let id = required_non_empty_string(&value, "id")?;
+            let file_name = build_file_name_from_id(&id)?;
+            let path = paths::build_file_path(&file_name)
+                .ok_or_else(|| format!("invalid build path for id: {id}"))?;
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+            }
+            log::info!(
+                target: "bd-rust-build",
+                "import_build_json published schemaVersion={version} file={file_name}"
+            );
+            write_pretty_json(&path, &value)?;
+            Ok(build_import_result("published", file_name, path))
+        }
+        SchemaVersionKind::Unsupported => Err(
+            "unsupported or missing schemaVersion (expected \"draft-1\", 2, or 3)".to_string(),
+        ),
+    }
+}
+
+fn build_import_result(kind: &str, file_name: String, path: PathBuf) -> ImportBuildResult {
+    ImportBuildResult {
+        kind: kind.to_string(),
+        file_name,
+        saved_path: format!("data/build{}", path_display_suffix(&path)),
+    }
+}
+
+fn path_display_suffix(path: &Path) -> String {
+    let normalized = path.to_string_lossy().replace('\\', "/");
+    if let Some(index) = normalized.find("/data/build") {
+        return normalized[index + "/data/build".len()..].to_string();
+    }
+    if let Some(index) = normalized.find("data/build") {
+        return normalized[index + "data/build".len()..].to_string();
+    }
+    format!("/{}", normalized)
+}
+
+fn maybe_remove_import_source(source_path: Option<&Path>, target_path: &Path) -> Result<(), String> {
+    let Some(source_path) = source_path else {
+        return Ok(());
+    };
+    if paths_are_same_file(source_path, target_path) {
+        return Ok(());
+    }
+    if let Some(drafts_dir) = paths::build_drafts_dir() {
+        if source_path.starts_with(&drafts_dir) {
+            return Ok(());
+        }
+    }
+    fs::remove_file(source_path).map_err(|error| {
+        format!(
+            "saved to {} but failed to remove source {}: {error}",
+            target_path.display(),
+            source_path.display()
+        )
+    })?;
+    log::info!(
+        target: "bd-rust-build",
+        "import moved {} -> {}",
+        source_path.display(),
+        target_path.display()
+    );
+    Ok(())
+}
+
+fn paths_are_same_file(left: &Path, right: &Path) -> bool {
+    match (fs::canonicalize(left), fs::canonicalize(right)) {
+        (Ok(left), Ok(right)) => left == right,
+        _ => left == right,
+    }
+}
+
+fn normalize_draft_document(value: &mut Value) -> Result<(), String> {
+    let obj = value
+        .as_object_mut()
+        .ok_or_else(|| "draft must be a JSON object".to_string())?;
+    obj.insert(
+        "schemaVersion".to_string(),
+        Value::String(DRAFT_SCHEMA_VERSION.to_string()),
+    );
+
+    ensure_string_field(obj, "id", "");
+    ensure_string_field(obj, "name", "");
+    ensure_string_field(obj, "gameVersion", "");
+    ensure_string_field(obj, "language", "zh-TW");
+    ensure_string_field(obj, "overview", "");
+    ensure_array_field(obj, "tags");
+    ensure_array_field(obj, "extraHints");
+
+    let source = ensure_object_field(obj, "source");
+    for key in ["site", "author", "url", "updatedAt"] {
+        ensure_string_field(source, key, "");
+    }
+
+    let character = ensure_object_field(obj, "character");
+    ensure_string_array_field(character, "classes");
+    ensure_string_array_field(character, "ascendancies");
+
+    let draft = ensure_object_field(obj, "draft");
+    ensure_string_field(draft, "createdAt", "");
+    ensure_string_field(draft, "promptVersion", "1");
+    ensure_string_field(draft, "status", "raw");
+    ensure_string_field(draft, "notes", "");
+
+    let stages = obj
+        .get_mut("stages")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| "stages must be an array".to_string())?;
+    for stage in stages {
+        normalize_draft_stage(stage)?;
+    }
+
+    Ok(())
+}
+
+fn normalize_draft_stage(stage: &mut Value) -> Result<(), String> {
+    let stage_obj = stage
+        .as_object_mut()
+        .ok_or_else(|| "stage must be an object".to_string())?;
+    ensure_string_field(stage_obj, "id", "");
+    ensure_string_field(stage_obj, "label", "");
+    if !stage_obj.contains_key("levelRange") {
+        stage_obj.insert("levelRange".to_string(), json!([1, 1]));
+    }
+    ensure_string_array_field(stage_obj, "mainSkills");
+    ensure_string_array_field(stage_obj, "passives");
+    ensure_string_array_field(stage_obj, "transition");
+    ensure_string_array_field(stage_obj, "notes");
+    if !stage_obj.contains_key("gear") {
+        stage_obj.insert("gear".to_string(), json!([]));
+    }
+
+    let skill_links = stage_obj
+        .entry("skillLinks".to_string())
+        .or_insert_with(|| Value::Array(Vec::new()));
+    let Some(links) = skill_links.as_array_mut() else {
+        *skill_links = Value::Array(Vec::new());
+        return Ok(());
+    };
+    for link in links.iter_mut() {
+        if link.is_string() {
+            let text = link.as_str().unwrap_or_default().to_string();
+            *link = json!({ "text": text });
+        }
+    }
+
+    Ok(())
+}
+
+fn ensure_object_field<'a>(
+    parent: &'a mut Map<String, Value>,
+    key: &str,
+) -> &'a mut Map<String, Value> {
+    if !parent.get(key).is_some_and(Value::is_object) {
+        parent.insert(key.to_string(), Value::Object(Map::new()));
+    }
+    parent
+        .get_mut(key)
+        .and_then(Value::as_object_mut)
+        .expect("object field")
+}
+
+fn ensure_string_field(obj: &mut Map<String, Value>, key: &str, default: &str) {
+    match obj.get(key) {
+        Some(Value::String(_)) => {}
+        _ => {
+            obj.insert(key.to_string(), Value::String(default.to_string()));
+        }
+    }
+}
+
+fn ensure_array_field(obj: &mut Map<String, Value>, key: &str) {
+    if !obj.get(key).is_some_and(Value::is_array) {
+        obj.insert(key.to_string(), Value::Array(Vec::new()));
+    }
+}
+
+fn ensure_string_array_field(obj: &mut Map<String, Value>, key: &str) {
+    if !obj.get(key).is_some_and(Value::is_array) {
+        obj.insert(key.to_string(), Value::Array(Vec::new()));
+    }
+}
+
+enum SchemaVersionKind {
+    Draft,
+    Published(u64),
+    Unsupported,
+}
+
+fn schema_version_kind(value: &Value) -> SchemaVersionKind {
+    let Some(schema) = value.get("schemaVersion") else {
+        return SchemaVersionKind::Unsupported;
+    };
+    if let Some(text) = schema.as_str() {
+        if text == DRAFT_SCHEMA_VERSION {
+            return SchemaVersionKind::Draft;
+        }
+        return SchemaVersionKind::Unsupported;
+    }
+    if let Some(number) = schema.as_u64() {
+        if number == 2 || number == 3 {
+            return SchemaVersionKind::Published(number);
+        }
+    }
+    SchemaVersionKind::Unsupported
+}
+
+pub fn validate_draft_document(value: &Value) -> Result<(), String> {
+    let label = value
+        .get("id")
+        .and_then(Value::as_str)
+        .unwrap_or("draft");
+
+    if value.get("schemaVersion").and_then(Value::as_str) != Some(DRAFT_SCHEMA_VERSION) {
+        return Err(format!("{label}: schemaVersion must be \"{DRAFT_SCHEMA_VERSION}\""));
+    }
+
+    assert_string_field(value, "id", label, false)?;
+    assert_string_field(value, "name", label, false)?;
+    assert_string_field(value, "gameVersion", label, true)?;
+    assert_string_field(value, "language", label, false)?;
+    let language = value
+        .get("language")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if !matches!(language, "zh-CN" | "zh-TW" | "en" | "mixed") {
+        return Err(format!(
+            "{label}: language must be zh-CN, zh-TW, en, or mixed"
+        ));
+    }
+
+    let source = value
+        .get("source")
+        .and_then(Value::as_object)
+        .ok_or_else(|| format!("{label}: \"source\" must be an object"))?;
+    for key in ["site", "author", "url", "updatedAt"] {
+        assert_string_field(source, key, label, true)?;
+    }
+
+    let character = value
+        .get("character")
+        .and_then(Value::as_object)
+        .ok_or_else(|| format!("{label}: \"character\" must be an object"))?;
+    assert_string_array(character.get("classes"), label, "character.classes")?;
+    assert_string_array(
+        character.get("ascendancies"),
+        label,
+        "character.ascendancies",
+    )?;
+
+    if !value.get("tags").is_some_and(Value::is_array) {
+        return Err(format!("{label}: \"tags\" must be an array"));
+    }
+    assert_string_field(value, "overview", label, true)?;
+
+    let draft = value
+        .get("draft")
+        .and_then(Value::as_object)
+        .ok_or_else(|| format!("{label}: \"draft\" must be an object"))?;
+    assert_string_field(draft, "createdAt", label, false)?;
+    assert_string_field(draft, "promptVersion", label, false)?;
+    assert_string_field(draft, "status", label, false)?;
+    assert_string_field(draft, "notes", label, true)?;
+
+    let stages = value
+        .get("stages")
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("{label}: \"stages\" must be an array"))?;
+    if stages.is_empty() {
+        return Err(format!("{label}: \"stages\" must not be empty"));
+    }
+    for (index, stage) in stages.iter().enumerate() {
+        validate_draft_stage(stage, label, index)?;
+    }
+
+    if !value.get("extraHints").is_some_and(Value::is_array) {
+        return Err(format!("{label}: \"extraHints\" must be an array"));
+    }
+
+    Ok(())
+}
+
+fn validate_draft_stage(stage: &Value, file_label: &str, stage_index: usize) -> Result<(), String> {
+    let label = format!("{file_label} stage[{stage_index}]");
+    let stage_obj = stage
+        .as_object()
+        .ok_or_else(|| format!("{label}: must be an object"))?;
+
+    assert_string_field(stage_obj, "id", &label, false)?;
+    assert_string_field(stage_obj, "label", &label, false)?;
+
+    let level_range = stage_obj
+        .get("levelRange")
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("{label}: \"levelRange\" must be [min, max]"))?;
+    if level_range.len() != 2 {
+        return Err(format!("{label}: \"levelRange\" must be [min, max]"));
+    }
+
+    let skill_links = stage_obj
+        .get("skillLinks")
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("{label}: \"skillLinks\" must be an array"))?;
+    for (link_index, link) in skill_links.iter().enumerate() {
+        let link_obj = link
+            .as_object()
+            .ok_or_else(|| format!("{label} skillLinks[{link_index}] must be an object"))?;
+        assert_string_field(link_obj, "text", &label, false)?;
+        if let Some(weapon_set) = link_obj.get("weaponSet") {
+            let weapon_set = weapon_set
+                .as_str()
+                .ok_or_else(|| format!("{label} skillLinks[{link_index}]: invalid weaponSet"))?;
+            if weapon_set != "set1" && weapon_set != "set2" {
+                return Err(format!(
+                    "{label} skillLinks[{link_index}]: invalid weaponSet"
+                ));
+            }
+        }
+    }
+
+    assert_string_array(stage_obj.get("mainSkills"), &label, "mainSkills")?;
+
+    let gear = stage_obj
+        .get("gear")
+        .and_then(Value::as_array)
+        .ok_or_else(|| format!("{label}: \"gear\" must be an array"))?;
+    if stage_obj
+        .get("gearSameAsPrevious")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+        && !gear.is_empty()
+    {
+        return Err(format!("{label}: gearSameAsPrevious requires gear: []"));
+    }
+
+    assert_string_array(stage_obj.get("passives"), &label, "passives")?;
+    assert_string_array(stage_obj.get("transition"), &label, "transition")?;
+    assert_string_array(stage_obj.get("notes"), &label, "notes")?;
+
+    Ok(())
+}
+
+fn assert_string_field(
+    value: &impl serde::Serialize,
+    key: &str,
+    label: &str,
+    allow_empty: bool,
+) -> Result<(), String> {
+    let obj = serde_json::to_value(value)
+        .ok()
+        .and_then(|v| v.as_object().cloned())
+        .ok_or_else(|| format!("{label}: invalid object"))?;
+    let Some(field) = obj.get(key) else {
+        return Err(format!("{label}: missing \"{key}\""));
+    };
+    let Some(text) = field.as_str() else {
+        return Err(format!("{label}: \"{key}\" must be a string"));
+    };
+    if !allow_empty && text.trim().is_empty() {
+        return Err(format!("{label}: \"{key}\" must not be empty"));
+    }
+    Ok(())
+}
+
+fn assert_string_array(
+    value: Option<&Value>,
+    label: &str,
+    field_name: &str,
+) -> Result<(), String> {
+    let Some(array) = value.and_then(Value::as_array) else {
+        return Err(format!("{label}: \"{field_name}\" must be an array"));
+    };
+    for entry in array {
+        if !entry.is_string() {
+            return Err(format!("{label}: \"{field_name}\" entries must be strings"));
+        }
+    }
+    Ok(())
+}
+
+fn required_non_empty_string(value: &Value, key: &str) -> Result<String, String> {
+    let text = value
+        .get(key)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .ok_or_else(|| format!("missing or empty \"{key}\""))?;
+    Ok(text.to_string())
+}
+
+fn build_file_name_from_id(id: &str) -> Result<String, String> {
+    if id.contains('/') || id.contains('\\') || id.contains("..") {
+        return Err(format!("invalid id for file name: {id}"));
+    }
+    Ok(format!("{id}.json"))
+}
+
+fn write_pretty_json(path: &std::path::Path, value: &Value) -> Result<(), String> {
+    let raw = format!(
+        "{}\n",
+        serde_json::to_string_pretty(value).map_err(|error| error.to_string())?
+    );
+    fs::write(path, raw.as_bytes()).map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn schema_version_kind_detects_draft_and_published() {
+        assert!(matches!(
+            schema_version_kind(&json!({"schemaVersion":"draft-1"})),
+            SchemaVersionKind::Draft
+        ));
+        assert!(matches!(
+            schema_version_kind(&json!({"schemaVersion":2})),
+            SchemaVersionKind::Published(2)
+        ));
+        assert!(matches!(
+            schema_version_kind(&json!({"schemaVersion":3})),
+            SchemaVersionKind::Published(3)
+        ));
+    }
+}

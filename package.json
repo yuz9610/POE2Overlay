@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build .",
     "check:encoding": "node scripts/check_text_conventions.mjs",
     "check:build-schema": "node scripts/check_build_schema.mjs",
+    "check:build-draft-schema": "node scripts/check_build_draft_schema.mjs",
     "format:text": "node scripts/format_text_conventions.mjs",
     "format:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml",
     "format": "npm run format:text && npm run format:rust",

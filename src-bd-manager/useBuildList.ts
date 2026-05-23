@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  listBuildDrafts,
   listBuildFiles,
+  loadBuildDraft,
   loadBuildInfo,
   onBuildFilesChanged,
 } from "../src/api/tauri";
-import type { BuildInfo } from "../src/types";
+import type { BuildDraft, BuildInfo, BuildManagerKind } from "../src/types";
 import { appLog } from "../src/shared/appLog";
 
 /** Overlay 引導專用；與 `onboardingSampleData.ts` 的 `ONBOARDING_SAMPLE_BUILD_FILE` 一致。 */
@@ -16,8 +18,10 @@ export type BuildListItemStatus = "loading" | "ok" | "error";
 
 export interface BuildListItem {
   fileName: string;
+  kind: BuildManagerKind;
   status: BuildListItemStatus;
   info?: BuildInfo;
+  draft?: BuildDraft;
   errorMessage?: string;
 }
 
@@ -33,33 +37,52 @@ function isListedBuildFile(fileName: string): boolean {
   return !EXCLUDED_BUILD_FILES.has(fileName);
 }
 
-async function loadBuildListItems(fileNames: string[]): Promise<BuildListItem[]> {
-  return Promise.all(
-    fileNames.map(async (fileName) => {
-      try {
-        const info = await loadBuildInfo(fileName);
-        if (!info) {
-          return {
-            fileName,
-            status: "error" as const,
-            errorMessage: "找不到 build 內容",
-          };
-        }
-        return {
-          fileName,
-          status: "ok" as const,
-          info,
-        };
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : String(err);
-        return {
-          fileName,
-          status: "error" as const,
-          errorMessage: message,
-        };
-      }
-    }),
-  );
+async function loadPublishedItem(fileName: string): Promise<BuildListItem> {
+  try {
+    const info = await loadBuildInfo(fileName);
+    if (!info) {
+      return {
+        fileName,
+        kind: "published",
+        status: "error",
+        errorMessage: "找不到 build 內容",
+      };
+    }
+    return {
+      fileName,
+      kind: "published",
+      status: "ok",
+      info,
+    };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      fileName,
+      kind: "published",
+      status: "error",
+      errorMessage: message,
+    };
+  }
+}
+
+async function loadDraftItem(fileName: string): Promise<BuildListItem> {
+  try {
+    const draft = await loadBuildDraft(fileName);
+    return {
+      fileName,
+      kind: "draft",
+      status: "ok",
+      draft,
+    };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      fileName,
+      kind: "draft",
+      status: "error",
+      errorMessage: message,
+    };
+  }
 }
 
 export function useBuildList(): BuildListState {
@@ -110,28 +133,40 @@ export function useBuildList(): BuildListState {
       setListError(null);
 
       try {
-        const files = (await listBuildFiles()).filter(isListedBuildFile);
+        const [publishedFiles, draftFiles] = await Promise.all([
+          listBuildFiles(),
+          listBuildDrafts(),
+        ]);
         if (cancelled) {
           return;
         }
 
-        if (files.length === 0) {
-          setItems([]);
-          appLog.info("bd-ui-list", "loaded", { count: 0 });
-          return;
-        }
-
-        const pendingItems: BuildListItem[] = files.map((fileName) => ({
-          fileName,
-          status: "loading",
-        }));
+        const publishedNames = publishedFiles.filter(isListedBuildFile);
+        const pendingItems: BuildListItem[] = [
+          ...draftFiles.map((fileName) => ({
+            fileName,
+            kind: "draft" as const,
+            status: "loading" as const,
+          })),
+          ...publishedNames.map((fileName) => ({
+            fileName,
+            kind: "published" as const,
+            status: "loading" as const,
+          })),
+        ];
         setItems(pendingItems);
 
-        const loadedItems = await loadBuildListItems(files);
+        const [draftItems, publishedItems] = await Promise.all([
+          Promise.all(draftFiles.map((fileName) => loadDraftItem(fileName))),
+          Promise.all(publishedNames.map((fileName) => loadPublishedItem(fileName))),
+        ]);
+
         if (!cancelled) {
+          const loadedItems = [...draftItems, ...publishedItems];
           setItems(loadedItems);
           appLog.info("bd-ui-list", "loaded", {
-            count: loadedItems.length,
+            drafts: draftItems.length,
+            published: publishedItems.length,
             errors: loadedItems.filter((item) => item.status === "error").length,
           });
         }
@@ -159,4 +194,9 @@ export function useBuildList(): BuildListState {
   const isEmpty = !loading && !listError && items.length === 0;
 
   return { items, listError, loading, isEmpty, reload };
+}
+
+export interface BuildListSelection {
+  fileName: string;
+  kind: BuildManagerKind;
 }

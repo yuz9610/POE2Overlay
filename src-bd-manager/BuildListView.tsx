@@ -1,33 +1,37 @@
-import type { BuildListItem } from "./useBuildList";
+import { useState } from "react";
+import { pickAndImportBuildJson } from "../src/api/tauri";
+import type { BuildListItem, BuildListSelection } from "./useBuildList";
 import { BUILD_STATE_LABELS } from "./buildStateLabels";
+import { appLog } from "../src/shared/appLog";
 
 interface BuildListViewProps {
   items: BuildListItem[];
   listError: string | null;
   loading: boolean;
   onReload: () => void;
-  onSelect: (fileName: string) => void;
+  onSelect: (selection: BuildListSelection) => void;
+  onImported?: (selection: BuildListSelection) => void;
 }
 
 function formatCharacter(item: BuildListItem): string {
-  if (item.status !== "ok" || !item.info?.character) {
+  const character =
+    item.kind === "published" ? item.info?.character : item.draft?.character;
+  if (item.status !== "ok" || !character) {
     return "—";
   }
 
-  const parts = [
-    ...item.info.character.classes,
-    ...item.info.character.ascendancies,
-  ].filter(Boolean);
-
+  const parts = [...character.classes, ...character.ascendancies].filter(Boolean);
   return parts.length > 0 ? parts.join(" / ") : "—";
 }
 
 function formatSource(item: BuildListItem): string {
-  if (item.status !== "ok" || !item.info?.source) {
+  const source =
+    item.kind === "published" ? item.info?.source : item.draft?.source;
+  if (item.status !== "ok" || !source) {
     return "—";
   }
 
-  const { site, author } = item.info.source;
+  const { site, author } = source;
   if (site && author) {
     return `${site} · ${author}`;
   }
@@ -35,12 +39,41 @@ function formatSource(item: BuildListItem): string {
 }
 
 function formatMeta(item: BuildListItem): string {
-  if (item.status !== "ok" || !item.info) {
+  if (item.status !== "ok") {
     return "—";
   }
 
-  const parts = [item.info.language, item.info.gameVersion].filter(Boolean);
-  return parts.length > 0 ? parts.join(" · ") : "—";
+  if (item.kind === "published" && item.info) {
+    const parts = [item.info.language, item.info.gameVersion].filter(Boolean);
+    return parts.length > 0 ? parts.join(" · ") : "—";
+  }
+
+  if (item.kind === "draft" && item.draft) {
+    const parts = [item.draft.language, item.draft.gameVersion].filter(Boolean);
+    return parts.length > 0 ? parts.join(" · ") : "—";
+  }
+
+  return "—";
+}
+
+function displayName(item: BuildListItem): string {
+  if (item.status !== "ok") {
+    return "—";
+  }
+  if (item.kind === "published") {
+    return item.info?.name ?? "—";
+  }
+  return item.draft?.name ?? "—";
+}
+
+function displayTags(item: BuildListItem): string[] {
+  if (item.status !== "ok") {
+    return [];
+  }
+  if (item.kind === "published") {
+    return item.info?.tags ?? [];
+  }
+  return item.draft?.tags ?? [];
 }
 
 export default function BuildListView({
@@ -49,9 +82,43 @@ export default function BuildListView({
   loading,
   onReload,
   onSelect,
+  onImported,
 }: BuildListViewProps) {
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importSuccess, setImportSuccess] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
   const hasItems = items.length > 0;
   const showEmpty = !loading && !listError && !hasItems;
+
+  const handleImport = async () => {
+    setImporting(true);
+    setImportError(null);
+    setImportSuccess(null);
+    try {
+      const result = await pickAndImportBuildJson();
+      if (!result) {
+        return;
+      }
+      appLog.info("bd-ui-list", "import.ok", {
+        kind: result.kind,
+        file: result.fileName,
+        savedPath: result.savedPath,
+      });
+      setImportSuccess(
+        result.kind === "draft"
+          ? `已匯入 draft，儲存至 ${result.savedPath}`
+          : `已匯入 published build，儲存至 ${result.savedPath}`,
+      );
+      onReload();
+      onImported?.({ fileName: result.fileName, kind: result.kind });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      setImportError(message);
+      appLog.warn("bd-ui-list", "import.failed", { error: message });
+    } finally {
+      setImporting(false);
+    }
+  };
 
   return (
     <section className="bd-build-list-section">
@@ -65,16 +132,30 @@ export default function BuildListView({
                 ? BUILD_STATE_LABELS.noBuildsInData
                 : `共 ${items.length} 個 build`}
         </p>
-        <button
-          type="button"
-          className="bd-build-list-reload"
-          onClick={onReload}
-          disabled={loading}
-        >
-          重新整理
-        </button>
+        <div className="bd-build-list-actions">
+          <button
+            type="button"
+            className="bd-btn-primary"
+            disabled={loading || importing}
+            onClick={() => void handleImport()}
+          >
+            {importing ? "匯入中…" : "Import"}
+          </button>
+          <button
+            type="button"
+            className="bd-build-list-reload"
+            onClick={onReload}
+            disabled={loading || importing}
+          >
+            重新整理
+          </button>
+        </div>
       </div>
 
+      {importSuccess && (
+        <p className="bd-build-list-import-success">{importSuccess}</p>
+      )}
+      {importError && <p className="bd-manager-error">{importError}</p>}
       {listError && <p className="bd-manager-error">{listError}</p>}
 
       {showEmpty && (
@@ -82,10 +163,7 @@ export default function BuildListView({
           <p>
             <strong>{BUILD_STATE_LABELS.noBuildsInData}</strong>
           </p>
-          <p>
-            <code>data/build/</code> 目錄中尚無 build JSON，或僅有示範用檔案。
-          </p>
-          <p>新增 build 檔案後按「重新整理」即可在此瀏覽。</p>
+          <p>點 Import 匯入 AI 產出的 draft JSON，或將 published build 放入目錄後重新整理。</p>
         </div>
       )}
 
@@ -94,6 +172,7 @@ export default function BuildListView({
           <table className="bd-build-list">
             <thead>
               <tr>
+                <th>類型</th>
                 <th>名稱</th>
                 <th>檔名</th>
                 <th>職業</th>
@@ -106,36 +185,45 @@ export default function BuildListView({
             <tbody>
               {items.map((item) => (
                 <tr
-                  key={item.fileName}
+                  key={`${item.kind}-${item.fileName}`}
                   className={[
                     item.status === "error" ? "bd-build-row--error" : undefined,
                     "bd-build-row--clickable",
                   ]
                     .filter(Boolean)
                     .join(" ")}
-                  onClick={() => onSelect(item.fileName)}
+                  onClick={() =>
+                    onSelect({ fileName: item.fileName, kind: item.kind })
+                  }
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      onSelect(item.fileName);
+                      onSelect({ fileName: item.fileName, kind: item.kind });
                     }
                   }}
                   tabIndex={0}
                   role="button"
                 >
-                  <td className="bd-build-cell-name">
-                    {item.status === "ok" && item.info
-                      ? item.info.name
-                      : "—"}
+                  <td>
+                    <span
+                      className={
+                        item.kind === "draft"
+                          ? "bd-build-badge bd-build-badge--draft"
+                          : "bd-build-badge bd-build-badge--ok"
+                      }
+                    >
+                      {item.kind === "draft" ? "Draft" : "Published"}
+                    </span>
                   </td>
+                  <td className="bd-build-cell-name">{displayName(item)}</td>
                   <td>
                     <code>{item.fileName}</code>
                   </td>
                   <td>{formatCharacter(item)}</td>
                   <td>
-                    {item.status === "ok" && item.info && item.info.tags.length > 0 ? (
+                    {displayTags(item).length > 0 ? (
                       <div className="bd-build-tags">
-                        {item.info.tags.map((tag) => (
+                        {displayTags(item).map((tag) => (
                           <span key={tag} className="bd-build-tag">
                             {tag}
                           </span>

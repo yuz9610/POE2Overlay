@@ -174,6 +174,68 @@ export interface BuildInfo {
   extraHints: BuildExtraHint[];
 }
 
+export interface BuildDraftMeta {
+  createdAt: string;
+  promptVersion: string;
+  status: string;
+  notes: string;
+}
+
+export interface BuildDraftSkillLink {
+  text: string;
+  weaponSet?: BuildWeaponSet;
+}
+
+export interface BuildDraftGearAffix {
+  label: string;
+  note?: string;
+}
+
+export interface BuildDraftGear {
+  id: string;
+  slot: string;
+  label: string;
+  bases: string[];
+  affixes: BuildDraftGearAffix[];
+  weaponSet?: BuildWeaponSet;
+}
+
+export interface BuildDraftStage {
+  id: string;
+  label: string;
+  levelRange: [number, number];
+  skillLinks: BuildDraftSkillLink[];
+  mainSkills: string[];
+  gear: BuildDraftGear[];
+  gearSameAsPrevious?: boolean;
+  passives: string[];
+  transition: string[];
+  notes: string[];
+}
+
+export interface BuildDraft {
+  schemaVersion: "draft-1";
+  id: string;
+  name: string;
+  gameVersion: string;
+  language: string;
+  source: BuildSource;
+  character: BuildCharacter;
+  tags: string[];
+  overview: string;
+  draft: BuildDraftMeta;
+  stages: BuildDraftStage[];
+  extraHints: BuildExtraHint[];
+}
+
+export type BuildManagerKind = "draft" | "published";
+
+export interface ImportBuildResult {
+  kind: BuildManagerKind;
+  fileName: string;
+  savedPath: string;
+}
+
 export interface WatcherStatus {
   state: "running" | "retrying" | "stopped";
   message: string;

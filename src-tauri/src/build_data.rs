@@ -90,8 +90,8 @@ pub fn load_build_info(build_file: &str) -> Result<Option<BuildInfo>, Box<dyn st
     if normalized_build_file.is_empty() {
         return Ok(None);
     }
-    let path = paths::build_file(normalized_build_file)
-        .ok_or_else(|| format!("build json not found: {build_file}"))?;
+    let path = paths::build_file_path(normalized_build_file)
+        .ok_or_else(|| format!("invalid build file: {normalized_build_file}"))?;
     let raw = fs::read_to_string(path)?;
     Ok(Some(serde_json::from_str(&raw)?))
 }
@@ -104,7 +104,7 @@ pub fn save_build_info(build_file: &str, build: &BuildInfo) -> Result<(), String
     if build.name.trim().is_empty() {
         return Err("build name is required".to_string());
     }
-    let path = paths::build_file(normalized_build_file)
+    let path = paths::build_file_path(normalized_build_file)
         .ok_or_else(|| format!("invalid build file: {normalized_build_file}"))?;
 
     log::info!(

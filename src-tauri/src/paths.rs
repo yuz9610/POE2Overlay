@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -117,18 +118,43 @@ pub fn season_rewards_file() -> Option<PathBuf> {
 }
 
 pub fn build_file(build_file: &str) -> Option<PathBuf> {
-    let file_name = Path::new(build_file).file_name()?.to_str()?;
-    if file_name != build_file || !file_name.ends_with(".json") {
-        return None;
-    }
+    let file_name = sanitize_build_json_file_name(build_file)?;
     existing_data_dir().and_then(|dir| {
-        let path = dir.join("build").join(file_name);
+        let path = dir.join("build").join(&file_name);
         path.is_file().then_some(path)
     })
 }
 
+pub fn build_file_path(build_file: &str) -> Option<PathBuf> {
+    let file_name = sanitize_build_json_file_name(build_file)?;
+    build_dir().map(|dir| dir.join(file_name))
+}
+
 pub fn build_dir() -> Option<PathBuf> {
     existing_data_dir().map(|dir| dir.join("build"))
+}
+
+pub fn build_drafts_dir() -> Option<PathBuf> {
+    build_dir().map(|dir| dir.join(".drafts"))
+}
+
+fn sanitize_build_json_file_name(build_file: &str) -> Option<String> {
+    let file_name = Path::new(build_file).file_name()?.to_str()?;
+    if file_name != build_file || !file_name.ends_with(".json") {
+        return None;
+    }
+    Some(file_name.to_string())
+}
+
+pub fn build_draft_file(build_file: &str) -> Option<PathBuf> {
+    let file_name = sanitize_build_json_file_name(build_file)?;
+    build_drafts_dir().map(|dir| dir.join(file_name))
+}
+
+pub fn ensure_build_drafts_dir() -> Result<PathBuf, String> {
+    let dir = build_drafts_dir().ok_or_else(|| "build drafts directory not found".to_string())?;
+    fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+    Ok(dir)
 }
 
 /// Application log directory (sibling of `data/`).

@@ -43,6 +43,7 @@ import type {
   AreasCatalogSummary,
   BuildGearPlan,
   BuildInfo,
+  BuildDraft,
   CharacterInfo,
   ClientLogEvent,
   ClientTxtActivity,
@@ -55,6 +56,7 @@ import type {
   OverlayHotkeyStatus,
   ProcessStats,
   ProfilesState,
+  ImportBuildResult,
   WatcherStatus,
   WindowState,
 } from "../types";
@@ -188,6 +190,26 @@ export function loadBuildInfo(buildFile: string) {
 
 export function saveBuildInfo(buildFile: string, build: BuildInfo) {
   return invoke<void>("save_build_info", { buildFile, build });
+}
+
+export function listBuildDrafts() {
+  return invoke<string[]>("list_build_drafts");
+}
+
+export function loadBuildDraft(buildFile: string) {
+  return invoke<BuildDraft>("load_build_draft", { buildFile });
+}
+
+export function saveBuildDraft(buildFile: string, draft: BuildDraft) {
+  return invoke<void>("save_build_draft", { buildFile, draft });
+}
+
+export function importBuildJson(rawJson: string) {
+  return invoke<ImportBuildResult>("import_build_json", { rawJson });
+}
+
+export function pickAndImportBuildJson() {
+  return invoke<ImportBuildResult | null>("pick_and_import_build_json");
 }
 
 export function loadAreasCatalogSummary() {

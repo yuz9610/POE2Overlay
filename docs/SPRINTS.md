@@ -14,7 +14,7 @@
 | Last completed sprint | [Sprint 4](#sprint-4) — [summary](./sprints/Sprint%204/SUMMARY.md) |
 | In-progress tasks | — |
 | Deferred / waiting | ad-hoc-005（等待玩家 feedback） |
-| Active parent items | I032（Planned） |
+| Active parent items | I032（Started） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
 | Task / summary format | [sprints/README.md](./sprints/README.md) |
 
@@ -28,9 +28,9 @@ Sprint 5 目標：**ad-hoc-004**、**ad-hoc-006**（浮球／layout）已 Done�
 
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
-| I032-01 | AI build prompt pack | Planned | [Task doc](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
-| I032-02 | Draft 檢視與編輯（`.drafts/`） | Planned | [Task doc](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
-| I032-03 | 發布 gate（draft → published） | Planned | [Task doc](./sprints/Sprint%205/I032-03-publish-gate.md) |
+| I032-01 | AI build prompt pack | Done | [Task doc](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
+| I032-02 | Draft 檢視與編輯（`.drafts/`） | Done | [Task doc](./sprints/Sprint%205/I032-02-draft-view-edit.md) — **Accept 2026-05-23** |
+| I032-03 | 發布 gate（draft → published） | Deferred | [Task doc](./sprints/Sprint%205/I032-03-publish-gate.md) — 待 schema v3 + I030 |
 | ad-hoc-005 | 遊戲前台無法 Alt 互動／拖拽 | Deferred | [Task doc](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) — 等待 feedback（F6／換鍵／Alt） |
 | ad-hoc-004 | Overlay UI 分辨率／DPI 顯示不全 | Done | [Task doc](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
 | ad-hoc-006 | 浮球展開 overlay 位置反直覺 | Done | [Task doc](./sprints/Sprint%205/ad-hoc-006-floating-ball-restore-placement.md) |
@@ -84,7 +84,7 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I027 | Catalog 開發維護 UI | 第三 exe **`poe2-catalog-dev`**（**不發布**）：瀏覽／編輯 **`catalog.db`**；dev `--target` 可單啟 overlay／bd-manager／catalog-dev 或全部。 | Unscheduled | P0 |
 | I029 | poe2db Catalog 更新流水線 | 抓取 poe2db → JSON 中間結果 → 清洗 → 校驗 → diff → 導入 DB；**承接原 I013 catalog 驗證 scope**。 | Unscheduled | P0 |
 | I030 | 全鏈路多語言 | UI、build、catalog、areas 多語言；執行期 locale 與 Client.txt 遊戲語言一致。 | Unscheduled | P1 |
-| I032 | AI build 入庫工作流 | 外部 AI + prompt 產 draft JSON → BD Manager 檢視／編輯 → 發布至 `data/build/`；草稿 `data/build/.drafts/`。 | Planned | P1 |
+| I032 | AI build 入庫工作流 | 外部 AI + prompt 產 draft JSON → BD Manager 檢視／編輯 → 發布至 `data/build/`；草稿 `data/build/.drafts/`。 | Started | P1 |
 | I031 | Act／地圖通關計時 | 每張 map 累計停留；Act1 完成 = 首次進 Act2 map；重訪 town 累計時間。 | Unscheduled | P2 |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦；第一版只做文字步驟、關鍵節點或等級段，不做完整互動天賦樹。 | Unscheduled | P1 |
 | I011 | 區域資料 | Long-running item：逐步補全 areas catalog（DB），包含 ACT 後續、終局、Boss／關鍵戰機制一句提示、城鎮與野外 hint；每批資料需可獨立驗收。 | Unscheduled | P1 |
@@ -117,9 +117,9 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I031-01 | I031 | 計時語意與儲存 schema | Unscheduled | Unscheduled | 無 | Task doc：BRAINSTORM I031 定案；Act 完成／map 累計／profile session |
 | I031-02 | I031 | 計時後端（watcher + 持久化） | Unscheduled | Unscheduled | I031-01 | `Client.txt` 換區 + areas section |
 | I031-03 | I031 | 計時 UI | Unscheduled | Unscheduled | I031-02 | 設定頁或專區顯示 Act／map 累計 |
-| I032-01 | I032 | AI build prompt pack | Sprint 5 | Planned | 無 | 可複製 prompt + 使用說明；任意 AI + 攻略來源 → draft JSON；對齊 `BUILD_JSON.md`／`CREATE_BUILD.md`；draft 存 `.drafts/`、發布前勿直寫 `data/build/`。Task doc: [I032-01](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
-| I032-02 | I032 | Draft 檢視與編輯（`.drafts/`） | Sprint 5 | Planned | I032-01 | BD Manager 列出／開啟 `.drafts/` JSON；Draft 標籤；沿用 I002-04 詳情編輯。Task doc: [I032-02](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
-| I032-03 | I032 | 發布 gate（draft → published） | Sprint 5 | Planned | I032-02 | 發布按鈕：`check:build-schema` → 寫入 `data/build/<檔名>.json` → UI Published、列表可見。Task doc: [I032-03](./sprints/Sprint%205/I032-03-publish-gate.md) |
+| I032-01 | I032 | AI build prompt pack | Sprint 5 | Done | 無 | draft-1 + 三語 prompt + `check:build-draft-schema`。**Accept 2026-05-23**。Task doc: [I032-01](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
+| I032-03 | I032 | 發布 gate（draft → published） | Sprint 5 | Deferred | I032-02, I030 | draft→v3 發布；Sprint 5 不交付。Task doc: [I032-03](./sprints/Sprint%205/I032-03-publish-gate.md) |
+| I032-02 | I032 | Draft 檢視與編輯（`.drafts/`） | Sprint 5 | Done | I032-01 | BD Manager **Import** + Draft 列表／編輯。**Accept 2026-05-23**。Task doc: [I032-02](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
 | ad-hoc-005 | — | 遊戲前台無法 Alt 互動／拖拽 | Sprint 5 | Deferred | 無 | **Deferred 2026-05-22** — 開發机無法復現；待 feedback 分類 F6／換鍵／Alt 失敗模式後再 Step 4。Task doc: [ad-hoc-005](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) |
 | ad-hoc-004 | — | Overlay UI 分辨率／DPI 顯示不全 | Sprint 5 | Done | 無 | 統一 `overlayWindowLayout/`（DPI logical↔physical、work area 25%×90% max）；智能 resize 門控；手動 resize 關閉智能；卡片預設折疊持久化。Task doc: [ad-hoc-004](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
 | ad-hoc-006 | — | 浮球展開 overlay 位置反直覺 | Sprint 5 | Done | 無 | 最小化浮球 ─ 锚点 + work area clamp；compact 真缩球 + nudge；layout trace log。**Accept 2026-05-22**。Task doc: [ad-hoc-006](./sprints/Sprint%205/ad-hoc-006-floating-ball-restore-placement.md) |

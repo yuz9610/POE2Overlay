@@ -357,12 +357,13 @@ Client.txt 偵測到新角色會自動切 profile；也可在設定中手動切�
 
 ## PoE2 BD Manager（build 列表與編輯）
 
-**PoE2 BD Manager** 是與 Overlay 同捆的**第二個桌面程式**（`poe2-bd-manager.exe`），用一般視窗瀏覽與編輯 `data/build/` 中的 build JSON。
+**PoE2 BD Manager** 是與 Overlay 同捆的**第二個桌面程式**（`poe2-bd-manager.exe`），用一般視窗瀏覽與編輯 build JSON（published 在 `data/build/`；AI 初稿經 **Import** 入庫為 Draft，I032-02）。
 
 | 項目 | 說明 |
 |------|------|
 | 啟動 | 開發時 `npm.cmd run tauri -- dev` 會同時開 Overlay 與 BD Manager；正式打包後在便攜包目錄執行 `poe2-bd-manager.exe` |
-| 列表 | 顯示名、檔名、職業／昇華、標籤、來源、語言／版本；**點選列**進入詳情 |
+| **Import** | 列表 **Import** 選取 `.json`。`draft-1` 會校驗後存入 Draft；`schemaVersion` `2`／`3` 暫不校驗，直接寫入 `data/build/`（Published）。失敗顯示錯誤（見 [CREATE_BUILD.md](./CREATE_BUILD.md)） |
+| 列表 | 顯示名、檔名、職業／昇華、標籤、來源、語言／版本；Draft 與 published 可區分；**點選列**進入詳情 |
 | 詳情／編輯 | 結構化表單：語言下拉；職業／昇華多選；stages **分頁**（標籤／等級、**技能**連結主從編輯 + 階段屬性需求、**裝備**槽位主從編輯、天賦占位）；底材／詞綴彈窗多選；寶石搜尋／更換；`extraHints` 雙欄編輯 |
 | Catalog 輔助 | areas datalist 校驗；裝備／技能／詞綴來自 `catalog.db` |
 | 儲存 | 詳情頁 **儲存** 寫回 `data/build/<檔名>.json`；成功後留在詳情頁。若 Overlay 某 Profile 正綁定該檔，存檔後 Overlay 會自動熱更新 |

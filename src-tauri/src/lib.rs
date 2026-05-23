@@ -2,6 +2,7 @@ mod app_log;
 mod area_hints;
 mod bd_catalog;
 mod build_data;
+mod build_draft;
 mod build_watcher;
 mod client_log;
 mod collection_tasks;
@@ -57,6 +58,9 @@ use area_hints::{AreaEvent, AreaHints};
 use build_data::{
     list_build_files as load_build_files, load_build_info as read_build_info,
     save_build_info as write_build_info, BuildInfo,
+};
+use build_draft::{
+    import_build_json as import_build_document, list_build_draft_files, ImportBuildResult,
 };
 use build_watcher::BuildWatcher;
 use client_log::CharacterInfo;
@@ -291,6 +295,31 @@ fn load_build_info(build_file: String) -> Result<Option<BuildInfo>, String> {
 #[tauri::command]
 fn save_build_info(build_file: String, build: BuildInfo) -> Result<(), String> {
     write_build_info(&build_file, &build)
+}
+
+#[tauri::command]
+fn list_build_drafts() -> Vec<String> {
+    list_build_draft_files()
+}
+
+#[tauri::command]
+fn load_build_draft(build_file: String) -> Result<serde_json::Value, String> {
+    build_draft::load_build_draft(&build_file)
+}
+
+#[tauri::command]
+fn save_build_draft(build_file: String, draft: serde_json::Value) -> Result<(), String> {
+    build_draft::save_build_draft(&build_file, &draft)
+}
+
+#[tauri::command]
+fn import_build_json(raw_json: String) -> Result<ImportBuildResult, String> {
+    import_build_document(&raw_json)
+}
+
+#[tauri::command]
+fn pick_and_import_build_json() -> Result<Option<ImportBuildResult>, String> {
+    build_draft::pick_and_import_build_json()
 }
 
 #[tauri::command]
@@ -1000,6 +1029,13 @@ pub fn run_bd_manager() {
         eprintln!("failed to initialize logging: {error}");
     }
 
+    if let Err(error) = paths::ensure_build_drafts_dir() {
+        log::warn!(
+            target: "bd-rust-app",
+            "ensure_build_drafts_dir failed: {error}"
+        );
+    }
+
     let build_files = load_build_files();
     log::info!(
         target: "bd-rust-app",
@@ -1015,8 +1051,13 @@ pub fn run_bd_manager() {
         .invoke_handler(tauri::generate_handler![
             trace_app_log,
             list_build_files,
+            list_build_drafts,
             load_build_info,
             save_build_info,
+            load_build_draft,
+            save_build_draft,
+            import_build_json,
+            pick_and_import_build_json,
             load_areas_catalog_summary,
             load_gem_data,
             load_modifier_families,

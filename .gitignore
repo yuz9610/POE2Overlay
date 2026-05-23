@@ -20,6 +20,9 @@ data/profile/*
 # Generated from catalog JSON: areas, skills, item bases, modifiers
 data/catalog.db
 
+# AI / manual build drafts (see docs/BUILD_JSON_DRAFT.md)
+data/build/.drafts/*.json
+
 # Runtime application logs (see src-tauri/src/app_log.rs)
 logs/*.log
 

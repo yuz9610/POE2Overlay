@@ -1,7 +1,7 @@
 # Build JSON 說明
 
 > **文檔目的**：本文件是 `data/build/*.json` schema、欄位語意、程式支援範圍與 Overlay 卡片對照的單一真相來源。  
-> **不負責**：從外部攻略生成 JSON 的流程與 prompt 在 [CREATE_BUILD.md](./CREATE_BUILD.md)；玩家界面說明在 [USER_GUIDE.md](./USER_GUIDE.md)。
+> **不負責**：draft schema 見 [BUILD_JSON_DRAFT.md](./BUILD_JSON_DRAFT.md)；從攻略產生 draft 的流程在 [CREATE_BUILD.md](./CREATE_BUILD.md)；玩家界面說明在 [USER_GUIDE.md](./USER_GUIDE.md)。
 
 本文件說明 `data/build/*.json` 的用途、包含哪些內容、程式實際支援到哪裡，以及與其他資料檔的關係。玩家視角的界面說明見 [USER_GUIDE.md](./USER_GUIDE.md)。
 
@@ -15,6 +15,19 @@
 | 用 AI 從 Mobalytics 生成初稿 | CREATE_BUILD.md |
 | 查欄位語意、UI 是否支援 | 本文件 |
 | 看 overlay 卡片長什麼樣 | USER_GUIDE.md |
+| AI 產出鬆散初稿（draft-1） | [BUILD_JSON_DRAFT.md](./BUILD_JSON_DRAFT.md) |
+
+---
+
+## Schema 版本
+
+| `schemaVersion` | 路徑 | 用途 |
+|-----------------|------|------|
+| `"draft-1"` | `data/build/.drafts/` | AI 初稿；自由文本技能／裝備名。見 [BUILD_JSON_DRAFT.md](./BUILD_JSON_DRAFT.md) |
+| `2` | `data/build/` | **現行 published**；本文件以下內容皆指 v2 |
+| `3` | `data/build/`（規劃） | catalog 強綁定 + locale 顯示；待 I030 |
+
+Draft **不得** 寫入 `data/build/`。發布流程見 [CREATE_BUILD.md](./CREATE_BUILD.md)。
 
 ---
 

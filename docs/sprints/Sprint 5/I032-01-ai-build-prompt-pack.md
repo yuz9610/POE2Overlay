@@ -7,7 +7,7 @@
 | Task | I032-01 AI build prompt pack |
 | Parent item | I032 AI build 入庫工作流 |
 | Sprint | Sprint 5 |
-| Status | Planned |
+| Status | Done |
 | Dependencies | 無 |
 
 ## 需求
@@ -16,10 +16,8 @@
 
 ## Scope
 
-- 提供可複製的 **prompt 模板**（含輸出格式、必填欄位、常見錯誤提醒）。
-- 說明應一併附加的 repo 參考檔（範例 build、skills JSON、BUILD_JSON 等）；對齊 [BUILD_JSON.md](../../BUILD_JSON.md) schema v2。
-- 明確 workflow：**AI 產出 → 人工校對 → 存 `.drafts/` → BD Manager 編輯 → 發布**（發布由 I032-03 實作；prompt 中註明勿直接寫 `data/build/`）。
-- 更新 [CREATE_BUILD.md](../../CREATE_BUILD.md)（與必要時 BUILD_JSON 交叉引用）；不內嵌 LLM API。
+- 提供可複製的 **三語 prompt**（简中／繁中／英文）與 **draft-1** schema；鬆散初稿存 `.drafts/`。
+- 更新 [CREATE_BUILD.md](../../CREATE_BUILD.md)、[BUILD_JSON_DRAFT.md](../../BUILD_JSON_DRAFT.md)；不內嵌 LLM API。
 
 Non-goals：
 
@@ -29,12 +27,12 @@ Non-goals：
 
 ## 驗證方式
 
-- 依 prompt 說明，用至少一個外部 AI 工具 + 一份攻略摘要，產出可通過 `npm run check:build-schema` 的 draft JSON（可手動放入 `.drafts/` 驗證，完整 UI 路徑在 I032-02／03）。
+- 依 prompt 用外部 AI 產出 JSON → 存成任意 `.json` → **BD Manager Import** 通過（I032-02；此前可先用 `npm run check:build-draft-schema` 作開發參考）。
 - `npm.cmd run check:encoding`。
 
 ## 成功標準
 
-- 任意 AI + 攻略來源可穩定產出符合 schema 的 draft JSON；文件為單一操作入口（CREATE_BUILD 或連結的 prompt 檔）。
+- 任意 AI + 攻略可產出 draft-1 JSON；使用者依 [CREATE_BUILD.md](../../CREATE_BUILD.md) 經 BD Manager Import 入庫（Import 實作為 I032-02）。
 
 ## 需要同步哪些文檔
 
@@ -48,12 +46,23 @@ Non-goals：
 
 ## Open questions
 
-- Prompt 存放位置：嵌入 CREATE_BUILD 一節 vs 獨立 `docs/prompts/` 檔（Step 4 定案，以可維護、易複製為準）。
+- ~~Prompt 存放位置~~ → `docs/prompts/build-from-guide.{zh-CN,zh-TW,en}.md`
+- ~~Draft vs published schema~~ → draft-1 鬆散；published v2 現行、v3 規劃
 
 ## 決策記錄
 
-（Step 4／5 填寫）
+- **2026-05-22 Step 4**：Sprint 5 選 **A** — 只交付 draft 管道；I032-03 發布 **Deferred**（待 schema v3 + I030）。
+- **draft-1**：`schemaVersion: "draft-1"`；技能／裝備自由文本；頂層 `language` = 攻略原文語言（`zh-CN`／`zh-TW`／`en`／`mixed`）。
+- **Prompt**：三語自包含（简中／繁中／英文），不含 repo 路徑。
+- **使用者入庫**：BD Manager **Import**（I032-02）；`npm run check:build-draft-schema` 僅供開發／CI。
+- **2026-05-23 Accept**：與 I032-02 一併驗收；`check:build-draft-schema` 通過 5 draft 檔。
 
 ## 成果
 
-（Step 4／5 填寫）
+- `docs/BUILD_JSON_DRAFT.md` — draft-1 schema SOT
+- `docs/prompts/build-from-guide.zh-CN.md`、`zh-TW.md`、`en.md`
+- `docs/CREATE_BUILD.md` — 簡化流程（選 prompt → 貼攻略 → 存 JSON → BD Manager Import）
+- `scripts/check_build_draft_schema.mjs`、`npm run check:build-draft-schema`
+- `data/build/.drafts/.gitkeep`、`.gitignore` 忽略 `*.json`
+- `docs/BUILD_JSON.md` § Schema 版本、`docs/README.md` 索引
+- `docs/SPRINTS.md`：I032-01 Done、I032-02 Done、I032-03 Deferred

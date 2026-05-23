@@ -31,6 +31,7 @@ sysinfo = "0.33"
 notify = "6.1"
 log = "0.4"
 rusqlite = { version = "0.32", features = ["bundled"] }
+rfd = "0.15"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_UI_Input_KeyboardAndMouse"] }
