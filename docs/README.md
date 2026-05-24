@@ -17,6 +17,7 @@
 | Build JSON schema 與程式支援範圍 | **[BUILD_JSON.md](./BUILD_JSON.md)**（published v2） | [BUILD_JSON_DRAFT.md](./BUILD_JSON_DRAFT.md) 為 draft-1；[CREATE_BUILD.md](./CREATE_BUILD.md) 為流程與三語 prompt |
 | Areas catalog（`areas.json`）schema 與顯示語意 | **[AREAS_JSON.md](./AREAS_JSON.md)** | README 保留短示例；CATALOG_DB_SCHEMA 只描述 DB 表 |
 | Catalog SQLite 啟用與 schema | **[CATALOG_SQLITE.md](./CATALOG_SQLITE.md)**、**[CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)** | ARCHITECTURE 只記錄 storage ownership 與讀取方 |
+| 多語言架構、locale resolver、Client.txt aliases | **[LOCALE_ARCHITECTURE.md](./LOCALE_ARCHITECTURE.md)** | 具體 areas / catalog schema 回寫 AREAS_JSON / CATALOG_DB_SCHEMA；Build JSON schema 回寫 BUILD_JSON |
 | 編碼與換行政策 | **[ENCODING.md](./ENCODING.md)** | Agent 入口與 rules 只保留硬性摘要 |
 | Idea / sprint / task / accept 流程 | **[PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)** | Prompt、agent setup、AGENTS、Cursor rules 只做操作介面或摘要 |
 | Prompt 模板 | **[AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md)** | 不新增獨有流程規則；規則變更先改 PROJECT_WORKFLOW |
@@ -135,6 +136,7 @@
 | [USER_GUIDE.md](./USER_GUIDE.md) | 玩家 | 界面、快捷鍵、卡片含義 |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | **開發者** | 技術棧、架構、IPC、工作流 |
 | [AREAS_JSON.md](./AREAS_JSON.md) | 開發者、資料維護 | **`areas.json` schema、顯示語意、dev 寫入約定** |
+| [LOCALE_ARCHITECTURE.md](./LOCALE_ARCHITECTURE.md) | 開發者、資料維護 | 多語言架構、shared locale resolver、Client.txt aliases、UI i18n 分層 |
 | [BUILD_JSON.md](./BUILD_JSON.md) | 開發者、BD 編輯 | Published build JSON schema（v2） |
 | [BUILD_JSON_DRAFT.md](./BUILD_JSON_DRAFT.md) | 開發者、BD 編輯 | AI build draft schema（draft-1） |
 | [CREATE_BUILD.md](./CREATE_BUILD.md) | BD 編輯、AI 使用者 | 攻略 → draft JSON 流程 |

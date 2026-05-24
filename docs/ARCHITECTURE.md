@@ -146,6 +146,32 @@ POE2Overlay/
 | `bd_catalog.rs`、`storage/catalog/`、`paths.rs` | ✓ | ✓ | ✓ |
 | `build_data.rs` | ✓ | ✓ | ✗ |
 
+---
+
+## Locale 架構（I030）
+
+多語言架構的單一真相來源是 [LOCALE_ARCHITECTURE.md](./LOCALE_ARCHITECTURE.md)。本節只保留系統摘要。
+
+| 主題 | 決策 |
+|------|------|
+| Domain data localization | areas、catalog、skills、item bases、modifiers、build catalog references 走 **shared locale resolver**，Rust / TS 對齊語意 |
+| UI chrome i18n | 固定 UI 文案另由 I030-08 處理；未來可評估 `i18next` / `react-i18next`，但不承載 catalog/build domain data |
+| Locale v1 | `zh-TW`、`zh-CN`、`en` |
+| Runtime default | 未設定時 default `zh-TW`；I030 v1 暫不自動採用 OS locale |
+| `Client.txt` identity | `Client.txt` area name 是 lookup alias；catalog 需支援 `zh-CN` / `zh-TW` / `en` aliases 對應 stable area id |
+| Overlay 寫入 | 正常模式只讀；dev mode area card edit 是 area catalog 寫入例外 |
+| Build JSON | 只有來自 catalog 的資料透過 catalog reference 做多語顯示；自由文字欄位不在 I030 v1 做多語 |
+
+Task ownership：
+
+| Task | 責任 |
+|------|------|
+| I030-01 | 本節與 [LOCALE_ARCHITECTURE.md](./LOCALE_ARCHITECTURE.md) 的架構決策 |
+| I030-02 | Catalog 多語 schema：areas、Client.txt aliases、skills、bases、modifiers 等 |
+| I030-04 | Migration + Overlay / BD Manager / Catalog Dev 讀取與顯示 |
+| I030-07 | Build JSON catalog-reference schema |
+| I030-08 | UI chrome i18n framework / resource 結構 |
+
 ### Rust 模組對照
 
 | 模組 | 職責 |

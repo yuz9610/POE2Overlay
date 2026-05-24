@@ -13,8 +13,8 @@
 | Current Sprint | [Sprint 7](#current-sprint) |
 | Last completed sprint | [Sprint 6](#sprint-6) — [summary](./sprints/Sprint%206/SUMMARY.md) |
 | In-progress tasks | — |
-| Deferred / waiting | ad-hoc-005、I030-05、I032-03 |
-| Active parent items | I027（Started）、I030（Planned）、I032（Started） |
+| Deferred / waiting | ad-hoc-005、I030-05、I030-08、I032-03 |
+| Active parent items | I027（Started）、I030（Started）、I032（Started） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
 | Task / summary format | [sprints/README.md](./sprints/README.md) |
 
@@ -22,16 +22,15 @@
 
 #### Sprint 7
 
-Sprint 7 目標：完成 **I030 多語言 foundation**：定義全鏈路 locale 架構、areas/catalog 多語資料 schema、build JSON 多語 schema，並 migration 現有資料，使 Overlay、BD Manager、Catalog Dev 能以新 schema 讀取與顯示現有資料。
+Sprint 7 目標：完成 **I030 多語言 foundation**：定義全鏈路 locale 架構、catalog 多語資料 schema、build JSON catalog reference schema，並 migration 現有資料，使 Overlay、BD Manager、Catalog Dev 能以新 schema 讀取與顯示現有資料。
 
-並行方式：I030-01 與 I030-02 先定架構與 schema；I030-03 依賴 schema 後做資料 migration；I030-04 依賴 migration 後讓三個 app 讀取與顯示；I030-07 可與 I030-02 並行定 build JSON schema，但最終驗收需與 migration / app 讀取契約對齊。
+並行方式：I030-01 先定 locale 架構；I030-02 與 I030-07 依賴 I030-01，分別定 catalog 多語 schema 與 build JSON catalog reference schema；I030-04 依賴 I030-02 / I030-07，負責 migration 與三個 app 讀取顯示。
 
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
-| I030-01 | 全鏈路 locale 架構 | Planned | Task doc: [I030-01](./sprints/Sprint%207/I030-01-locale-architecture.md) |
-| I030-02 | 多語資料 schema | Planned | Task doc: [I030-02](./sprints/Sprint%207/I030-02-multilingual-data-schema.md) |
-| I030-03 | 現有資料 migration | Planned | Task doc: [I030-03](./sprints/Sprint%207/I030-03-existing-data-migration.md) |
-| I030-04 | 三 app 多語讀取與顯示 | Planned | Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
+| I030-01 | 全鏈路 locale 架構 | Done | **Accept 2026-05-24**。Task doc: [I030-01](./sprints/Sprint%207/I030-01-locale-architecture.md) |
+| I030-02 | Catalog 多語 schema | Planned | Task doc: [I030-02](./sprints/Sprint%207/I030-02-multilingual-data-schema.md) |
+| I030-04 | Migration + 三 app 多語讀取與顯示 | Planned | Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
 | I030-07 | Build JSON 多語 schema | Planned | Task doc: [I030-07](./sprints/Sprint%207/I030-07-build-json-locale-schema.md) |
 
 本 sprint 刻意不包含：I027-02（Catalog Dev DB 編輯）；I029-01（poe2db 流水線）；I004（passives）；I032-03（發布 gate）；I011 大批量補資料；ad-hoc-005（Deferred）。
@@ -54,7 +53,7 @@ Sprint 7 目標：完成 **I030 多語言 foundation**：定義全鏈路 locale 
 |----|-------------|
 | ad-hoc-005 | 玩家 feedback：F6 桌面／遊戲前台是否有效、換鍵是否有效、Alt 互動、管理員／環境；見 [task doc 問卷](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md#feedback-問卷待收集) |
 | I004-02 / I004-03 / I004-04 / I004-05 | I004-01 |
-| I027-02 | I030-03 / I030-04（建議等待多語 schema、migration 與 app 讀取穩定後再排） |
+| I027-02 | I030-02 / I030-04（建議等待多語 schema、migration 與 app 讀取穩定後再排） |
 | I029-02 / I029-03 / I029-04 | I029-01（I029-02 可部分與 I027-02 並行） |
 | I030-05 | Deferred：原 Build 顯示多語；Sprint 7 先由 I030-04 + I030-07 覆蓋必要讀取與 schema |
 | I030-08 | I030-01；UI i18n framework 與 resource 結構待 I030-01 locale context 定義後再排 |
@@ -79,7 +78,7 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | ID | Name | Description | Status | Priority |
 |----|------|-------------|--------|----------|
 | I027 | Catalog 開發維護 UI | 第三 exe **`poe2-catalog-dev`**：瀏覽／編輯 **`catalog.db`**；dev `--target` 可單啟 overlay／bd-manager／catalog-dev 或全部；release build 統一打包三個 exe。 | Started | P0 |
-| I030 | 全鏈路多語言 | UI、build、catalog、areas 多語言；執行期 locale 與 Client.txt 遊戲語言一致。 | Planned | P1 |
+| I030 | 全鏈路多語言 | UI、build、catalog、areas 多語言；執行期 locale 與 Client.txt 遊戲語言一致。 | Started | P1 |
 | I032 | AI build 入庫工作流 | 外部 AI + prompt 產 draft JSON → BD Manager 檢視／編輯 → 發布至 `data/build/`；草稿 `data/build/.drafts/`。 | Started | P1 |
 | I029 | poe2db Catalog 更新流水線 | 抓取 poe2db → JSON 中間結果 → 清洗 → 校驗 → diff → 導入 DB；**承接原 I013 catalog 驗證 scope**。 | Unscheduled | P0 |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦；第一版只做文字步驟、關鍵節點或等級段，不做完整互動天賦樹。 | Unscheduled | P1 |
@@ -102,10 +101,9 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 |----|----------|------|--------|--------|--------------|-------|
 | I027-01 | I027 | Catalog Dev 第三 exe 與 dev `--target` | Sprint 6 | Done | 無 | 新增 `poe2-catalog-dev` binary（v1 唯讀瀏覽 `catalog.db`）；`npm run tauri -- dev --target overlay\|bd-manager\|catalog-dev\|all`（預設 `all` = Vite + 所選 exe）；release / portable 統一打包三個 exe。**Accept 2026-05-23**。Task doc: [I027-01](./sprints/Sprint%206/I027-01-catalog-dev-exe.md) |
 | I027-02 | I027 | Catalog Dev DB 編輯 | Unscheduled | Unscheduled | I027-01 | 在第三 exe 內寫入 `catalog.db`；不寫 JSON staging |
-| I030-01 | I030 | 全鏈路 locale 架構 | Sprint 7 | Planned | 無 | 定義 locale source、fallback、Client.txt identity、資料讀寫責任與 Overlay / BD Manager / Catalog Dev 契約。Task doc: [I030-01](./sprints/Sprint%207/I030-01-locale-architecture.md) |
-| I030-02 | I030 | 多語資料 schema | Sprint 7 | Planned | I030-01 | 定義 areas / catalog DB / rewards / hints / order / source locale / fallback schema。Task doc: [I030-02](./sprints/Sprint%207/I030-02-multilingual-data-schema.md) |
-| I030-03 | I030 | 現有資料 migration | Sprint 7 | Planned | I030-02 | 將現有 areas/catalog/build 相關資料 migration 到新多語 schema，保留可讀性與回退策略。Task doc: [I030-03](./sprints/Sprint%207/I030-03-existing-data-migration.md) |
-| I030-04 | I030 | 三 app 多語讀取與顯示 | Sprint 7 | Planned | I030-03 | Overlay / BD Manager / Catalog Dev 使用新 schema 讀取與顯示現有資料。Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
+| I030-01 | I030 | 全鏈路 locale 架構 | Sprint 7 | Done | 無 | 定義 locale source、fallback、Client.txt 多語 alias identity、資料讀寫責任與 Overlay / BD Manager / Catalog Dev 契約。**Accept 2026-05-24**。Task doc: [I030-01](./sprints/Sprint%207/I030-01-locale-architecture.md) |
+| I030-02 | I030 | Catalog 多語 schema | Sprint 7 | Planned | I030-01 | 定義 areas / sections / maps / towns / rewards / hints / Client.txt aliases，以及 skills / bases / modifiers 等 catalog domain 多語 schema。Task doc: [I030-02](./sprints/Sprint%207/I030-02-multilingual-data-schema.md) |
+| I030-04 | I030 | Migration + 三 app 多語讀取與顯示 | Sprint 7 | Planned | I030-02, I030-07 | Migration 現有資料，並讓 Overlay / BD Manager / Catalog Dev 使用新 schema 讀取與顯示。Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
 | I030-05 | I030 | Build 顯示多語 | Deferred | Deferred | I030-04, I030-07 | Sprint 7 不建立 task doc；由 I030-04 / I030-07 覆蓋必要讀取、顯示與 schema，後續如需 polish 再 review。 |
 | I030-07 | I030 | Build JSON 多語 schema | Sprint 7 | Planned | I030-01 | 定義 build JSON 新多語 schema，包含現有 build 顯示欄位 locale / fallback / migration 契約。Task doc: [I030-07](./sprints/Sprint%207/I030-07-build-json-locale-schema.md) |
 | I030-08 | I030 | UI chrome i18n | Unscheduled | Unscheduled | I030-01 | 為 app 固定 UI 文案建立 i18n framework / resource 結構；不承載 catalog/build domain data，本地化資料仍由 shared locale resolver 處理。 |

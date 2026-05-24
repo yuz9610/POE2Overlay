@@ -15,19 +15,22 @@
 
 ## 需求
 
-定義 build JSON 的新多語 schema，覆蓋目前已有的 build 顯示欄位、locale / source locale / fallback / migration 契約，讓 BD Manager 與 Overlay 能按新資料模型讀取 build。
+定義 build JSON 的新 schema：Build JSON 自身不承載自由文字多語欄位；只有來自 catalog 的資料透過 catalog references 取得多語顯示。此 task 覆蓋 catalog reference、locale / source locale / fallback / migration 契約，讓 BD Manager 與 Overlay 能按新資料模型讀取 build。
 
 ## Scope
 
-- 定義 build JSON 中可本地化欄位的資料結構。
+- 定義 build JSON 中 catalog references 的資料結構。
 - 定義 `schemaVersion` 升級策略與舊 build migration 契約。
-- 定義 build language / source locale / display locale 的關係。
+- 定義 build authoring language / source locale / display locale 的關係。
+- 定義哪些欄位維持自由文字且不做多語：如 build `name`、`overview`、notes、source 描述等（除非後續另開 task）。
+- 定義 skill / item base / modifier 等來自 catalog 的顯示如何透過 reference resolve。
 - 更新 `docs/BUILD_JSON.md` 與必要 schema 檢查規則。
-- 與 I030-03 的 migration 範圍對齊。
+- 與 I030-04 的 migration 範圍對齊。
 
 Non-goals：
 
 - 不定 passive schema。
+- 不將 catalog/build domain data migrate 到 UI i18n resource files。
 - 不做 AI prompt 大改；除非 schema 變更需要短摘要連結。
 - 不做發布 gate I032-03。
 
@@ -39,7 +42,7 @@ Non-goals：
 
 ## 成功標準
 
-- 現有 build JSON 可以被 I030-03 migration 到新 schema。
+- 現有 build JSON 可以被 I030-04 migration 到新 schema。
 - BD Manager / Overlay 後續可依 I030-04 讀取多語 build 顯示欄位。
 
 ## 需要同步哪些文檔
