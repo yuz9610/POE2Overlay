@@ -291,6 +291,147 @@ input {
   padding: 14px;
 }
 
+.catalog-dev-main--pipeline {
+  grid-template-columns: 132px minmax(0, 1fr);
+}
+
+.catalog-dev-detail-pane--pipeline {
+  overflow: auto;
+  padding: 18px 20px;
+}
+
+.catalog-dev-pipeline {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.catalog-dev-pipeline-section h2,
+.catalog-dev-pipeline-section h3 {
+  font-size: 1.05rem;
+  margin-bottom: 8px;
+}
+
+.catalog-dev-pipeline-domain-picker {
+  margin-top: 12px;
+}
+
+.catalog-dev-pipeline-domain-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin-top: 8px;
+}
+
+.catalog-dev-pipeline-domain-option {
+  align-items: center;
+  cursor: pointer;
+  display: inline-flex;
+  gap: 6px;
+}
+
+.catalog-dev-pipeline-domain-option input:disabled {
+  cursor: not-allowed;
+}
+
+.catalog-dev-pipeline-entry-points {
+  margin-top: 12px;
+}
+
+.catalog-dev-pipeline-entry-points summary {
+  cursor: pointer;
+  color: #aeb6c2;
+}
+
+.catalog-dev-pipeline-entry-points ul {
+  color: #aeb6c2;
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin-top: 10px;
+  padding-left: 0;
+}
+
+.catalog-dev-pipeline-discovering {
+  margin-bottom: 8px;
+}
+
+.catalog-dev-pipeline-progress {
+  margin-bottom: 14px;
+}
+
+.catalog-dev-pipeline-progress-bar {
+  background: #1b2430;
+  border: 1px solid #3a4a61;
+  border-radius: 999px;
+  height: 10px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.catalog-dev-pipeline-progress-fill {
+  background: linear-gradient(90deg, #4c8bf5, #6ec1ff);
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.catalog-dev-pipeline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.catalog-dev-pipeline-actions button {
+  background: #314155;
+  border: 1px solid #58708e;
+  border-radius: 6px;
+  color: #f5f7fb;
+  cursor: pointer;
+  padding: 7px 14px;
+}
+
+.catalog-dev-pipeline-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.catalog-dev-pipeline-dl {
+  display: grid;
+  gap: 10px;
+}
+
+.catalog-dev-pipeline-dl div {
+  display: grid;
+  gap: 4px;
+}
+
+.catalog-dev-pipeline-dl dt {
+  color: #aeb6c2;
+  font-size: 0.85rem;
+}
+
+.catalog-dev-pipeline-dl dd {
+  line-height: 1.45;
+}
+
+.catalog-dev-pipeline-errors,
+.catalog-dev-pipeline-domains {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin-top: 10px;
+}
+
+.catalog-dev-pipeline-domains ul {
+  color: #aeb6c2;
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  margin-top: 6px;
+  padding-left: 0;
+}
+
 @media (max-width: 760px) {
   .catalog-dev-app {
     padding: 16px;

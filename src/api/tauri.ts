@@ -42,6 +42,10 @@ import type {
   AreaEvent,
   AppSettings,
   AreasCatalogSummary,
+  CatalogFetchManifest,
+  CatalogFetchStagingDomainSummary,
+  CatalogFetchStatus,
+  StartCatalogFetchRequest,
   BuildGearPlan,
   BuildInfo,
   BuildDraft,
@@ -223,6 +227,22 @@ export function loadAreasCatalogSummary() {
     undefined,
     CATALOG_INVOKE_TIMEOUT_MS,
   );
+}
+
+export function getCatalogFetchStatus() {
+  return invoke<CatalogFetchStatus>("get_catalog_fetch_status");
+}
+
+export function getCatalogFetchManifest() {
+  return invoke<CatalogFetchManifest | null>("get_catalog_fetch_manifest");
+}
+
+export function listPoe2dbStagingDomains() {
+  return invoke<CatalogFetchStagingDomainSummary[]>("list_poe2db_staging_domains");
+}
+
+export function startCatalogFetch(request: StartCatalogFetchRequest) {
+  return invoke<CatalogFetchStatus>("start_catalog_fetch", { request });
 }
 
 export function loadModifierFamilies() {

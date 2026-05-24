@@ -69,6 +69,7 @@
 
 - 在 Cursor 右下角確認為 **UTF-8**（**不要**選 UTF-8 with BOM）。
 - 執行資料收集腳本時使用 `pwsh`，例如：`pwsh -File scripts/collect_poe2db_skills.ps1`。
+- poe2db catalog pipeline（I029）：`npm.cmd run fetch:poe2db:smoke` 或 `npm.cmd run fetch:poe2db:full`；亦可在 Catalog Dev **Pipeline** 面板觸發。產物在 `data/poe2db-staging/`（`check:encoding` 跳過此目錄）。
 - 提交前執行 `npm.cmd run check:encoding`，確認沒有 BOM、CRLF、缺 final newline 或 JSON 解析錯誤。
 
 ### 已有亂碼

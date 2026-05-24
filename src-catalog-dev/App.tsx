@@ -6,7 +6,19 @@ import { AreaMapInspector } from "./areas/AreaMapInspector";
 import { AreasSectionMapList } from "./areas/AreasSectionMapList";
 import { buildAreaSections, type AreaSectionNode } from "./areas/areasSections";
 
-type CatalogView = "areas" | "gems" | "modifiers" | "diagnostics";
+import { PipelinePanel } from "./pipeline/PipelinePanel";
+
+type CatalogView = "areas" | "pipeline" | "gems" | "modifiers" | "diagnostics";
+
+const CATALOG_VIEWS: { id: CatalogView; label: string }[] = [
+  { id: "areas", label: "區域" },
+  { id: "gems", label: "技能" },
+  { id: "modifiers", label: "詞綴" },
+  { id: "diagnostics", label: "診斷" },
+  { id: "pipeline", label: "資料管線" },
+];
+
+const VIEW_LABELS = Object.fromEntries(CATALOG_VIEWS.map((view) => [view.id, view.label]));
 
 type LoadState =
   | { kind: "loading" }
@@ -81,31 +93,43 @@ export default function App() {
       <header className="catalog-dev-header">
         <div>
           <h1>PoE2 Catalog Dev</h1>
-          <p>Catalog maintenance shell</p>
+          <p>Catalog maintenance console</p>
         </div>
         <button type="button" onClick={() => void load()}>
           Refresh
         </button>
       </header>
 
-      <main className="catalog-dev-main">
+      <main
+        className={
+          selectedView === "pipeline"
+            ? "catalog-dev-main catalog-dev-main--pipeline"
+            : "catalog-dev-main"
+        }
+      >
         <nav className="catalog-dev-rail" aria-label="Catalog resources">
-          {(["areas", "gems", "modifiers", "diagnostics"] as const).map((view) => (
+          {CATALOG_VIEWS.map((view) => (
             <button
               className={
-                selectedView === view
+                selectedView === view.id
                   ? "catalog-dev-rail-item catalog-dev-rail-item--selected"
                   : "catalog-dev-rail-item"
               }
-              key={view}
-              onClick={() => setSelectedView(view)}
+              key={view.id}
+              onClick={() => setSelectedView(view.id)}
               type="button"
             >
-              {view}
+              {view.label}
             </button>
           ))}
         </nav>
 
+        {selectedView === "pipeline" ? (
+          <section className="catalog-dev-detail-pane catalog-dev-detail-pane--pipeline">
+            <PipelinePanel />
+          </section>
+        ) : (
+          <>
         <aside className="catalog-dev-list-pane">
           {selectedView === "areas" ? (
             <>
@@ -138,8 +162,8 @@ export default function App() {
             </>
           ) : (
             <div className="catalog-dev-placeholder">
-              <h2>{selectedView}</h2>
-              <p>Phase 2 placeholder</p>
+              <h2>{VIEW_LABELS[selectedView] ?? selectedView}</h2>
+              <p>Phase 2 占位</p>
             </div>
           )}
         </aside>
@@ -153,11 +177,13 @@ export default function App() {
             )
           ) : (
             <div className="catalog-dev-placeholder">
-              <h2>{selectedView}</h2>
-              <p>Not implemented in this task.</p>
+              <h2>{VIEW_LABELS[selectedView] ?? selectedView}</h2>
+              <p>Phase 2 占位</p>
             </div>
           )}
         </section>
+          </>
+        )}
       </main>
     </div>
   );

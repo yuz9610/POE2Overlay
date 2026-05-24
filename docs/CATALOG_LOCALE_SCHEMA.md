@@ -18,6 +18,20 @@ Catalog 多語 schema 要同時滿足四件事：
 
 Supported locale set follows [LOCALE_ARCHITECTURE.md](./LOCALE_ARCHITECTURE.md)：`zh-TW`、`zh-CN`、`en`。
 
+## Poe2DB Staging Contract (I029-01)
+
+poe2db 抓取 orchestration 產物寫入 **`data/poe2db-staging/`**（gitignore；**不是** runtime SOT）。I029-02 從此目錄清洗，不再重新決定 URL 或 locale mapping。
+
+| 項目 | 規則 |
+|------|------|
+| Locale path | `zh-TW → tw`、`zh-CN → cn`、`en → us`（與上文 poe2db links 一致） |
+| Orchestrator | `scripts/fetch_poe2db_catalog.ps1`（預設 `-SmokeTest`；`-Full` 全量；`-Domains areas,skills,...` 選域；`-Resume` 略過已完整 artifact） |
+| Status / manifest | `fetch-status.json`、`fetch-manifest.json` 含 `selectedDomains`、`resume`、`skippedCount`、`discoveredTotal`、`completedCount`、`fetchFailureCount`、`parseFailureCount` |
+| Artifact envelope | 每檔 `{ meta: { domain, locale, sourceUrl, sourceSlug, fetchedAt, rowCount, ... }, rows: [...] }` |
+| Domains | `areas/`、`skills/`、`item-bases/`、`modifiers/`（見 task doc smoke 代表頁） |
+
+Smoke 代表 slug：`The_Riverbank`、`Boneshatter`、`Claws`、`Modifiers` / `Claws#ModifiersCalc`。
+
 ## Shared Types
 
 ```ts

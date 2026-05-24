@@ -5,6 +5,7 @@ mod bd_catalog;
 mod build_data;
 mod build_draft;
 mod build_watcher;
+mod catalog_fetch_runner;
 mod client_log;
 mod collection_tasks;
 mod file_dialog;
@@ -1116,9 +1117,14 @@ pub fn run_catalog_dev() {
     );
 
     tauri::Builder::default()
+        .manage(Arc::new(catalog_fetch_runner::CatalogFetchRunner::new()))
         .invoke_handler(tauri::generate_handler![
             trace_app_log,
             load_areas_catalog_summary,
+            catalog_fetch_runner::get_catalog_fetch_status,
+            catalog_fetch_runner::get_catalog_fetch_manifest,
+            catalog_fetch_runner::list_poe2db_staging_domains,
+            catalog_fetch_runner::start_catalog_fetch,
         ])
         .setup(|_app| {
             log::info!(target: "catalog-dev-rust-app", "setup complete");

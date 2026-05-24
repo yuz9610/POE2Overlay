@@ -13,6 +13,8 @@
     "format:rust": "cargo fmt --manifest-path src-tauri/Cargo.toml",
     "format": "npm run format:text && npm run format:rust",
     "check:format": "npm run check:encoding && cargo fmt --manifest-path src-tauri/Cargo.toml -- --check",
+    "fetch:poe2db:smoke": "pwsh -NoLogo -File scripts/fetch_poe2db_catalog.ps1 -SmokeTest",
+    "fetch:poe2db:full": "pwsh -NoLogo -File scripts/fetch_poe2db_catalog.ps1 -Full",
     "preview": "vite preview",
     "tauri": "node scripts/dev/tauri-cli.mjs"
   },

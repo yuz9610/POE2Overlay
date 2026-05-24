@@ -302,6 +302,75 @@ export interface AreasCatalogSummary {
   areas: AreaCatalogEntrySummary[];
 }
 
+export type CatalogFetchDomainId = "areas" | "skills" | "item-bases" | "modifiers";
+
+export interface StartCatalogFetchRequest {
+  smoke: boolean;
+  resume?: boolean;
+  domains?: CatalogFetchDomainId[];
+}
+
+export interface CatalogFetchStatus {
+  state: string;
+  mode: string;
+  phase: string;
+  locale: string;
+  message: string;
+  startedAt: string;
+  updatedAt: string;
+  resume?: boolean;
+  selectedDomains?: CatalogFetchDomainId[];
+  skippedCount?: number;
+  discoveredTotal?: number;
+  discoveryComplete?: boolean;
+  completedCount?: number;
+  fetchFailureCount?: number;
+  parseFailureCount?: number;
+}
+
+export interface CatalogFetchManifestSummary {
+  domain: string;
+  locale: string;
+  artifactCount: number;
+  rowCount: number;
+}
+
+export interface CatalogFetchManifestError {
+  domain: string;
+  locale: string;
+  sourceUrl: string;
+  message: string;
+  hard: boolean;
+  at: string;
+  errorKind?: "fetch" | "parse";
+}
+
+export interface CatalogFetchManifest {
+  fetchedAt: string;
+  startedAt: string;
+  mode: string;
+  state: string;
+  locales: string[];
+  selectedDomains?: CatalogFetchDomainId[];
+  resume?: boolean;
+  skippedCount?: number;
+  discoveredTotal?: number;
+  discoveryComplete?: boolean;
+  completedCount?: number;
+  fetchFailureCount?: number;
+  parseFailureCount?: number;
+  summaries: CatalogFetchManifestSummary[];
+  errors: CatalogFetchManifestError[];
+  errorCount: number;
+  hardFailureCount: number;
+}
+
+export interface CatalogFetchStagingDomainSummary {
+  domain: string;
+  artifactCount: number;
+  samplePaths: string[];
+}
+
 export interface ModifierFamilyEntry {
   modFamily: string;
   label: string;

@@ -10,7 +10,7 @@
 | Task | I029-01 poe2db 抓取 orchestration |
 | Parent item | I029 poe2db Catalog 更新流水線 |
 | Sprint | Sprint 7 |
-| Status | Planned |
+| Status | Done |
 | Dependencies | 無 |
 
 ## 需求
@@ -79,8 +79,69 @@ Non-goals：
 
 ## 決策記錄
 
-待 Step 4 execution plan 回填。
+### Step 4 execution plan（2026-05-24）
+
+- **PS1 引擎**：`scripts/poe2db/*` + `scripts/fetch_poe2db_catalog.ps1`；預設 `-SmokeTest`，`-Full` 全量。
+- **Staging**：`data/poe2db-staging/`（gitignore）；artifact envelope + `fetch-status.json` / `fetch-manifest.json`。
+- **Catalog Dev 控制台**：`catalog_fetch_runner.rs` 背景 thread spawn `pwsh`；Pipeline 面板 + IPC / event；**僅 catalog-dev** 允許 shell，Overlay / BD Manager 仍禁止。
+- **I029-02 handoff**：staging contract 寫入 [CATALOG_LOCALE_SCHEMA.md § Poe2DB Staging Contract](../../CATALOG_LOCALE_SCHEMA.md#poe2db-staging-contract-i029-01)。
+
+### Diagnostic logging plan
+
+| 驗收操作 | 預期 log 文件 / target / 關鍵字 | 最低 level |
+|----------|----------------------------------|------------|
+| Catalog Dev Pipeline → Smoke fetch | `logs/catalog_dev.log` / `catalog-dev-rust-fetch` / `starting fetch`、`fetch finished` | info |
+| Catalog Dev Pipeline UI | `logs/catalog_dev.log` / `catalog-dev-ui-pipeline` / `fetch.start`、`status.changed`、`refresh.ready` | info / debug |
+| CLI smoke fetch | stdout manifest path；`fetch-manifest.json` `hardFailureCount: 0` | — |
 
 ## 成果
 
-待 Step 4 / Step 5 回填。
+### Step 4 implementation result（2026-05-24）
+
+- 新增 poe2db orchestration：
+  - `scripts/poe2db/Poe2DbCommon.ps1`、`Fetch-Areas.ps1`、`Fetch-Skills.ps1`、`Fetch-ItemBases.ps1`、`Fetch-Modifiers.ps1`
+  - `scripts/fetch_poe2db_catalog.ps1`
+  - `npm run fetch:poe2db:smoke` / `fetch:poe2db:full`
+- Staging contract：`data/poe2db-staging/` + envelope JSON + status / manifest；`check:encoding` 跳過 staging 目錄。
+- Catalog Dev 整合：
+  - Rust `catalog_fetch_runner.rs`：background thread + `start_catalog_fetch` / status / manifest / staging domain IPC
+  - Event `catalog-fetch-status-changed`
+  - UI `src-catalog-dev/pipeline/PipelinePanel.tsx`（Pipeline  rail）
+- 文檔：`ARCHITECTURE.md`、`CATALOG_LOCALE_SCHEMA.md`、`ENCODING.md`、`SPRINTS.md`
+
+### 验收操作与 log 对照表
+
+| 手動步驟 | 預期結果 |
+|----------|----------|
+| `npm.cmd run fetch:poe2db:smoke` | exit 0；`data/poe2db-staging/` 含 areas / skills / item-bases / modifiers 代表 artifact（三語 where applicable） |
+| 檢查 `The_Riverbank.*.json`、`Boneshatter.*.json`、`Claws.*.json` | `meta.sourceUrl` / `locale` / `fetchedAt` 正確 |
+| `npm.cmd run tauri -- dev --target catalog-dev` → Pipeline → Smoke fetch | UI 顯示 running → completed；`logs/catalog_dev.log` 有 `catalog-dev-rust-fetch` |
+| `npm.cmd run check:encoding` / `npm.cmd run build` / `cargo clippy -- -D warnings` | pass |
+
+### Step 4 verification（2026-05-24）
+
+| 項目 | 結果 |
+|------|------|
+| `npm.cmd run fetch:poe2db:smoke` | Pass（hard failures 0） |
+| `npm.cmd run check:encoding` | Pass |
+| `npm.cmd run build` | Pass |
+| `cargo clippy -- -D warnings` | Pass |
+| Catalog Dev Pipeline UI | 未在本 session 手動 smoke（CLI + IPC 已就緒） |
+
+### Step 5 acceptance（2026-05-24）
+
+| 項目 | 結果 |
+|------|------|
+| `npm.cmd run fetch:poe2db:smoke` | Pass（hard failures 0；`discoveredTotal: 18`） |
+| Staging 代表页 metadata | Pass（`The_Riverbank.zh-TW.json` 等含 `sourceUrl` / `locale` / `fetchedAt`） |
+| Catalog Dev Pipeline → 烟测 | Pass（`logs/catalog_dev.log`：`pwsh exit code=Some(0)`、`state=completed`） |
+| 选域 full fetch / Resume / discover 进度 | Pass（session 内验收；非原 Step 4 最小 scope，已交付） |
+| `npm.cmd run check:encoding` / `build` / `clippy` | Pass（Accept 前复跑） |
+
+**Accept 备注：**
+
+- 全量 areas 对部分 Act 索引 slug（如 `patreon`、`Endgame`）会 hard fail；orchestrator 正确记录错误，留待 I029-02 或 follow-up 过滤。
+- 反复跑：**同路径 artifact 覆盖**；未选 domain 的旧文件保留；**Resume** 跳过已完整 artifact。
+- 全量 skills 索引 parse 问题若仍存在，不在 smoke 验收范围。
+
+**Follow-up（不挡 Accept）：** Act 索引 junk slug 过滤；可选「清空 staging」控制。

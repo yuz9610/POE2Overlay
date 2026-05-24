@@ -20,6 +20,9 @@ data/profile/*
 # Generated from catalog JSON: areas, skills, item bases, modifiers
 data/catalog.db
 
+# Poe2db pipeline staging (I029); not runtime input
+data/poe2db-staging/
+
 # AI / manual build drafts (see docs/BUILD_JSON_DRAFT.md)
 data/build/.drafts/*.json
 
