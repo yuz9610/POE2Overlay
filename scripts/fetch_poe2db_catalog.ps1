@@ -66,6 +66,8 @@ try {
 
     Complete-Poe2DbDiscovery -Context $Context
 
+    Import-Poe2DbResumeProgress -Context $Context
+
     if ($selectedDomains -contains "areas") {
         Invoke-Poe2DbFetchAreas -Context $Context
     }

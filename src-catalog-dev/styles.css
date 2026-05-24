@@ -306,6 +306,36 @@ input {
   gap: 18px;
 }
 
+.catalog-dev-pipeline-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.catalog-dev-pipeline-tabs button {
+  background: var(--catalog-dev-surface-2, #2a2a2e);
+  border: 1px solid var(--catalog-dev-border, #444);
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 8px 14px;
+}
+
+.catalog-dev-pipeline-tabs button.is-active {
+  background: var(--catalog-dev-accent, #3d6db5);
+  border-color: transparent;
+  color: #fff;
+}
+
+.catalog-dev-pipeline-tabs button.is-disabled {
+  opacity: 0.85;
+}
+
+.catalog-dev-pipeline-summary {
+  color: var(--catalog-dev-muted-fg, #aaa);
+}
+
 .catalog-dev-pipeline-section h2,
 .catalog-dev-pipeline-section h3 {
   font-size: 1.05rem;

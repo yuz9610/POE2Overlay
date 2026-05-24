@@ -59,7 +59,7 @@
 - **共用 Rust library**：`poe2_area_overlay_lib` 提供 catalog、`list_build_files`、`load_build_info`、`save_build_info`（I002-04）等；BD Manager 與 Catalog Dev 註冊子集 IPC（含 catalog 查詢）。
 - **共用 catalog 讀取層**：Overlay、BD Manager、Catalog Dev 皆透過 `storage::read_areas_catalog()` / `bd_catalog::load_areas_catalog_summary()` 讀取 `catalog.db`；前端共用 `src/api/tauri.ts` 與 `src/types.ts` 型別。Catalog Dev 不複製 DB/schema 解析邏輯，只提供 dev UI shell。
 - **跨進程同步**：BD Manager 存檔後，Overlay 的 `build_watcher` 可 emit `build-changed`，使正在使用該檔的 profile 重載 build 與 area hints。BD Manager 進程在啟動時亦會啟動 `build_watcher`（僅用於 emit `build-files-changed` 供列表刷新與詳情 `diskUpdated` 偵測；不 emit `build-changed`）。
-- **Catalog Dev 維護控制台**：`src-catalog-dev/` 提供 areas 瀏覽與 **Pipeline** 面板；Rust `catalog_fetch_runner.rs` 在背景 thread spawn `scripts/fetch_poe2db_catalog.ps1`（需 **pwsh 7+**），產物寫入 `data/poe2db-staging/`（gitignore，runtime 不讀）。Overlay / BD Manager **仍禁止** HTTP／shell。
+- **Catalog Dev 維護控制台**：`src-catalog-dev/` 提供 areas 瀏覽與 **Pipeline** 面板；Rust `catalog_fetch_runner.rs` spawn `scripts/fetch_poe2db_catalog.ps1`（**pwsh 7+**）→ `data/poe2db-staging/`；`catalog_process_runner.rs` spawn `scripts/process_poe2db_catalog.mjs`（**node**）→ `data/poe2db-normalized/`。兩者互斥背景 job。Overlay / BD Manager **仍禁止** HTTP／shell。
 - **前端分離**：Overlay 用 `index.html` + `src/`；BD Manager 用 `bd-manager.html` + `src-bd-manager/`；Catalog Dev 用 `catalog-dev.html` + `src-catalog-dev/`。三者共用 `src/api/tauri.ts`、`src/types.ts`。**勿**與 `useOverlayData.buildInfo` 共用編輯 state。
 
 ### 開發同啟
@@ -275,7 +275,8 @@ flowchart LR
 | `list_build_files` / `load_build_info` / `save_build_info` | BD 列表、讀取、寫回（`save_build_info` 主要供 BD Manager） |
 | `list_build_drafts` / `load_build_draft` / `save_build_draft` / `import_build_json` / `pick_and_import_build_json` | BD Manager：draft 列表／讀寫；**Import**（原生檔案選擇 → draft-1 校驗並寫入 `.drafts/` 後刪除來源檔；v2／v3 略過校驗 → `data/build/`） |
 | `load_areas_catalog_summary` / `load_gear_catalog` | BD Manager / Catalog Dev：areas 輔助；裝備槽位／底材／詞綴 catalog（Catalog Dev 目前註冊 areas summary + pipeline fetch） |
-| `start_catalog_fetch` / `get_catalog_fetch_status` / `get_catalog_fetch_manifest` / `list_poe2db_staging_domains` | **Catalog Dev only**：背景 thread 觸發 poe2db fetch（`start_catalog_fetch` 接受 `{ smoke, resume?, domains? }`）；讀 `data/poe2db-staging/` status / manifest |
+| `start_catalog_fetch` / `get_catalog_fetch_status` / `get_catalog_fetch_manifest` / `list_poe2db_staging_domains` | **Catalog Dev only**：背景 thread 觸發 poe2db fetch（`start_catalog_fetch` 接受 `{ smoke, resume?, domains?, locales? }`）；讀 `data/poe2db-staging/` status / manifest；staging domain 列表含 `summaryLabel` / `localeCount` / `stats`；與 process 互斥 |
+| `start_catalog_process` / `get_catalog_process_status` / `get_catalog_validation_summary` / `list_poe2db_normalized_domains` | **Catalog Dev only**：背景 thread 觸發 staging 清洗／校驗（`start_catalog_process` 接受 `{ smoke, domains?, locales? }`，只覆寫勾選 domain）；讀 `data/poe2db-normalized/` status / validation summary；normalized domain 列表含 sections/maps 等摘要與語系數；與 fetch 互斥 |
 | `load_flask_reminders` / `load_gem_reminders` / `load_gem_data` | 靜態提醒與寶石資料 |
 | `get_equipment_recommendation` | 裝備底材／詞綴建議 |
 | `reload_area_hints` | 依 build 檔重載 area hints |
@@ -334,7 +335,8 @@ flowchart LR
 | `data/skills/*.json` | `gem_data.rs` | `SkillGems` / `SupportGems` / …（同上） |
 | `data/poe2_item_bases_tw.json` | `item_mod_data.rs` | `ItemBases`（同上） |
 | `data/poe2_modifiers_tw.json` | `item_mod_data.rs` | `Modifiers`（同上） |
-| `data/poe2db-staging/` | —（pipeline 中間產物；I029） | — 非 runtime；由 `scripts/fetch_poe2db_catalog.ps1` 寫入；Catalog Dev 只讀 status / manifest |
+| `data/poe2db-staging/` | —（pipeline raw；I029-01） | — 非 runtime；`fetch_poe2db_catalog.ps1` 寫入 |
+| `data/poe2db-normalized/` | —（pipeline normalized；I029-02） | — 非 runtime；`process_poe2db_catalog.mjs` 寫入；I029-03 diff 輸入 |
 | `data/build/*.json` | `build_data.rs`、`area_hints.rs`（覆寫） | — 非 Catalog |
 | `data/settings.example.json` | 文件／範例 | — |
 | `data/settings.json` | `settings.rs` | —（gitignore） |
@@ -456,7 +458,7 @@ Idea、sprint、task 與驗收流程見 **[PROJECT_WORKFLOW.md](./PROJECT_WORKFL
 | 區域提示邏輯 | `area_hints.rs`、`data/areas.json` |
 | BD 卡片欄位（Overlay **只讀**） | `build_data.rs`、`BUILD_JSON.md`、`src/utils/buildSchema.ts`（載入 migrate、`gearPlansForStage`）、`src/cards/components/*` |
 | BD Manager UI（第二 exe） | `bd_manager_main.rs`、`run_bd_manager()`、`src-bd-manager/`、`tauri.bd-manager.conf.json` |
-| Catalog Dev UI（第三 exe） | `catalog_dev_main.rs`、`run_catalog_dev()`、`catalog_fetch_runner.rs`、`src-catalog-dev/`、`tauri.catalog-dev.conf.json`、`bd_catalog.rs` shared reader |
+| Catalog Dev UI（第三 exe） | `catalog_dev_main.rs`、`run_catalog_dev()`、`catalog_fetch_runner.rs`、`catalog_process_runner.rs`、`src-catalog-dev/`、`tauri.catalog-dev.conf.json`、`bd_catalog.rs` shared reader |
 | BD JSON 寫回 | `build_data.rs`（`save_build_info`）、`bd_catalog.rs`、`src-bd-manager/useBuildEditor.ts` |
 | 新 Tauri 命令 | `lib.rs` + `src/api/tauri.ts` + `types.ts` |
 | 新 UI 面板 | `CardStack.tsx`、`useCardStack.tsx` |

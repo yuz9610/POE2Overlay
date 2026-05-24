@@ -97,6 +97,66 @@ function New-Poe2DbFetchContext {
     }
 }
 
+function New-Poe2DbSlugList {
+    param([string[]]$Initial = @())
+
+    $list = New-Object System.Collections.Generic.List[string]
+    foreach ($item in @($Initial)) {
+        if ($item -ne "") {
+            [void]$list.Add([string]$item)
+        }
+    }
+    return ,$list
+}
+
+function Add-Poe2DbUniqueSlug {
+    param(
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
+        [System.Collections.Generic.List[string]]$List,
+        [Parameter(Mandatory = $true)][string]$Slug
+    )
+
+    if ($Slug -ne "" -and -not $List.Contains($Slug)) {
+        [void]$List.Add($Slug)
+    }
+}
+
+function Import-Poe2DbResumeProgress {
+    param(
+        [Parameter(Mandatory = $true)]$Context
+    )
+
+    if (-not $Context.Resume) {
+        return
+    }
+
+    $statusPath = Join-Path $Context.StagingDir "fetch-status.json"
+    if (-not (Test-Path -LiteralPath $statusPath)) {
+        return
+    }
+
+    try {
+        $status = Get-Content -LiteralPath $statusPath -Raw | ConvertFrom-Json
+    } catch {
+        return
+    }
+
+    $Context.Errors = New-Object System.Collections.Generic.List[object]
+    $Context.Summaries = New-Object System.Collections.Generic.List[object]
+    $Context.HardFailureCount = 0
+    $Context.FetchFailureCount = 0
+    $Context.ParseFailureCount = 0
+    $Context.CompletedCount = 0
+    $Context.SkippedCount = 0
+
+    Update-Poe2DbFetchStatus `
+        -Context $Context `
+        -State "running" `
+        -Phase "init" `
+        -Message "Resume: retrying incomplete artifacts (discovered $($Context.DiscoveredTotal) items)"
+}
+
 function Test-Poe2DbArtifactComplete {
     param(
         [Parameter(Mandatory = $true)][string]$StagingDir,

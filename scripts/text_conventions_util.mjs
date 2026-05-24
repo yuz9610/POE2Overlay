@@ -4,6 +4,7 @@ export function isSkippedPath(relativePath) {
   return (
     normalized.startsWith("src-tauri/gen/") ||
     normalized.startsWith("data/poe2db-staging/") ||
-    normalized.startsWith("data/poe2db-staging-test/")
+    normalized.startsWith("data/poe2db-staging-test/") ||
+    normalized.startsWith("data/poe2db-normalized/")
   );
 }

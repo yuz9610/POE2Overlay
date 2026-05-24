@@ -25,12 +25,28 @@ poe2db 抓取 orchestration 產物寫入 **`data/poe2db-staging/`**（gitignore�
 | 項目 | 規則 |
 |------|------|
 | Locale path | `zh-TW → tw`、`zh-CN → cn`、`en → us`（與上文 poe2db links 一致） |
-| Orchestrator | `scripts/fetch_poe2db_catalog.ps1`（預設 `-SmokeTest`；`-Full` 全量；`-Domains areas,skills,...` 選域；`-Resume` 略過已完整 artifact） |
-| Status / manifest | `fetch-status.json`、`fetch-manifest.json` 含 `selectedDomains`、`resume`、`skippedCount`、`discoveredTotal`、`completedCount`、`fetchFailureCount`、`parseFailureCount` |
-| Artifact envelope | 每檔 `{ meta: { domain, locale, sourceUrl, sourceSlug, fetchedAt, rowCount, ... }, rows: [...] }` |
+| Orchestrator | `scripts/fetch_poe2db_catalog.ps1`（預設 `-SmokeTest`；`-Full` 全量；`-Domains areas,skills,...` 選域；`-Locales zh-TW,zh-CN,en` 選語系；`-Resume` 略過已完整 artifact） |
+| Status / manifest | `fetch-status.json`、`fetch-manifest.json` 含 `selectedDomains`、`resume`、`skippedCount`、`discoveredTotal`、`completedCount`、`fetchFailureCount`、`parseFailureCount`；manifest 含 `locales` |
+| Artifact envelope | 每檔 `{ meta, rows }`；areas 另含 `section-index.{locale}.json`、`sections/{SectionSlug}.{locale}.json`（Area 表）、`pages/{mapSlug}.{locale}.json` |
 | Domains | `areas/`、`skills/`、`item-bases/`、`modifiers/`（見 task doc smoke 代表頁） |
 
 Smoke 代表 slug：`The_Riverbank`、`Boneshatter`、`Claws`、`Modifiers` / `Claws#ModifiersCalc`。
+
+## Poe2DB Normalized Output Contract (I029-02)
+
+清洗／校驗 orchestration 讀取 **`data/poe2db-staging/`**，寫入 **`data/poe2db-normalized/`**（gitignore；**不是** runtime SOT）。I029-03 從 normalized JSON 與 validation summary 產 diff，不再解析 raw staging envelope。
+
+| 項目 | 規則 |
+|------|------|
+| Orchestrator | `scripts/process_poe2db_catalog.mjs`（`npm.cmd run process:poe2db:smoke` 或 `process:poe2db`；`--domains` / `--locales` 局部清洗；Catalog Dev Pipeline **清洗** Tab） |
+| Status | `process-status.json`（`state` / `phase` / `selectedDomains` / `selectedLocales` / `localeCount` / `errorCount` / `warningCount`）；event `catalog-process-status-changed` |
+| Validation summary | `validation-summary.json`（`state: passed\|failed`；`selectedDomains` / `localeCount`；`domains.*.errors/warnings`；`totals.errorCount`） |
+| Clean manifest | `clean-manifest.json`（`selectedDomains` / `selectedLocales` / `localeCount` / `rowCounts`） |
+| Outputs | `areas/sections/{sectionSlug}.json`（含 maps 表）、`areas/section-index.json`、`areas/map-records.json`；`item-bases/{categorySlug}.json`；`skills/gems.json`；`modifiers/families.json` + `modifiers/tiers.json` |
+| Area discovery | `Act` 列出 section（Act_1…4 + 3 interlude）；各 section 頁 **Area / N** 表格的 `WorldAreas` 連結為 map slug；不再從 Act 索引抓 Ascendancy/Crafting 等 junk |
+| Identity | area map slug、skill slug、item `item_slug`、modifier `mod_families`；tier 列用 deterministic `rowKey` |
+
+Fetch 與 process **互斥**（同一時間只允許一個背景 job）。
 
 ## Shared Types
 

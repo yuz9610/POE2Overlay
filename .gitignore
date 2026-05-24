@@ -22,6 +22,7 @@ data/catalog.db
 
 # Poe2db pipeline staging (I029); not runtime input
 data/poe2db-staging/
+data/poe2db-normalized/
 
 # AI / manual build drafts (see docs/BUILD_JSON_DRAFT.md)
 data/build/.drafts/*.json

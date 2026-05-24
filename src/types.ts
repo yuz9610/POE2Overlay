@@ -308,7 +308,10 @@ export interface StartCatalogFetchRequest {
   smoke: boolean;
   resume?: boolean;
   domains?: CatalogFetchDomainId[];
+  locales?: CatalogLocaleId[];
 }
+
+export type CatalogLocaleId = "zh-TW" | "zh-CN" | "en";
 
 export interface CatalogFetchStatus {
   state: string;
@@ -368,6 +371,69 @@ export interface CatalogFetchManifest {
 export interface CatalogFetchStagingDomainSummary {
   domain: string;
   artifactCount: number;
+  summaryLabel: string;
+  localeCount: number;
+  stats: CatalogDomainStat[];
+  samplePaths: string[];
+}
+
+export interface CatalogDomainStat {
+  label: string;
+  value: number;
+}
+
+export interface StartCatalogProcessRequest {
+  smoke: boolean;
+  domains?: CatalogFetchDomainId[];
+  locales?: CatalogLocaleId[];
+}
+
+export interface CatalogProcessStatus {
+  state: string;
+  mode: string;
+  phase: string;
+  message: string;
+  startedAt: string;
+  updatedAt: string;
+  selectedDomains?: CatalogFetchDomainId[];
+  selectedLocales?: CatalogLocaleId[];
+  localeCount?: number;
+  errorCount?: number;
+  warningCount?: number;
+}
+
+export interface CatalogValidationIssue {
+  level: string;
+  domain: string;
+  code: string;
+  message: string;
+  recordId?: string;
+}
+
+export interface CatalogValidationTotals {
+  errorCount: number;
+  warningCount: number;
+  infoCount?: number;
+}
+
+export interface CatalogValidationSummary {
+  schemaVersion: number;
+  generatedAt: string;
+  state: string;
+  sourceStagingDir?: string;
+  normalizedDir?: string;
+  domains?: Record<string, unknown>;
+  totals: CatalogValidationTotals;
+  errors?: CatalogValidationIssue[];
+  warnings?: CatalogValidationIssue[];
+}
+
+export interface CatalogNormalizedDomainSummary {
+  domain: string;
+  recordCount: number;
+  summaryLabel: string;
+  localeCount: number;
+  stats: CatalogDomainStat[];
   samplePaths: string[];
 }
 

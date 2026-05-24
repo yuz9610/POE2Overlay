@@ -9,6 +9,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
+use crate::catalog_pipeline_util::{normalize_domains, normalize_locales};
 use crate::paths;
 
 const FETCH_STATUS_FILE: &str = "fetch-status.json";
@@ -72,6 +73,8 @@ pub struct StartCatalogFetchRequest {
     #[serde(default)]
     pub resume: bool,
     pub domains: Option<Vec<String>>,
+    #[serde(default)]
+    pub locales: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -131,7 +134,17 @@ pub struct CatalogFetchManifest {
 pub struct CatalogFetchStagingDomainSummary {
     pub domain: String,
     pub artifact_count: u64,
+    pub summary_label: String,
+    pub locale_count: u64,
+    pub stats: Vec<CatalogDomainStat>,
     pub sample_paths: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogDomainStat {
+    pub label: String,
+    pub value: u64,
 }
 
 pub struct CatalogFetchRunner {
@@ -305,6 +318,7 @@ fn is_rust_placeholder_status(status: &CatalogFetchStatus) -> bool {
 fn run_fetch_job(app: AppHandle, runner: Arc<CatalogFetchRunner>, request: StartCatalogFetchRequest) {
     let mode = if request.smoke { "smoke" } else { "full" };
     let domains = normalize_domains(request.domains.as_deref());
+    let locales = normalize_locales(request.locales.as_deref());
 
     let (repo_root, staging_dir, script_path) = match resolve_fetch_paths() {
         Ok(paths) => paths,
@@ -392,11 +406,17 @@ fn run_fetch_job(app: AppHandle, runner: Arc<CatalogFetchRunner>, request: Start
         }
     }
 
+    command.arg("-Locales");
+    for locale in &locales {
+        command.arg(locale);
+    }
+
     log::info!(
         target: "catalog-dev-rust-fetch",
-        "starting fetch mode={mode} resume={} domains={} repo={} staging={} script={}",
+        "starting fetch mode={mode} resume={} domains={} locales={} repo={} staging={} script={}",
         request.resume,
         domains.join(","),
+        locales.join(","),
         repo_root.display(),
         staging_dir.display(),
         script_path.display()
@@ -561,8 +581,82 @@ fn collect_json_files(path: PathBuf, count: &mut u64, samples: &mut Vec<String>)
     }
 }
 
+fn staging_manifest(staging_dir: &Path) -> Option<CatalogFetchManifest> {
+    let path = staging_dir.join(FETCH_MANIFEST_FILE);
+    if !path.is_file() {
+        return None;
+    }
+    read_json_file(&path).ok()
+}
+
+fn build_staging_summary_label(
+    domain: &str,
+    artifact_count: u64,
+    manifest: Option<&CatalogFetchManifest>,
+) -> (String, u64, Vec<CatalogDomainStat>) {
+    let locale_count = manifest
+        .map(|entry| entry.locales.len() as u64)
+        .unwrap_or(0);
+
+    if domain == "areas" {
+        if let Some(entry) = manifest {
+            let section_count = entry
+                .summaries
+                .iter()
+                .filter(|row| row.domain == "areas-section-index")
+                .map(|row| row.row_count)
+                .max()
+                .unwrap_or(0)
+                .max(0) as u64;
+            let map_count = entry
+                .summaries
+                .iter()
+                .filter(|row| row.domain == "areas-pages")
+                .map(|row| row.row_count)
+                .max()
+                .unwrap_or(0)
+                .max(0) as u64;
+            let locales = locale_count.max(1);
+            let stats = vec![
+                CatalogDomainStat {
+                    label: "sections".to_string(),
+                    value: section_count,
+                },
+                CatalogDomainStat {
+                    label: "maps/locale".to_string(),
+                    value: map_count,
+                },
+                CatalogDomainStat {
+                    label: "artifacts".to_string(),
+                    value: artifact_count,
+                },
+            ];
+            let summary_label = format!(
+                "{artifact_count} artifacts · {section_count} sections · {map_count} maps/語系 · {locales} 語系"
+            );
+            return (summary_label, locales, stats);
+        }
+    }
+
+    let locales = locale_count.max(if artifact_count > 0 { 1 } else { 0 });
+    let summary_label = if locales > 0 {
+        format!("{artifact_count} artifacts · {locales} 語系")
+    } else {
+        format!("{artifact_count} artifacts")
+    };
+    (
+        summary_label,
+        locales,
+        vec![CatalogDomainStat {
+            label: "artifacts".to_string(),
+            value: artifact_count,
+        }],
+    )
+}
+
 fn collect_domain_summary(staging_dir: &Path, domain: &str) -> CatalogFetchStagingDomainSummary {
     let domain_dir = staging_dir.join(domain);
+    let manifest = staging_manifest(staging_dir);
     let mut sample_paths = Vec::new();
     let mut artifact_count = 0u64;
 
@@ -577,9 +671,15 @@ fn collect_domain_summary(staging_dir: &Path, domain: &str) -> CatalogFetchStagi
     sample_paths.sort();
     sample_paths.truncate(5);
 
+    let (summary_label, locale_count, stats) =
+        build_staging_summary_label(domain, artifact_count, manifest.as_ref());
+
     CatalogFetchStagingDomainSummary {
         domain: domain.to_string(),
         artifact_count,
+        summary_label,
+        locale_count,
+        stats,
         sample_paths,
     }
 }
@@ -624,40 +724,19 @@ pub fn list_poe2db_staging_domains() -> Result<Vec<CatalogFetchStagingDomainSumm
     ])
 }
 
-fn normalize_domains(domains: Option<&[String]>) -> Vec<String> {
-    const ALL: [&str; 4] = ["areas", "skills", "item-bases", "modifiers"];
-    let Some(list) = domains.filter(|d| !d.is_empty()) else {
-        return ALL.iter().map(|d| d.to_string()).collect();
-    };
-    let mut out = Vec::new();
-    for domain in list {
-        let trimmed = domain.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        if trimmed == "all" {
-            return ALL.iter().map(|d| d.to_string()).collect();
-        }
-        if ALL.contains(&trimmed) && !out.iter().any(|d| d == trimmed) {
-            out.push(trimmed.to_string());
-        }
-    }
-    if out.is_empty() {
-        ALL.iter().map(|d| d.to_string()).collect()
-    } else {
-        out
-    }
-}
-
 #[tauri::command]
 pub fn start_catalog_fetch(
     app: AppHandle,
     runner: State<'_, Arc<CatalogFetchRunner>>,
+    process_runner: State<'_, Arc<super::catalog_process_runner::CatalogProcessRunner>>,
     request: StartCatalogFetchRequest,
 ) -> Result<CatalogFetchStatus, String> {
     runner.clear_finished_thread();
     if runner.is_running() {
         return Err("catalog fetch is already running".to_string());
+    }
+    if process_runner.is_running() {
+        return Err("catalog process is already running".to_string());
     }
 
     if runner

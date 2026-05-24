@@ -45,7 +45,11 @@ import type {
   CatalogFetchManifest,
   CatalogFetchStagingDomainSummary,
   CatalogFetchStatus,
+  CatalogNormalizedDomainSummary,
+  CatalogProcessStatus,
+  CatalogValidationSummary,
   StartCatalogFetchRequest,
+  StartCatalogProcessRequest,
   BuildGearPlan,
   BuildInfo,
   BuildDraft,
@@ -243,6 +247,22 @@ export function listPoe2dbStagingDomains() {
 
 export function startCatalogFetch(request: StartCatalogFetchRequest) {
   return invoke<CatalogFetchStatus>("start_catalog_fetch", { request });
+}
+
+export function getCatalogProcessStatus() {
+  return invoke<CatalogProcessStatus>("get_catalog_process_status");
+}
+
+export function getCatalogValidationSummary() {
+  return invoke<CatalogValidationSummary | null>("get_catalog_validation_summary");
+}
+
+export function listPoe2dbNormalizedDomains() {
+  return invoke<CatalogNormalizedDomainSummary[]>("list_poe2db_normalized_domains");
+}
+
+export function startCatalogProcess(request: StartCatalogProcessRequest) {
+  return invoke<CatalogProcessStatus>("start_catalog_process", { request });
 }
 
 export function loadModifierFamilies() {
