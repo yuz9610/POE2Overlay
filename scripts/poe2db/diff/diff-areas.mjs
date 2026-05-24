@@ -3,6 +3,7 @@ import {
   createChange,
   displayNameForLocale,
   localeGaps,
+  localizedSnapshot,
   summarizeDomainChanges,
 } from "./diff-util.mjs";
 
@@ -67,6 +68,8 @@ export function diffAreas(baselineAreas, candidateAreas, locales, { smoke = fals
           details: {
             dbSectionName,
             candidateSectionSlug: sectionSlug,
+            before: dbSectionName,
+            after: sectionSlug,
           },
         }),
       );
@@ -117,6 +120,15 @@ export function diffAreas(baselineAreas, candidateAreas, locales, { smoke = fals
         details: {
           dbSectionName: baselineMap.sectionName ?? "",
           dbMapName: baselineMap.name,
+          baselineDisplayNames: {
+            "zh-TW": baselineMap.name,
+            dbSectionName: baselineMap.sectionName ?? "",
+          },
+          before: {
+            "zh-TW": baselineMap.name,
+            dbSectionName: baselineMap.sectionName ?? "",
+          },
+          after: null,
         },
       }),
     );

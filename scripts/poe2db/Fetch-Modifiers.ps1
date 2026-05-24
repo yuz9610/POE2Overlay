@@ -144,7 +144,7 @@ function Get-Poe2DbModifierLocalePlan {
     $indexRelativePath = "modifiers/index.$Locale.json"
     $indexUrl = Build-Poe2DbUrl -Locale $Locale -Slug "Modifiers"
 
-    if ($Context.Resume -and (Test-Poe2DbArtifactComplete -StagingDir $Context.StagingDir -RelativePath $indexRelativePath)) {
+    if (Test-Poe2DbSkipForRetryOnly -Context $Context -RelativePath $indexRelativePath) {
         $indexRows = @(
             (Get-Content -LiteralPath (Join-Path $Context.StagingDir $indexRelativePath) -Raw | ConvertFrom-Json).rows
         )
@@ -333,7 +333,6 @@ function Invoke-Poe2DbFetchModifiers {
         $locale = [string]$plan.locale
         try {
             if ($plan.skipIndexWrite) {
-                $Context.SkippedCount++
                 Update-Poe2DbFetchProgress -Context $Context
             } else {
                 Write-Poe2DbStagingArtifact `
@@ -352,38 +351,12 @@ function Invoke-Poe2DbFetchModifiers {
             $artifactCount = 0
             $rowCount = 0
             foreach ($category in @($plan.categories)) {
-                $relativePath = "modifiers/categories/$($category.category_slug).$locale.json"
-                $url = Build-Poe2DbUrl -Locale $locale -Slug $category.category_slug -Fragment "ModifiersCalc"
-                if ($Context.Resume -and (Test-Poe2DbArtifactComplete -StagingDir $Context.StagingDir -RelativePath $relativePath)) {
-                    $Context.SkippedCount++
-                    Update-Poe2DbFetchProgress -Context $Context
+                $slug = [string]$category.category_slug
+                if (Invoke-Poe2DbFetchSingleModifierCategoryPage -Context $Context -Locale $locale -CategorySlug $slug) {
+                    $relativePath = "modifiers/categories/$slug.$locale.json"
                     $existing = Get-Content -LiteralPath (Join-Path $Context.StagingDir $relativePath) -Raw | ConvertFrom-Json
                     $artifactCount++
                     $rowCount += [int]$existing.meta.rowCount
-                    continue
-                }
-
-                Update-Poe2DbFetchStatus -Context $Context -State "running" -Phase "modifiers" -Locale $locale -Message "Fetching $($category.category_slug)"
-                try {
-                    $rows = Read-Poe2DbModifierCategoryRows -Context $Context -Locale $locale -Category $category
-                    if ($rows.Count -eq 0) {
-                        Add-Poe2DbFetchError -Context $Context -Domain "modifiers" -Locale $locale -SourceUrl $url -Message "No modifier rows parsed for '$($category.category_slug)'" -ErrorKind parse -Hard
-                        continue
-                    }
-
-                    Write-Poe2DbStagingArtifact `
-                        -Context $Context `
-                        -Domain "modifiers" `
-                        -RelativePath $relativePath `
-                        -Locale $locale `
-                        -SourceUrl $url `
-                        -SourceSlug $category.category_slug `
-                        -Rows $rows
-
-                    $artifactCount++
-                    $rowCount += $rows.Count
-                } catch {
-                    Add-Poe2DbFetchError -Context $Context -Domain "modifiers" -Locale $locale -SourceUrl $url -Message $_.Exception.Message -ErrorKind fetch -Hard
                 }
             }
 

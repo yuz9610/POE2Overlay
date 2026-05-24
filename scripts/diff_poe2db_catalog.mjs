@@ -43,6 +43,9 @@ function parseArgs(argv) {
     domains: [],
     locales: [],
   };
+  const hasNormalizedDir = argv.includes("--normalized-dir");
+  const hasOutputDir = argv.includes("--output-dir");
+  const hasBaseline = argv.includes("--baseline-snapshot");
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--smoke") {
@@ -59,6 +62,23 @@ function parseArgs(argv) {
     } else if (arg === "--locales") {
       options.locales = collectFlagValues(argv, i);
       i += options.locales.length;
+    }
+  }
+  if (options.smoke) {
+    if (!hasNormalizedDir) {
+      options.normalizedDir = path.join(repoRoot, "data", "poe2db-test", "normalized");
+    }
+    if (!hasOutputDir) {
+      options.outputDir = path.join(repoRoot, "data", "poe2db-test", "diff");
+    }
+    if (!hasBaseline) {
+      options.baselineSnapshot = path.join(
+        repoRoot,
+        "data",
+        "poe2db-test",
+        "diff",
+        BASELINE_SNAPSHOT_FILE,
+      );
     }
   }
   return options;

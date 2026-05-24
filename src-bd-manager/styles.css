@@ -96,6 +96,19 @@ body,
   margin: 10px 0 14px;
 }
 
+.bd-detail-loading {
+  border: 1px solid rgba(138, 180, 248, 0.35);
+  border-radius: 8px;
+  background: rgba(138, 180, 248, 0.08);
+  padding: 20px;
+}
+
+.bd-detail-loading-hint {
+  color: #bdc1c6;
+  font-size: 0.92rem;
+  margin-top: 8px;
+}
+
 .bd-save-failed {
   align-items: center;
   display: flex;

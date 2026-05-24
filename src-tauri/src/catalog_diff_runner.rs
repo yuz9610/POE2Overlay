@@ -11,8 +11,10 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::catalog_baseline_export;
 use crate::catalog_pipeline_util::{normalize_domains, normalize_locales};
-use crate::catalog_process_runner::poe2db_normalized_dir;
-use crate::paths;
+use crate::catalog_pipeline_util::{
+    clear_pipeline_dir_pair, ensure_pipeline_path, poe2db_diff_dir, poe2db_diff_dir_for,
+    poe2db_normalized_dir_for, pipeline_data_dir, resolve_repo_root,
+};
 
 const DIFF_STATUS_FILE: &str = "diff-status.json";
 const DIFF_REPORT_FILE: &str = "diff-report.json";
@@ -93,6 +95,8 @@ pub struct CatalogDiffChange {
     #[serde(default)]
     pub record_id: String,
     pub message: String,
+    #[serde(default)]
+    pub details: serde_json::Value,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -158,51 +162,19 @@ impl CatalogDiffRunner {
     }
 }
 
-fn normalize_path(path: PathBuf) -> PathBuf {
-    #[cfg(windows)]
-    {
-        let text = path.display().to_string();
-        if let Some(stripped) = text.strip_prefix(r"\\?\") {
-            return PathBuf::from(stripped);
-        }
-    }
-    path
-}
 
-fn canonicalize_existing(path: PathBuf) -> PathBuf {
-    normalize_path(fs::canonicalize(&path).unwrap_or(path))
-}
+fn resolve_diff_paths(smoke: bool) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf, PathBuf), String> {
+    let repo_root = resolve_repo_root();
+    let data_dir = pipeline_data_dir();
 
-pub fn poe2db_diff_dir() -> PathBuf {
-    let dir = paths::data_dir().join("poe2db-diff");
-    if dir.is_dir() {
-        canonicalize_existing(dir)
-    } else {
-        dir
-    }
-}
-
-fn resolve_diff_paths() -> Result<(PathBuf, PathBuf, PathBuf, PathBuf, PathBuf), String> {
-    let data_dir = paths::data_dir();
-    fs::create_dir_all(&data_dir).map_err(|error| error.to_string())?;
-    let data_dir = canonicalize_existing(data_dir);
-
-    let repo_root = data_dir
-        .parent()
-        .ok_or_else(|| "failed to resolve repo root from data directory".to_string())?
-        .to_path_buf();
-    let repo_root = canonicalize_existing(repo_root);
-
-    let diff_dir = data_dir.join("poe2db-diff");
+    let diff_dir = ensure_pipeline_path(poe2db_diff_dir_for(smoke));
     fs::create_dir_all(&diff_dir).map_err(|error| error.to_string())?;
-    let diff_dir = canonicalize_existing(diff_dir);
 
-    let normalized_dir = poe2db_normalized_dir();
-    let script_path = repo_root.join(DIFF_SCRIPT);
+    let normalized_dir = ensure_pipeline_path(poe2db_normalized_dir_for(smoke));
+    let script_path = ensure_pipeline_path(repo_root.join(DIFF_SCRIPT));
     if !script_path.is_file() {
         return Err(format!("diff script not found: {}", script_path.display()));
     }
-    let script_path = canonicalize_existing(script_path);
 
     Ok((repo_root, diff_dir, normalized_dir, script_path, data_dir))
 }
@@ -291,7 +263,7 @@ fn run_diff_job(
         emit_status(&app, &status);
     };
 
-    let (repo_root, diff_dir, normalized_dir, script_path, _data_dir) = match resolve_diff_paths() {
+    let (repo_root, diff_dir, normalized_dir, script_path, _data_dir) = match resolve_diff_paths(request.smoke) {
         Ok(paths) => paths,
         Err(message) => {
             fail(&runner, message);
@@ -485,6 +457,7 @@ pub fn start_catalog_diff(
     runner: State<'_, Arc<CatalogDiffRunner>>,
     fetch_runner: State<'_, Arc<super::catalog_fetch_runner::CatalogFetchRunner>>,
     process_runner: State<'_, Arc<super::catalog_process_runner::CatalogProcessRunner>>,
+    import_runner: State<'_, Arc<super::catalog_import_runner::CatalogImportRunner>>,
     request: StartCatalogDiffRequest,
 ) -> Result<CatalogDiffStatus, String> {
     runner.clear_finished_thread();
@@ -496,6 +469,9 @@ pub fn start_catalog_diff(
     }
     if process_runner.is_running() {
         return Err("catalog process is already running".to_string());
+    }
+    if import_runner.is_running() {
+        return Err("catalog import is already running".to_string());
     }
 
     if runner
@@ -541,3 +517,36 @@ pub fn start_catalog_diff(
     emit_status(&app, &status);
     Ok(status)
 }
+
+#[tauri::command]
+pub fn clear_poe2db_diff(
+    app: AppHandle,
+    runner: State<'_, Arc<CatalogDiffRunner>>,
+) -> Result<CatalogDiffStatus, String> {
+    runner.clear_finished_thread();
+    if runner.is_running() {
+        return Err("cannot clear diff while diff is running".to_string());
+    }
+
+    let cleared = clear_pipeline_dir_pair(
+        &poe2db_diff_dir_for(false),
+        &poe2db_diff_dir_for(true),
+    )?;
+    let diff_dir = poe2db_diff_dir();
+    let idle = CatalogDiffStatus {
+        state: "idle".to_string(),
+        message: if cleared > 0 {
+            format!("Cleared {cleared} diff entries")
+        } else {
+            "Diff directory is already empty".to_string()
+        },
+        updated_at: now_timestamp(),
+        ..CatalogDiffStatus::default()
+    };
+    write_diff_status_file(&diff_dir, &idle)?;
+    runner.set_status(idle.clone());
+    emit_status(&app, &idle);
+    log::info!(target: "catalog-dev-rust-diff", "cleared diff entries={cleared}");
+    Ok(idle)
+}
+

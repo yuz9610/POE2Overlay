@@ -397,12 +397,35 @@ input {
   height: 10px;
   margin-bottom: 12px;
   overflow: hidden;
+  display: flex;
 }
 
 .catalog-dev-pipeline-progress-fill {
   background: linear-gradient(90deg, #4c8bf5, #6ec1ff);
   height: 100%;
   transition: width 0.25s ease;
+}
+
+.catalog-dev-pipeline-progress-bar-segmented {
+  gap: 1px;
+}
+
+.catalog-dev-pipeline-progress-segment {
+  height: 100%;
+  min-width: 0;
+  transition: width 0.25s ease;
+}
+
+.catalog-dev-pipeline-progress-segment-completed {
+  background: linear-gradient(90deg, #3d9a62, #6ecf8a);
+}
+
+.catalog-dev-pipeline-progress-segment-failed {
+  background: linear-gradient(90deg, #c44b4b, #ef7676);
+}
+
+.catalog-dev-pipeline-progress-segment-pending {
+  background: #3a4658;
 }
 
 .catalog-dev-pipeline-actions {
@@ -460,6 +483,186 @@ input {
   list-style: none;
   margin-top: 6px;
   padding-left: 0;
+}
+
+.catalog-dev-pipeline-stat-link {
+  background: none;
+  border: none;
+  color: #8ec7ff;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.catalog-dev-pipeline-stat-link:hover {
+  color: #b8dcff;
+}
+
+.catalog-dev-pipeline-locale-edit {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.catalog-dev-pipeline-locale-edit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.catalog-dev-pipeline-locale-edit-row input {
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+
+
+.catalog-dev-pipeline-detail-view {
+  display: grid;
+  gap: 12px;
+}
+
+.catalog-dev-pipeline-detail-header {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.catalog-dev-pipeline-detail-header h2 {
+  margin: 0;
+}
+
+.catalog-dev-pipeline-back {
+  background: #2a3340;
+  border: 1px solid #3d4a5c;
+  border-radius: 6px;
+  color: #e6edf3;
+  cursor: pointer;
+  padding: 6px 12px;
+}
+
+.catalog-dev-pipeline-back:hover {
+  background: #343f4f;
+}
+
+
+.catalog-dev-pipeline-table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+.catalog-dev-pipeline-table-toolbar label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 120px;
+}
+
+.catalog-dev-pipeline-table-search {
+  flex: 1 1 220px;
+}
+
+.catalog-dev-pipeline-table-toolbar input,
+.catalog-dev-pipeline-table-toolbar select {
+  background: #1b2430;
+  border: 1px solid #3a4a61;
+  border-radius: 6px;
+  color: inherit;
+  padding: 6px 8px;
+}
+
+.catalog-dev-pipeline-table-pagination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.catalog-dev-pipeline-table-pagination button {
+  background: #314155;
+  border: 1px solid #58708e;
+  border-radius: 6px;
+  color: inherit;
+  padding: 6px 12px;
+}
+
+.catalog-dev-pipeline-table-pagination button:disabled {
+  opacity: 0.45;
+}
+
+.catalog-dev-pipeline-table-compare code {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.catalog-dev-pipeline-table-wrap {
+  overflow-x: auto;
+}
+
+.catalog-dev-pipeline-table {
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 960px;
+  width: 100%;
+}
+
+.catalog-dev-pipeline-table th,
+.catalog-dev-pipeline-table td {
+  border-bottom: 1px solid #2f3947;
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.catalog-dev-pipeline-table th {
+  color: #aeb6c2;
+  font-weight: 600;
+}
+
+.catalog-dev-pipeline-table-detail code {
+  word-break: break-all;
+}
+
+.catalog-dev-pipeline-table a {
+  color: #8ec7ff;
+  word-break: break-all;
+}
+
+.catalog-dev-pipeline-drilldown {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+
+.catalog-dev-pipeline-alert {
+  color: #ffb4a8;
+  margin: 0 0 8px;
+}
+
+.catalog-dev-pipeline-coverage-table td,
+.catalog-dev-pipeline-coverage-table th {
+  text-align: right;
+}
+
+.catalog-dev-pipeline-coverage-table td:first-child,
+.catalog-dev-pipeline-coverage-table th:first-child {
+  text-align: left;
+}
+
+.catalog-dev-pipeline-coverage-low {
+  color: #ffb4a8;
+  font-weight: 600;
+}
+
+.catalog-dev-pipeline-coverage-gap {
+  background: rgba(255, 120, 100, 0.08);
 }
 
 @media (max-width: 760px) {

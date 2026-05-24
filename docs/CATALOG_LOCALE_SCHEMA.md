@@ -20,7 +20,7 @@ Supported locale set follows [LOCALE_ARCHITECTURE.md](./LOCALE_ARCHITECTURE.md)�
 
 ## Poe2DB Staging Contract (I029-01)
 
-poe2db 抓取 orchestration 產物寫入 **`data/poe2db-staging/`**（gitignore；**不是** runtime SOT）。I029-02 從此目錄清洗，不再重新決定 URL 或 locale mapping。
+poe2db 抓取 orchestration 產物寫入 **`data/poe2db-staging/`**（gitignore；**不是** runtime SOT）。**Smoke test** 使用獨立目錄 **`data/poe2db-test/staging/`**（不與 full pipeline 共用）。I029-02 從此目錄清洗，不再重新決定 URL 或 locale mapping。
 
 | 項目 | 規則 |
 |------|------|
@@ -34,7 +34,7 @@ Smoke 代表 slug：`The_Riverbank`、`Boneshatter`、`Claws`、`Modifiers` / `C
 
 ## Poe2DB Normalized Output Contract (I029-02)
 
-清洗／校驗 orchestration 讀取 **`data/poe2db-staging/`**，寫入 **`data/poe2db-normalized/`**（gitignore；**不是** runtime SOT）。I029-03 從 normalized JSON 與 validation summary 產 diff，不再解析 raw staging envelope。
+清洗／校驗 orchestration 讀取 **`data/poe2db-staging/`**（smoke：`data/poe2db-test/staging/`），寫入 **`data/poe2db-normalized/`**（smoke：`data/poe2db-test/normalized/`；gitignore；**不是** runtime SOT）。I029-03 從 normalized JSON 與 validation summary 產 diff，不再解析 raw staging envelope。
 
 | 項目 | 規則 |
 |------|------|
@@ -50,17 +50,29 @@ Fetch 與 process **互斥**（同一時間只允許一個背景 job）。
 
 ## Poe2DB Diff Contract (I029-03)
 
-Diff 以 **`data/catalog.db`**（目前 runtime catalog）為 baseline，對比 **`data/poe2db-normalized/`** candidate，產出 **`data/poe2db-diff/`**（gitignore）。
+Diff 以 **`data/catalog.db`**（目前 runtime catalog）為 baseline，對比 **`data/poe2db-normalized/`** candidate（smoke：`data/poe2db-test/normalized/`），產出 **`data/poe2db-diff/`**（smoke：`data/poe2db-test/diff/`；gitignore）。
 
 | 項目 | 規則 |
 |------|------|
 | Baseline export | Rust `catalog_baseline_export` 讀 `catalog.db` → `baseline-snapshot.json` |
-| Orchestrator | `scripts/diff_poe2db_catalog.mjs`（`npm.cmd run diff:poe2db` / `diff:poe2db:smoke`；Catalog Dev **Diff / 後續** Tab） |
+| Orchestrator | `scripts/diff_poe2db_catalog.mjs`（`npm.cmd run diff:poe2db` / `diff:poe2db:smoke`；Catalog Dev **資料管理 → 對比** Tab） |
 | Artifacts | `diff-report.json`（machine-readable）、`diff-summary.md`、`diff-status.json` |
 | Import gate | `importGate: passed \| blocked`；validation 非 `passed` 或 diff `error` → blocked |
 | Areas 配對 | normalized map **slug** ↔ catalog.db `area_maps.name` 經 `displayName.values['zh-TW']`；hints/rewards 不在 I029-03 scope |
 
-Fetch、process、diff **互斥**。
+Fetch、process、diff、import **互斥**。
+
+## Poe2DB Import Contract (I029-04)
+
+Import 將 **`data/poe2db-normalized/`**（smoke：`data/poe2db-test/normalized/`）轉為 **`data/poe2db-import/staging-json/`**（smoke：`data/poe2db-test/import/staging-json/`；v2 runtime shape），再 **更新 `catalog.db`**（smoke：**`data/poe2db-test/catalog.db`**，不修改 runtime **`data/catalog.db`**）；**不修改 `data/` 既有 legacy JSON**。一般匯入需 gate 通過；**`force: true` 可略過 gate**。僅 **Catalog Dev 資料管理 → 導入** Tab 觸發（無 npm CLI）。
+
+| 項目 | 規則 |
+|------|------|
+| Gate | 一般：`validation-summary.json` passed + `importGate: passed` + warnings 確認；**`force: true` 可略過** |
+| Orchestrator | `scripts/import_poe2db_catalog.mjs`（Catalog Dev **資料管理 → 導入** Tab；Rust 接續寫 `catalog.db`） |
+| DB reimport | Rust 自 staging JSON 呼叫 `import_resource_from_path`；**smoke → `data/poe2db-test/catalog.db`**；full → **`data/catalog.db`**；areas 仍為 match-report only |
+| Areas | **match-report only**；不修改 `areas.json` hints/rewards（I030-04 前保守策略） |
+| Artifacts | `data/poe2db-import/import-report.json`、`import-status.json` |
 
 ## Shared Types
 

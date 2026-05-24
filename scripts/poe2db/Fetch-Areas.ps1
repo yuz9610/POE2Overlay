@@ -168,7 +168,7 @@ function Get-Poe2DbAreaLocalePlan {
     $sectionIndexRelativePath = "areas/section-index.$Locale.json"
     $sectionSlugs = @()
 
-    if ($Context.Resume -and (Test-Poe2DbArtifactComplete -StagingDir $Context.StagingDir -RelativePath $sectionIndexRelativePath)) {
+    if (Test-Poe2DbSkipForRetryOnly -Context $Context -RelativePath $sectionIndexRelativePath) {
         $sectionSlugs = @(
             (Get-Content -LiteralPath (Join-Path $Context.StagingDir $sectionIndexRelativePath) -Raw | ConvertFrom-Json).rows |
                 ForEach-Object { $_.slug }
@@ -251,20 +251,11 @@ function Invoke-Poe2DbFetchAreas {
 
     foreach ($plan in $Context.Plans.areas) {
         $locale = [string]$plan.locale
-        $localePath = Get-Poe2DbLocalePath $locale
         $actUrl = [string]$plan.actUrl
         $sectionIndexRelativePath = [string]$plan.sectionIndexRelativePath
-        $mapSlugsToFetch = New-Poe2DbSlugList
-
-        if ($Context.SmokeTest) {
-            foreach ($slug in @($plan.targetMapSlugs)) {
-                Add-Poe2DbUniqueSlug -List $mapSlugsToFetch -Slug ([string]$slug)
-            }
-        }
 
         try {
-            if ($Context.Resume -and (Test-Poe2DbArtifactComplete -StagingDir $Context.StagingDir -RelativePath $sectionIndexRelativePath)) {
-                $Context.SkippedCount++
+            if (Test-Poe2DbSkipForRetryOnly -Context $Context -RelativePath $sectionIndexRelativePath) {
                 Update-Poe2DbFetchProgress -Context $Context
             } elseif ($null -ne $plan.actHtml) {
                 $sectionRows = @($plan.sectionSlugs | ForEach-Object {
@@ -288,92 +279,34 @@ function Invoke-Poe2DbFetchAreas {
             }
 
             foreach ($sectionSlug in @($plan.targetSections)) {
-                $sectionRelativePath = "areas/sections/$sectionSlug.$locale.json"
-                if ($Context.Resume -and (Test-Poe2DbArtifactComplete -StagingDir $Context.StagingDir -RelativePath $sectionRelativePath)) {
-                    $Context.SkippedCount++
-                    Update-Poe2DbFetchProgress -Context $Context
-                    if (-not $Context.SmokeTest) {
-                        Add-Poe2DbSectionMapSlugsFromArtifact `
-                            -Context $Context `
-                            -TargetList $mapSlugsToFetch `
-                            -Locale $locale `
-                            -SectionSlug $sectionSlug
-                    }
-                    continue
-                }
-
-                $sectionUrl = Build-Poe2DbUrl -Locale $locale -Slug $sectionSlug
-                Update-Poe2DbFetchStatus -Context $Context -State "running" -Phase "areas" -Locale $locale -Message "Fetching section $sectionSlug"
-
-                try {
-                    $sectionHtml = Invoke-Poe2DbRequest -Context $Context -Url $sectionUrl
-                    $sectionRows = Read-Poe2DbSectionAreaTable -Html $sectionHtml -LocalePath $localePath -SectionSlug $sectionSlug
-                    if ($sectionRows.Count -eq 0) {
-                        Add-Poe2DbFetchError -Context $Context -Domain "areas" -Locale $locale -SourceUrl $sectionUrl -Message "Section page missing Area table for '$sectionSlug'" -ErrorKind parse -Hard
-                        continue
-                    }
-
-                    Write-Poe2DbStagingArtifact `
-                        -Context $Context `
-                        -Domain "areas" `
-                        -RelativePath $sectionRelativePath `
-                        -Locale $locale `
-                        -SourceUrl $sectionUrl `
-                        -SourceSlug $sectionSlug `
-                        -SourcePage $sectionSlug `
-                        -Rows $sectionRows
-
-                    if (-not $Context.SmokeTest) {
-                        foreach ($row in $sectionRows) {
-                            Add-Poe2DbUniqueSlug -List $mapSlugsToFetch -Slug ([string]$row.slug)
-                        }
-                    }
-
-                    Add-Poe2DbFetchSummary -Context $Context -Domain "areas-sections" -Locale $locale -ArtifactCount 1 -RowCount $sectionRows.Count
-                } catch {
-                    Add-Poe2DbFetchError -Context $Context -Domain "areas" -Locale $locale -SourceUrl $sectionUrl -Message $_.Exception.Message -ErrorKind fetch -Hard
+                if (Invoke-Poe2DbFetchSingleAreaSectionPage -Context $Context -Locale $locale -SectionSlug ([string]$sectionSlug)) {
+                    Add-Poe2DbFetchSummary -Context $Context -Domain "areas-sections" -Locale $locale -ArtifactCount 1 -RowCount 1
                 }
             }
-
-            $pageRowCount = 0
-            foreach ($slug in @($mapSlugsToFetch)) {
-                $relativePath = "areas/pages/$slug.$locale.json"
-                if ($Context.Resume -and (Test-Poe2DbArtifactComplete -StagingDir $Context.StagingDir -RelativePath $relativePath)) {
-                    $Context.SkippedCount++
-                    $pageRowCount++
-                    Update-Poe2DbFetchProgress -Context $Context
-                    continue
-                }
-
-                $pageUrl = Build-Poe2DbUrl -Locale $locale -Slug $slug
-                Update-Poe2DbFetchStatus -Context $Context -State "running" -Phase "areas" -Locale $locale -Message "Fetching map $slug"
-
-                try {
-                    $pageHtml = Invoke-Poe2DbRequest -Context $Context -Url $pageUrl
-                    $row = Read-Poe2DbAreaPageRow -Html $pageHtml -Slug $slug
-                    if ($row.displayName -eq "") {
-                        Add-Poe2DbFetchError -Context $Context -Domain "areas" -Locale $locale -SourceUrl $pageUrl -Message "Area page missing display name for slug '$slug'" -ErrorKind parse -Hard
-                        continue
-                    }
-
-                    Write-Poe2DbStagingArtifact `
-                        -Context $Context `
-                        -Domain "areas" `
-                        -RelativePath $relativePath `
-                        -Locale $locale `
-                        -SourceUrl $pageUrl `
-                        -SourceSlug $slug `
-                        -Rows @($row)
-
-                    $pageRowCount++
-                } catch {
-                    Add-Poe2DbFetchError -Context $Context -Domain "areas" -Locale $locale -SourceUrl $pageUrl -Message $_.Exception.Message -ErrorKind fetch -Hard
-                }
-            }
-
-            Add-Poe2DbFetchSummary -Context $Context -Domain "areas-pages" -Locale $locale -ArtifactCount $pageRowCount -RowCount $pageRowCount
         } catch {
             Add-Poe2DbFetchError -Context $Context -Domain "areas" -Locale $locale -SourceUrl $actUrl -Message $_.Exception.Message -ErrorKind fetch -Hard
         }
+    }
+
+    Update-Poe2DbAreasMapPageUnion -Context $Context
+
+    foreach ($plan in $Context.Plans.areas) {
+        $locale = [string]$plan.locale
+        $mapSlugs = if ($Context.SmokeTest) {
+            @($plan.targetMapSlugs)
+        } elseif ($Context.PageKeyUnions.ContainsKey("areas-pages")) {
+            @($Context.PageKeyUnions["areas-pages"])
+        } else {
+            @()
+        }
+
+        $pageRowCount = 0
+        foreach ($slug in @($mapSlugs)) {
+            if (Invoke-Poe2DbFetchSingleAreaMapPage -Context $Context -Locale $locale -MapSlug ([string]$slug)) {
+                $pageRowCount++
+            }
+        }
+
+        Add-Poe2DbFetchSummary -Context $Context -Domain "areas-pages" -Locale $locale -ArtifactCount $pageRowCount -RowCount $pageRowCount
     }
 }

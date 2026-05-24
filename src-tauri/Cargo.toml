@@ -25,6 +25,10 @@ path = "src/catalog_dev_main.rs"
 name = "catalog_baseline_export"
 path = "src/bin/catalog_baseline_export.rs"
 
+[[bin]]
+name = "catalog_json_reimport"
+path = "src/bin/catalog_json_reimport.rs"
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

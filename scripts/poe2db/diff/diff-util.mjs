@@ -45,6 +45,11 @@ export function localizedValues(localized) {
   return localized?.values ?? {};
 }
 
+export function localizedSnapshot(localized, locales) {
+  const values = localizedValues(localized);
+  return Object.fromEntries(locales.map((locale) => [locale, values[locale] ?? ""]));
+}
+
 export function localeGaps(localized, locales) {
   const values = localizedValues(localized);
   const sourceLocale = localized?.sourceLocale;

@@ -32,6 +32,8 @@ impl CatalogDb {
             fs::create_dir_all(parent)?;
         }
         let conn = Connection::open(&self.db_path)?;
+        // Parallel lazy imports (Overlay + BD Manager) can contend on the same file.
+        conn.busy_timeout(std::time::Duration::from_secs(60))?;
         conn.execute_batch(SCHEMA)?;
         migrate::ensure_migrated(&conn)?;
         let _ = conn.pragma_update(None, "journal_mode", "WAL");

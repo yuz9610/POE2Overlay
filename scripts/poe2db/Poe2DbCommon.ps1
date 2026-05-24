@@ -56,7 +56,7 @@ function New-Poe2DbFetchContext {
         [Parameter(Mandatory = $true)][string]$StagingDir,
         [string[]]$Locales = @("zh-TW", "zh-CN", "en"),
         [switch]$SmokeTest,
-        [switch]$Resume,
+        [switch]$RetryFailed,
         [string[]]$SelectedDomains = @("areas", "skills", "item-bases", "modifiers"),
         [int]$DelayMilliseconds = 120
     )
@@ -77,7 +77,9 @@ function New-Poe2DbFetchContext {
         StagingDir        = $resolvedStagingDir
         Locales           = @($Locales)
         SmokeTest         = [bool]$SmokeTest
-        Resume            = [bool]$Resume
+        RetryFailed       = [bool]$RetryFailed
+        RetryQueue        = @()
+        RunStartedAt      = ""
         SelectedDomains   = @($SelectedDomains)
         DelayMilliseconds = $DelayMilliseconds
         StartedAt         = (Get-Date).ToUniversalTime().ToString("o")
@@ -94,6 +96,12 @@ function New-Poe2DbFetchContext {
         CurrentMessage    = ""
         DiscoveryComplete = $false
         Plans             = @{}
+        PageKeyUnions     = @{}
+        PageCoverageGaps  = @()
+        PageCoverageExtras = @()
+        ProgressLastFlushUtc  = [DateTime]::UtcNow
+        ProgressPendingWrites = 0
+        ProgressSeededPaths   = $null
     }
 }
 
@@ -122,41 +130,6 @@ function Add-Poe2DbUniqueSlug {
     }
 }
 
-function Import-Poe2DbResumeProgress {
-    param(
-        [Parameter(Mandatory = $true)]$Context
-    )
-
-    if (-not $Context.Resume) {
-        return
-    }
-
-    $statusPath = Join-Path $Context.StagingDir "fetch-status.json"
-    if (-not (Test-Path -LiteralPath $statusPath)) {
-        return
-    }
-
-    try {
-        $status = Get-Content -LiteralPath $statusPath -Raw | ConvertFrom-Json
-    } catch {
-        return
-    }
-
-    $Context.Errors = New-Object System.Collections.Generic.List[object]
-    $Context.Summaries = New-Object System.Collections.Generic.List[object]
-    $Context.HardFailureCount = 0
-    $Context.FetchFailureCount = 0
-    $Context.ParseFailureCount = 0
-    $Context.CompletedCount = 0
-    $Context.SkippedCount = 0
-
-    Update-Poe2DbFetchStatus `
-        -Context $Context `
-        -State "running" `
-        -Phase "init" `
-        -Message "Resume: retrying incomplete artifacts (discovered $($Context.DiscoveredTotal) items)"
-}
-
 function Test-Poe2DbArtifactComplete {
     param(
         [Parameter(Mandatory = $true)][string]$StagingDir,
@@ -169,6 +142,26 @@ function Test-Poe2DbArtifactComplete {
     }
 
     try {
+        $headLength = 4096
+        $head = ""
+        $stream = [System.IO.File]::Open($path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        try {
+            $buffer = New-Object byte[] $headLength
+            $read = $stream.Read($buffer, 0, $headLength)
+            if ($read -gt 0) {
+                $head = [System.Text.Encoding]::UTF8.GetString($buffer, 0, $read)
+            }
+        } finally {
+            $stream.Dispose()
+        }
+
+        if ($head -match '"rowCount"\s*:\s*([1-9]\d*)') {
+            return $true
+        }
+        if ($head -match '"rows"\s*:\s*\[\s*\S') {
+            return $true
+        }
+
         $raw = [System.IO.File]::ReadAllText($path)
         $json = $raw | ConvertFrom-Json
         if ($null -eq $json.meta) {
@@ -211,6 +204,14 @@ function Add-Poe2DbFetchError {
     if ($Hard) {
         $Context.HardFailureCount++
     }
+    $eventKind = if ($ErrorKind -eq "fetch") { "fetch_failed" } else { "parse_failed" }
+    Add-Poe2DbFetchEvent `
+        -Context $Context `
+        -Kind $eventKind `
+        -Domain $Domain `
+        -Locale $Locale `
+        -SourceUrl $SourceUrl `
+        -Message $Message
     Write-Warning "[$Domain/$Locale] $Message ($SourceUrl)"
     Update-Poe2DbFetchProgress -Context $Context
 }
@@ -251,18 +252,35 @@ function Complete-Poe2DbDiscovery {
     )
 
     $Context.DiscoveryComplete = $true
+    $remaining = [Math]::Max(0, [int]$Context.DiscoveredTotal - [int]$Context.CompletedCount)
+    $message = if ($null -ne $Context.ProgressSeededPaths) {
+        "发现完成：已有 $($Context.CompletedCount) / $($Context.DiscoveredTotal) 项，待抓取 $remaining 项"
+    } else {
+        "发现完成，共 $($Context.DiscoveredTotal) 项待处理"
+    }
     Update-Poe2DbFetchStatus `
         -Context $Context `
         -State "running" `
         -Phase "discover" `
-        -Message "发现完成，共 $($Context.DiscoveredTotal) 项待处理"
+        -Message $message
 }
 
 function Update-Poe2DbFetchProgress {
     param(
-        [Parameter(Mandatory = $true)]$Context
+        [Parameter(Mandatory = $true)]$Context,
+        [switch]$ForceFlush
     )
 
+    if (-not $ForceFlush) {
+        $Context.ProgressPendingWrites = [int]$Context.ProgressPendingWrites + 1
+        $elapsedMs = ([DateTime]::UtcNow - [DateTime]$Context.ProgressLastFlushUtc).TotalMilliseconds
+        if ($Context.ProgressPendingWrites -lt 20 -and $elapsedMs -lt 500) {
+            return
+        }
+    }
+
+    $Context.ProgressPendingWrites = 0
+    $Context.ProgressLastFlushUtc = [DateTime]::UtcNow
     Update-Poe2DbFetchStatus `
         -Context $Context `
         -State "running" `
@@ -299,18 +317,18 @@ function Update-Poe2DbFetchStatus {
         message           = $Context.CurrentMessage
         startedAt         = $Context.StartedAt
         updatedAt         = (Get-Date).ToUniversalTime().ToString("o")
-        resume            = [bool]$Context.Resume
         selectedDomains   = @($Context.SelectedDomains)
-        skippedCount      = [int]$Context.SkippedCount
         discoveredTotal   = [int]$Context.DiscoveredTotal
         discoveryComplete = [bool]$Context.DiscoveryComplete
         completedCount    = [int]$Context.CompletedCount
         fetchFailureCount = [int]$Context.FetchFailureCount
         parseFailureCount = [int]$Context.ParseFailureCount
+        pendingCount      = [Math]::Max(0, [int]$Context.DiscoveredTotal - [int]$Context.CompletedCount - [int]$Context.FetchFailureCount - [int]$Context.ParseFailureCount)
     }
 
     $statusPath = Join-Path $Context.StagingDir "fetch-status.json"
     Write-Utf8NoBomLfFile -Path $statusPath -Content ($payload | ConvertTo-Json -Depth 4)
+    Sync-Poe2DbFetchRun -Context $Context -LastState $State
 }
 
 function Write-Utf8NoBomLfFile {
@@ -351,11 +369,11 @@ function Write-Poe2DbStagingArtifact {
         else { @($Rows) }
     )
 
-    if ($Context.Resume -and (Test-Poe2DbArtifactComplete -StagingDir $Context.StagingDir -RelativePath $RelativePath)) {
-        $Context.SkippedCount++
-        Update-Poe2DbFetchProgress -Context $Context
+    if (Test-Poe2DbSkipForRetryOnly -Context $Context -SourceUrl $SourceUrl -RelativePath $RelativePath) {
         return $artifactPath
     }
+
+    Test-Poe2DbFetchCancelled -Context $Context
 
     $payload = [ordered]@{
         meta = [ordered]@{
@@ -372,9 +390,40 @@ function Write-Poe2DbStagingArtifact {
     }
 
     Write-Utf8NoBomLfFile -Path $artifactPath -Content ($payload | ConvertTo-Json -Depth 12)
-    $Context.CompletedCount++
+    Register-Poe2DbRetrySuccess -Context $Context -SourceUrl $SourceUrl -RelativePath $RelativePath
+
+    $shouldIncrement = $true
+    if (-not $Context.RetryFailed -and $null -ne $Context.ProgressSeededPaths) {
+        $shouldIncrement = -not $Context.ProgressSeededPaths.Contains($RelativePath)
+    }
+    if ($shouldIncrement) {
+        $Context.CompletedCount++
+        if ($null -ne $Context.ProgressSeededPaths) {
+            [void]$Context.ProgressSeededPaths.Add($RelativePath)
+        }
+    }
+
+    Add-Poe2DbFetchEvent `
+        -Context $Context `
+        -Kind "completed" `
+        -Domain $Domain `
+        -Locale $Locale `
+        -SourceUrl $SourceUrl `
+        -RelativePath $RelativePath `
+        -DiscoveredFrom $SourcePage
     Update-Poe2DbFetchProgress -Context $Context
     return $artifactPath
+}
+
+function Test-Poe2DbFetchCancelled {
+    param(
+        [Parameter(Mandatory = $true)]$Context
+    )
+
+    $cancelPath = Join-Path $Context.StagingDir "fetch-cancel.flag"
+    if (Test-Path -LiteralPath $cancelPath) {
+        throw [System.OperationCanceledException]::new("Fetch cancelled by user")
+    }
 }
 
 function Invoke-Poe2DbRequest {
@@ -384,9 +433,16 @@ function Invoke-Poe2DbRequest {
     )
 
     try {
+        Test-Poe2DbFetchCancelled -Context $Context
         $response = Invoke-WebRequest -Uri $Url -UseBasicParsing
         if ($Context.DelayMilliseconds -gt 0) {
-            Start-Sleep -Milliseconds $Context.DelayMilliseconds
+            $remaining = [int]$Context.DelayMilliseconds
+            while ($remaining -gt 0) {
+                Test-Poe2DbFetchCancelled -Context $Context
+                $chunk = [Math]::Min($remaining, 200)
+                Start-Sleep -Milliseconds $chunk
+                $remaining -= $chunk
+            }
         }
         return $response.Content
     } catch {
@@ -407,8 +463,6 @@ function Write-Poe2DbFetchManifest {
         state            = $State
         locales          = @($Context.Locales)
         selectedDomains  = @($Context.SelectedDomains)
-        resume           = [bool]$Context.Resume
-        skippedCount      = [int]$Context.SkippedCount
         discoveredTotal   = [int]$Context.DiscoveredTotal
         discoveryComplete = [bool]$Context.DiscoveryComplete
         completedCount    = [int]$Context.CompletedCount
@@ -418,11 +472,73 @@ function Write-Poe2DbFetchManifest {
         errors           = @($Context.Errors.ToArray())
         errorCount       = $Context.Errors.Count
         hardFailureCount = $Context.HardFailureCount
+        pageCoverageGaps = @($Context.PageCoverageGaps)
+        pageCoverageExtras = @($Context.PageCoverageExtras)
     }
 
     $manifestPath = Join-Path $Context.StagingDir "fetch-manifest.json"
     Write-Utf8NoBomLfFile -Path $manifestPath -Content ($manifest | ConvertTo-Json -Depth 8)
     return $manifestPath
+}
+
+
+function Test-Poe2DbLocaleCoverage {
+    param(
+        [Parameter(Mandatory = $true)]$Context,
+        [switch]$Hard
+    )
+
+    if ($Context.SmokeTest -or $Context.RetryFailed) {
+        return
+    }
+
+    $byDomain = @{}
+    foreach ($summary in @($Context.Summaries)) {
+        $domain = [string]$summary.domain
+        $locale = [string]$summary.locale
+        if (-not $byDomain.ContainsKey($domain)) {
+            $byDomain[$domain] = @{}
+        }
+        $current = 0
+        if ($byDomain[$domain].ContainsKey($locale)) {
+            $current = [int]$byDomain[$domain][$locale]
+        }
+        $byDomain[$domain][$locale] = $current + [int]$summary.rowCount
+    }
+
+    foreach ($domain in @($byDomain.Keys)) {
+        $max = 0
+        $counts = @{}
+        foreach ($locale in @($Context.Locales)) {
+            $count = 0
+            if ($byDomain[$domain].ContainsKey($locale)) {
+                $count = [int]$byDomain[$domain][$locale]
+            }
+            $counts[$locale] = $count
+            if ($count -gt $max) {
+                $max = $count
+            }
+        }
+        if ($max -le 0) {
+            continue
+        }
+        foreach ($locale in @($Context.Locales)) {
+            $count = [int]$counts[$locale]
+            if ($count -ge $max) {
+                continue
+            }
+            $message = "Locale coverage gap: $domain/$locale has $count rows, expected $max (match other locales)"
+            $errorDomain = ($domain -split "-")[0]
+            Add-Poe2DbFetchError `
+                -Context $Context `
+                -Domain $errorDomain `
+                -Locale $locale `
+                -SourceUrl "locale-coverage://$domain" `
+                -Message $message `
+                -ErrorKind parse `
+                -Hard:$Hard
+        }
+    }
 }
 
 function Add-Poe2DbFetchSummary {

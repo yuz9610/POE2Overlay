@@ -44,13 +44,31 @@ pub fn needs_import(db: &CatalogDb, resource: CatalogResource) -> Result<bool, S
 
 pub fn import_resource(db: &CatalogDb, resource: CatalogResource) -> Result<(), StorageError> {
     let path = JsonCatalogStore::resolve_path(resource)?;
+    import_resource_from_path(db, resource, &path)
+}
+
+pub fn import_resource_from_path(
+    db: &CatalogDb,
+    resource: CatalogResource,
+    path: &std::path::Path,
+) -> Result<(), StorageError> {
+    crate::storage::catalog_import_lock::with_catalog_import_lock(|| {
+        import_resource_from_path_unlocked(db, resource, path)
+    })
+}
+
+fn import_resource_from_path_unlocked(
+    db: &CatalogDb,
+    resource: CatalogResource,
+    path: &std::path::Path,
+) -> Result<(), StorageError> {
     if !path.is_file() {
         return Err(StorageError::NotFound {
             resource: resource.label().to_string(),
-            path: Some(path),
+            path: Some(path.to_path_buf()),
         });
     }
-    let raw = fs::read_to_string(&path)?;
+    let raw = fs::read_to_string(path)?;
     let content = strip_bom(&raw);
     let document: Value = serde_json::from_str(content)?;
 

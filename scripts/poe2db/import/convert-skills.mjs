@@ -1,0 +1,75 @@
+import fs from "node:fs";
+import path from "node:path";
+import { mapGemClassToResource, readJsonFile, writeJsonFile } from "../../poe2db_catalog_util.mjs";
+import { atomicWriteJson, localeValue } from "./import-util.mjs";
+import { resolveSkillsOutputDir, SKILL_RESOURCE_FILES } from "./staging-paths.mjs";
+
+function convertSkillGem(gem) {
+  const zhTw = gem.rawByLocale?.["zh-TW"] ?? {};
+  return {
+    gem_class: zhTw.gem_class ?? "",
+    source_page: zhTw.source_page ?? gem.slug ?? "",
+    slug: gem.slug ?? "",
+    name: localeValue(gem.displayName, "zh-TW") || zhTw.name || "",
+    cut_level: zhTw.cut_level ?? 0,
+    raw_tags: zhTw.raw_tags ?? "",
+    source_url: gem.source?.sourceUrl ?? zhTw.source_url ?? "",
+    support_requirement_text: zhTw.support_requirement_text ?? "",
+    support_required_strength: gem.requirements?.strength ?? zhTw.support_required_strength ?? 0,
+    support_required_dexterity: gem.requirements?.dexterity ?? zhTw.support_required_dexterity ?? 0,
+    support_required_intelligence:
+      gem.requirements?.intelligence ?? zhTw.support_required_intelligence ?? 0,
+    reservation_text: zhTw.reservation_text ?? "",
+    reservation_spirit: gem.reservationSpirit ?? zhTw.reservation_spirit ?? 0,
+    extra_reservation_text: zhTw.extra_reservation_text ?? "",
+    extra_reservation_spirit: zhTw.extra_reservation_spirit ?? 0,
+  };
+}
+
+function readLegacyGems(skillsDir, fileName) {
+  const filePath = path.join(skillsDir, fileName);
+  if (!fs.existsSync(filePath)) {
+    return [];
+  }
+  return readJsonFile(filePath);
+}
+
+export function applySkillsImport(repoRoot, skills, { smoke = false, dbOnly = false, stagingRoot } = {}) {
+  const skillsDir = resolveSkillsOutputDir(repoRoot, { dbOnly, stagingRoot });
+  fs.mkdirSync(skillsDir, { recursive: true });
+
+  const byResource = new Map();
+  for (const gem of skills.gems ?? []) {
+    const resource = gem.resource ?? mapGemClassToResource(gem.rawByLocale?.["zh-TW"]?.gem_class);
+    if (!resource || !SKILL_RESOURCE_FILES[resource]) {
+      continue;
+    }
+    if (!byResource.has(resource)) {
+      byResource.set(resource, []);
+    }
+    byResource.get(resource).push(convertSkillGem(gem));
+  }
+
+  const written = [];
+  const resourcesToWrite = dbOnly && !smoke
+    ? Object.keys(SKILL_RESOURCE_FILES)
+    : [...byResource.keys()];
+
+  for (const resource of resourcesToWrite) {
+    const fileName = SKILL_RESOURCE_FILES[resource];
+    const converted = byResource.get(resource) ?? [];
+    const filePath = path.join(skillsDir, fileName);
+    let nextRows = converted;
+
+    if (smoke && !dbOnly) {
+      const existing = readLegacyGems(skillsDir, fileName);
+      const slugs = new Set(converted.map((row) => row.slug));
+      nextRows = [...existing.filter((row) => !slugs.has(row.slug)), ...converted];
+      nextRows.sort((a, b) => String(a.slug ?? "").localeCompare(String(b.slug ?? "")));
+    }
+
+    atomicWriteJson(filePath, nextRows, writeJsonFile);
+    written.push({ resource, fileName, rowCount: nextRows.length, updated: converted.length });
+  }
+  return written;
+}

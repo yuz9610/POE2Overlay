@@ -45,13 +45,20 @@ import type {
   CatalogDiffReport,
   CatalogDiffStatus,
   CatalogFetchManifest,
+  CatalogFetchRun,
+  CatalogFetchEventsFile,
   CatalogFetchStagingDomainSummary,
   CatalogFetchStatus,
+  CatalogImportReport,
+  CatalogImportStatus,
   CatalogNormalizedDomainSummary,
   CatalogProcessStatus,
+  PatchNormalizedLocalizedRequest,
+  PatchNormalizedLocalizedResult,
   CatalogValidationSummary,
   StartCatalogDiffRequest,
   StartCatalogFetchRequest,
+  StartCatalogImportRequest,
   StartCatalogProcessRequest,
   BuildGearPlan,
   BuildInfo,
@@ -252,6 +259,39 @@ export function startCatalogFetch(request: StartCatalogFetchRequest) {
   return invoke<CatalogFetchStatus>("start_catalog_fetch", { request });
 }
 
+export function stopCatalogFetch() {
+  return invoke<CatalogFetchStatus>("stop_catalog_fetch");
+}
+
+export function clearPoe2dbStaging() {
+  return invoke<CatalogFetchStatus>("clear_poe2db_staging");
+}
+export function getCatalogFetchRun() {
+  return invoke<CatalogFetchRun | null>("get_catalog_fetch_run");
+}
+
+export function getCatalogFetchEvents() {
+  return invoke<CatalogFetchEventsFile>("get_catalog_fetch_events");
+}
+
+
+export function patchNormalizedLocalized(request: PatchNormalizedLocalizedRequest) {
+  return invoke<PatchNormalizedLocalizedResult>("patch_normalized_localized", { request });
+}
+
+export function clearPoe2dbNormalized() {
+  return invoke<CatalogProcessStatus>("clear_poe2db_normalized");
+}
+
+export function clearPoe2dbDiff() {
+  return invoke<CatalogDiffStatus>("clear_poe2db_diff");
+}
+
+export function clearPoe2dbImport() {
+  return invoke<CatalogImportStatus>("clear_poe2db_import");
+}
+
+
 export function getCatalogProcessStatus() {
   return invoke<CatalogProcessStatus>("get_catalog_process_status");
 }
@@ -278,6 +318,18 @@ export function getCatalogDiffReport() {
 
 export function startCatalogDiff(request: StartCatalogDiffRequest) {
   return invoke<CatalogDiffStatus>("start_catalog_diff", { request });
+}
+
+export function getCatalogImportStatus() {
+  return invoke<CatalogImportStatus>("get_catalog_import_status");
+}
+
+export function getCatalogImportReport() {
+  return invoke<CatalogImportReport | null>("get_catalog_import_report");
+}
+
+export function startCatalogImport(request: StartCatalogImportRequest) {
+  return invoke<CatalogImportStatus>("start_catalog_import", { request });
 }
 
 export function loadModifierFamilies() {

@@ -5,6 +5,7 @@
 //! **User JSON** — `settings`, `profile/*`, `build/*` use `fs` + `serde_json` in their modules.
 
 mod catalog;
+mod catalog_import_lock;
 mod catalog_load;
 mod error;
 
@@ -14,7 +15,9 @@ use std::time::SystemTime;
 use serde::de::DeserializeOwned;
 
 pub use catalog::sqlite::{
-    best_modifier_tier, ensure_resource_imported, item_bases_for_pool, ItemBaseRow,
+    best_modifier_tier, ensure_resource_imported, import_resource, import_resource_from_path,
+    item_bases_for_pool,
+    ItemBaseRow,
 };
 pub use catalog::{
     AreaBook, AreaEntry, AreaMapReward, AreaSection, AreasCatalog, AreasCatalogLoader, CatalogDb,

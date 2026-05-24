@@ -2,6 +2,7 @@ import {
   createChange,
   displayNameForLocale,
   localeGaps,
+  localizedSnapshot,
   summarizeDomainChanges,
 } from "./diff-util.mjs";
 
@@ -40,7 +41,13 @@ export function diffModifiers(baselineModifiers, candidateModifiers, locales, { 
           code: "locale_gap",
           recordId: family.id,
           message: `Modifier family ${family.id} missing locales: ${missingLocales.join(", ")}`,
-          details: { missingLocales },
+          details: {
+            missingLocales,
+            baselineDisplayNames: { "zh-TW": baseline.label ?? "" },
+            candidateDisplayNames: localizedSnapshot(family.displayName, locales),
+            before: { "zh-TW": baseline.label ?? "" },
+            after: localizedSnapshot(family.displayName, locales),
+          },
         }),
       );
     }
@@ -56,6 +63,7 @@ export function diffModifiers(baselineModifiers, candidateModifiers, locales, { 
           code: "family_label_changed",
           recordId: family.id,
           message: `Modifier family ${family.id} label changed ${baselineLabel} -> ${candidateLabel}`,
+          details: { before: baselineLabel, after: candidateLabel },
         }),
       );
     }
@@ -70,6 +78,11 @@ export function diffModifiers(baselineModifiers, candidateModifiers, locales, { 
         code: "family_removed",
         recordId: familyId,
         message: `catalog.db modifier family ${familyId} (${baseline.label}) missing from normalized output`,
+        details: {
+          baselineDisplayNames: { "zh-TW": baseline.label ?? "" },
+          before: { "zh-TW": baseline.label ?? "" },
+          after: null,
+        },
       }),
     );
   }

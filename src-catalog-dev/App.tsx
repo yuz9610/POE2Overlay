@@ -15,7 +15,7 @@ const CATALOG_VIEWS: { id: CatalogView; label: string }[] = [
   { id: "gems", label: "技能" },
   { id: "modifiers", label: "詞綴" },
   { id: "diagnostics", label: "診斷" },
-  { id: "pipeline", label: "資料管線" },
+  { id: "pipeline", label: "資料管理" },
 ];
 
 const VIEW_LABELS = Object.fromEntries(CATALOG_VIEWS.map((view) => [view.id, view.label]));

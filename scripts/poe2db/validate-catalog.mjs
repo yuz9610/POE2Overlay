@@ -5,7 +5,18 @@ import {
   SMOKE_SKILL_SLUGS,
   createValidationAccumulator,
   nowIso,
+  stagingArtifactPath,
+  buildPoe2DbUrl,
 } from "../poe2db_catalog_util.mjs";
+
+function validationIssueMeta(source, pathHints, locale) {
+  const slug = pathHints.recordId;
+  return {
+    recordPath: stagingArtifactPath(pathHints.domain, slug, locale, pathHints),
+    sourceUrl: slug ? buildPoe2DbUrl(locale, slug) : source?.sourceUrl,
+    sourcePage: source?.sourcePage ?? slug,
+  };
+}
 
 function validateLocalizedText(
   acc,
@@ -14,21 +25,43 @@ function validateLocalizedText(
   field,
   localized,
   locales,
-  { allowEmpty = false } = {},
+  { allowEmpty = false, source, pathHints = {} } = {},
 ) {
+  const pathContext = { domain, recordId, ...pathHints };
   if (!localized || typeof localized !== "object") {
-    acc.add("error", domain, "missing_localized_field", `${field} missing`, recordId);
+    acc.add(
+      "error",
+      domain,
+      "missing_localized_field",
+      `${field} missing`,
+      recordId,
+      validationIssueMeta(source, pathContext, localized?.sourceLocale ?? locales[0]),
+    );
     return;
   }
   const sourceLocale = localized.sourceLocale;
   if (!locales.includes(sourceLocale)) {
-    acc.add("error", domain, "invalid_source_locale", `${field}.sourceLocale invalid`, recordId);
+    acc.add(
+      "error",
+      domain,
+      "invalid_source_locale",
+      `${field}.sourceLocale invalid`,
+      recordId,
+      validationIssueMeta(source, pathContext, sourceLocale),
+    );
   }
   const values = localized.values ?? {};
   if (!allowEmpty) {
     const sourceValue = values[sourceLocale];
     if (sourceValue === undefined || sourceValue === "") {
-      acc.add("error", domain, "missing_source_value", `${field}.values[${sourceLocale}] missing`, recordId);
+      acc.add(
+        "error",
+        domain,
+        "missing_source_value",
+        `${field}.values[${sourceLocale}] missing`,
+        recordId,
+        validationIssueMeta(source, pathContext, sourceLocale),
+      );
     }
   }
   for (const locale of locales) {
@@ -37,7 +70,14 @@ function validateLocalizedText(
     }
     const value = values[locale];
     if (value === undefined || value === "") {
-      acc.add("warning", domain, "missing_locale", `${field} missing ${locale}`, recordId);
+      acc.add(
+        "warning",
+        domain,
+        "missing_locale",
+        `${field} missing ${locale}`,
+        recordId,
+        validationIssueMeta(source, pathContext, locale),
+      );
     }
   }
 }
@@ -95,9 +135,18 @@ export function validateCatalog(cleaned, { smoke = false, domains = [], locales 
       checkDuplicateIds(acc, "areas", section.maps);
       mapCount += section.maps.length;
       for (const map of section.maps) {
-        validateLocalizedText(acc, "areas", map.id, "displayName", map.displayName, locales);
+        validateLocalizedText(acc, "areas", map.id, "displayName", map.displayName, locales, {
+          source: map.source,
+          pathHints: { artifactKind: "page" },
+        });
         if (!map.source?.source) {
-          acc.add("error", "areas", "missing_source", "source metadata missing", map.id);
+          acc.add("error", "areas", "missing_source", "source metadata missing", map.id, {
+            recordPath: stagingArtifactPath("areas", map.id, map.source?.sourceLocale ?? locales[0], {
+              artifactKind: "page",
+            }),
+            sourceUrl: map.source?.sourceUrl,
+            sourcePage: map.source?.sourcePage ?? map.id,
+          });
         }
       }
     }
@@ -115,7 +164,9 @@ export function validateCatalog(cleaned, { smoke = false, domains = [], locales 
     const { skills } = cleaned;
     checkDuplicateIds(acc, "skills", skills.gems, "slug");
     for (const gem of skills.gems) {
-      validateLocalizedText(acc, "skills", gem.slug, "displayName", gem.displayName, locales);
+      validateLocalizedText(acc, "skills", gem.slug, "displayName", gem.displayName, locales, {
+        source: gem.source,
+      });
       if (gem.slug !== gem.sourceIds?.poe2dbSlug) {
         acc.add("error", "skills", "slug_mismatch", "slug != sourceIds.poe2dbSlug", gem.slug);
       }
@@ -132,7 +183,12 @@ export function validateCatalog(cleaned, { smoke = false, domains = [], locales 
     const { itemBases } = cleaned;
     checkDuplicateIds(acc, "item-bases", itemBases.bases);
     for (const base of itemBases.bases) {
-      validateLocalizedText(acc, "item-bases", base.id, "displayName", base.displayName, locales);
+      validateLocalizedText(acc, "item-bases", base.id, "displayName", base.displayName, locales, {
+        source: base.source,
+        pathHints: {
+          categorySlug: base.sourceIds?.poe2dbCategorySlug ?? base.categorySlug,
+        },
+      });
       if (!base.sourceIds?.poe2dbItemSlug) {
         acc.add("error", "item-bases", "missing_item_slug", "poe2dbItemSlug missing", base.id);
       }
@@ -166,6 +222,10 @@ export function validateCatalog(cleaned, { smoke = false, domains = [], locales 
       tierKeys.add(key);
       validateLocalizedText(acc, "modifiers", tier.familyId, "modText", tier.modText, locales, {
         allowEmpty: false,
+        source: tier.source,
+        pathHints: {
+          categorySlug: tier.sourceIds?.poe2dbCategorySlug,
+        },
       });
     }
     domainResults.modifiers = {

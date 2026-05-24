@@ -2,6 +2,7 @@ import {
   createChange,
   displayNameForLocale,
   localeGaps,
+  localizedSnapshot,
   summarizeDomainChanges,
 } from "./diff-util.mjs";
 
@@ -63,7 +64,13 @@ export function diffItemBases(baselineItemBases, candidateItemBases, locales, { 
           code: "locale_gap",
           recordId: slug,
           message: `Item base ${slug} missing locales: ${missingLocales.join(", ")}`,
-          details: { missingLocales },
+          details: {
+            missingLocales,
+            baselineDisplayNames: { "zh-TW": baseline.name ?? "" },
+            candidateDisplayNames: localizedSnapshot(base.displayName, locales),
+            before: { "zh-TW": baseline.name ?? "" },
+            after: localizedSnapshot(base.displayName, locales),
+          },
         }),
       );
     }
@@ -81,6 +88,11 @@ export function diffItemBases(baselineItemBases, candidateItemBases, locales, { 
         code: "base_removed",
         recordId: slug,
         message: `catalog.db item base ${slug} (${baseline.name}) missing from normalized output`,
+        details: {
+          baselineDisplayNames: { "zh-TW": baseline.name ?? "" },
+          before: { "zh-TW": baseline.name ?? "" },
+          after: null,
+        },
       }),
     );
   }

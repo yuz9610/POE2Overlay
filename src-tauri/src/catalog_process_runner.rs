@@ -10,8 +10,10 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
 use crate::catalog_fetch_runner::CatalogDomainStat;
-use crate::catalog_pipeline_util::{normalize_domains, normalize_locales};
-use crate::paths;
+use crate::catalog_pipeline_util::{
+    clear_pipeline_dir_pair, ensure_pipeline_path, normalize_domains, normalize_locales,
+    poe2db_normalized_dir, poe2db_normalized_dir_for, poe2db_staging_dir_for, resolve_repo_root,
+};
 
 const PROCESS_STATUS_FILE: &str = "process-status.json";
 const VALIDATION_SUMMARY_FILE: &str = "validation-summary.json";
@@ -75,6 +77,12 @@ pub struct CatalogValidationIssue {
     pub message: String,
     #[serde(default)]
     pub record_id: String,
+    #[serde(default)]
+    pub record_path: String,
+    #[serde(default)]
+    pub source_url: String,
+    #[serde(default)]
+    pub source_page: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -160,62 +168,36 @@ impl CatalogProcessRunner {
     }
 }
 
-fn normalize_path(path: PathBuf) -> PathBuf {
-    #[cfg(windows)]
-    {
-        let text = path.display().to_string();
-        if let Some(stripped) = text.strip_prefix(r"\\?\") {
-            return PathBuf::from(stripped);
-        }
-    }
-    path
-}
 
-fn canonicalize_existing(path: PathBuf) -> PathBuf {
-    normalize_path(fs::canonicalize(&path).unwrap_or(path))
-}
-
-fn resolve_process_paths() -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), String> {
-    let data_dir = paths::data_dir();
-    fs::create_dir_all(&data_dir).map_err(|error| error.to_string())?;
-    let data_dir = canonicalize_existing(data_dir);
-
-    let repo_root = data_dir
-        .parent()
-        .ok_or_else(|| "failed to resolve repo root from data directory".to_string())?
-        .to_path_buf();
-    let repo_root = canonicalize_existing(repo_root);
-
-    let staging_dir = data_dir.join("poe2db-staging");
-    let normalized_dir = data_dir.join("poe2db-normalized");
+fn resolve_process_paths(smoke: bool) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), String> {
+    let repo_root = resolve_repo_root();
+    let staging_dir = ensure_pipeline_path(poe2db_staging_dir_for(smoke));
+    let normalized_dir = ensure_pipeline_path(poe2db_normalized_dir_for(smoke));
+    fs::create_dir_all(&staging_dir).map_err(|error| error.to_string())?;
     fs::create_dir_all(&normalized_dir).map_err(|error| error.to_string())?;
-    let staging_dir = canonicalize_existing(staging_dir);
-    let normalized_dir = canonicalize_existing(normalized_dir);
 
-    let script_path = repo_root.join(PROCESS_SCRIPT);
+    let script_path = ensure_pipeline_path(repo_root.join(PROCESS_SCRIPT));
     if !script_path.is_file() {
         return Err(format!(
             "process script not found: {}",
             script_path.display()
         ));
     }
-    let script_path = canonicalize_existing(script_path);
 
     Ok((repo_root, staging_dir, normalized_dir, script_path))
-}
-
-pub fn poe2db_normalized_dir() -> PathBuf {
-    let dir = paths::data_dir().join("poe2db-normalized");
-    if dir.is_dir() {
-        canonicalize_existing(dir)
-    } else {
-        dir
-    }
 }
 
 fn read_json_file<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
     let raw = fs::read_to_string(path).map_err(|error| error.to_string())?;
     serde_json::from_str(&raw).map_err(|error| format!("invalid JSON at {}: {error}", path.display()))
+}
+
+
+fn write_process_status_file(dir: &Path, status: &CatalogProcessStatus) -> Result<(), String> {
+    fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+    let path = dir.join(PROCESS_STATUS_FILE);
+    let payload = serde_json::to_string_pretty(status).map_err(|error| error.to_string())?;
+    fs::write(path, format!("{payload}\n")).map_err(|error| error.to_string())
 }
 
 fn read_process_status_file(normalized_dir: &Path) -> Option<CatalogProcessStatus> {
@@ -270,7 +252,7 @@ fn run_process_job(
     let locales = normalize_locales(request.locales.as_deref());
     let locale_count = locales.len() as i64;
 
-    let (repo_root, staging_dir, normalized_dir, script_path) = match resolve_process_paths() {
+    let (repo_root, staging_dir, normalized_dir, script_path) = match resolve_process_paths(request.smoke) {
         Ok(paths) => paths,
         Err(message) => {
             let status = CatalogProcessStatus {
@@ -727,6 +709,7 @@ pub fn start_catalog_process(
     runner: State<'_, Arc<CatalogProcessRunner>>,
     fetch_runner: State<'_, Arc<super::catalog_fetch_runner::CatalogFetchRunner>>,
     diff_runner: State<'_, Arc<super::catalog_diff_runner::CatalogDiffRunner>>,
+    import_runner: State<'_, Arc<super::catalog_import_runner::CatalogImportRunner>>,
     request: StartCatalogProcessRequest,
 ) -> Result<CatalogProcessStatus, String> {
     runner.clear_finished_thread();
@@ -738,6 +721,9 @@ pub fn start_catalog_process(
     }
     if diff_runner.is_running() {
         return Err("catalog diff is already running".to_string());
+    }
+    if import_runner.is_running() {
+        return Err("catalog import is already running".to_string());
     }
 
     if runner
@@ -781,3 +767,64 @@ pub fn start_catalog_process(
     emit_status(&app, &status);
     Ok(status)
 }
+
+#[tauri::command]
+pub fn clear_poe2db_normalized(
+    app: AppHandle,
+    runner: State<'_, Arc<CatalogProcessRunner>>,
+) -> Result<CatalogProcessStatus, String> {
+    runner.clear_finished_thread();
+    if runner.is_running() {
+        return Err("cannot clear normalized while process is running".to_string());
+    }
+
+    let cleared = clear_pipeline_dir_pair(
+        &poe2db_normalized_dir_for(false),
+        &poe2db_normalized_dir_for(true),
+    )?;
+    let normalized_dir = poe2db_normalized_dir();
+    let idle = CatalogProcessStatus {
+        state: "idle".to_string(),
+        message: if cleared > 0 {
+            format!("Cleared {cleared} normalized entries")
+        } else {
+            "Normalized directory is already empty".to_string()
+        },
+        updated_at: now_timestamp(),
+        ..CatalogProcessStatus::default()
+    };
+    write_process_status_file(&normalized_dir, &idle)?;
+    runner.set_status(idle.clone());
+    emit_status(&app, &idle);
+    log::info!(
+        target: "catalog-dev-rust-process",
+        "cleared normalized entries={cleared}"
+    );
+    Ok(idle)
+}
+
+#[tauri::command]
+pub fn patch_normalized_localized(
+    runner: State<'_, Arc<CatalogProcessRunner>>,
+    fetch_runner: State<'_, Arc<crate::catalog_fetch_runner::CatalogFetchRunner>>,
+    diff_runner: State<'_, Arc<crate::catalog_diff_runner::CatalogDiffRunner>>,
+    import_runner: State<'_, Arc<crate::catalog_import_runner::CatalogImportRunner>>,
+    request: crate::catalog_normalized_patch::PatchNormalizedLocalizedRequest,
+) -> Result<crate::catalog_normalized_patch::PatchNormalizedLocalizedResult, String> {
+    runner.clear_finished_thread();
+    if runner.is_running() {
+        return Err("cannot patch normalized while process is running".to_string());
+    }
+    if fetch_runner.is_running() {
+        return Err("cannot patch normalized while fetch is running".to_string());
+    }
+    if diff_runner.is_running() {
+        return Err("cannot patch normalized while diff is running".to_string());
+    }
+    if import_runner.is_running() {
+        return Err("cannot patch normalized while import is running".to_string());
+    }
+
+    crate::catalog_normalized_patch::patch_normalized_localized(request)
+}
+

@@ -10,7 +10,7 @@
 | Task | I029-04 導入 catalog.db |
 | Parent item | I029 poe2db Catalog 更新流水線 |
 | Sprint | Sprint 7 |
-| Status | Planned |
+| Status | Done |
 | Dependencies | I029-03 |
 
 ## 需求
@@ -76,8 +76,54 @@ Non-goals：
 
 ## 決策記錄
 
-待 Step 4 execution plan 回填。
+- **Import 來源 = I029-02 normalized → staging JSON（v2 runtime shape）→ Rust `import_resource_from_path`**；**不修改** `data/` legacy JSON（`legacyJsonUpdated: false`）。
+- **Full 目標 = `data/catalog.db`**；**Smoke 目標 = `data/poe2db-test/catalog.db`**（不覆寫 runtime DB）。
+- **Areas**：I029-04 僅 diff match-report，**不寫** `areas.json` 或 areas DB（I030-04 再 migration）。
+- **Gate**：validation + diff `importGate`；`confirmWarnings` / `force` 與 Catalog Dev UI 一致。
+- **入口**：僅 Catalog Dev Pipeline **導入** Tab + Rust IPC（**無 npm import CLI**）。
+- **Transaction**：per-resource import（非整次 import 單一 transaction；Accept 已知限制）。
+
+## Step 4 execution plan（2026-05-24，已確認）
+
+1. Node `import_poe2db_catalog.mjs` + `scripts/poe2db/import/*`
+2. Rust `catalog_json_reimport.rs` + `catalog_import_runner.rs` + CLI `catalog_json_reimport`
+3. Catalog Dev Pipeline Import Tab + IPC
+4. Smoke / full 路徑分離（`catalog_pipeline_util` → `poe2db-test/`）
+5. Docs：`CATALOG_LOCALE_SCHEMA` import contract、`ARCHITECTURE` IPC
+
+## 驗收記錄（2026-05-24）
+
+**Smoke 管線（`data/poe2db-test/`）：**
+
+- validation → diff `importGate: passed` → import `completed` / `phase: done`
+- `import-report.json`：`catalogDbPath: data/poe2db-test/catalog.db`，`legacyJsonUpdated: false`，`dbReimportPending: false`
+- 代表資料：Boneshatter、Crude_Claw、ColdDamage tiers、`The_Riverbank` ↔ 河岸（match-report）
+
+**Runtime 還原（不影響 Overlay / BD Manager）：**
+
+- legacy JSON 與 repo HEAD 一致（無 diff）
+- 刪除受 smoke 污染的 runtime `data/catalog.db`；`cargo run --bin catalog_json_reimport` 自 legacy JSON 重建完整 catalog
+
+**Accept 後 hotfix（BD Manager 啟動卡住）：**
+
+- 根因：刪 DB 後 parallel lazy import 留下不完整 `catalog.db`（`gems` 為 0），開 build 詳情時 catalog IPC 長時間阻塞
+- 修復：`catalog_import_lock.rs` 串行 import、`busy_timeout(60s)`、BD Manager 詳情 loading 提示
+
+**驗證命令：**
+
+- `npm.cmd run check:encoding` — OK
+- `npm.cmd run build` — OK
+- `cargo check --bin poe2-catalog-dev` — OK
+- `cargo check --bin poe2-bd-manager` — OK
 
 ## 成果
 
-待 Step 4 / Step 5 回填。
+**Accept 2026-05-24**
+
+- Node `import_poe2db_catalog.mjs` + `scripts/poe2db/import/*`：normalized → staging JSON + import gate / report。
+- Rust `catalog_json_reimport.rs`、`catalog_import_runner.rs`、CLI `catalog_json_reimport`：staging JSON → SQLite（可選 `catalogDbPath`）。
+- Catalog Dev Pipeline **導入** Tab；IPC `start_catalog_import` / `get_catalog_import_status` / `get_catalog_import_report`；event `catalog-import-status-changed`。
+- Smoke 產物隔離於 `data/poe2db-test/{staging,normalized,diff,import,catalog.db}`（gitignore）；full 寫入 `data/catalog.db`。
+- Import status：Node 結束於 `running`/`json-done`；Rust 寫入最終 `import-status.json`（db-reimport / done）。
+- `paths::init_data_dir` idempotent；`catalog_import_lock` + SQLite busy timeout（post-Accept）。
+- 文檔：`ARCHITECTURE.md`、`CATALOG_LOCALE_SCHEMA.md`、`CATALOG_SQLITE.md`、task doc。

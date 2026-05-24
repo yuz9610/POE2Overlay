@@ -24,6 +24,10 @@ data/catalog.db
 data/poe2db-staging/
 data/poe2db-normalized/
 data/poe2db-diff/
+data/poe2db-import/
+
+# Poe2db pipeline smoke-test-only artifacts
+data/poe2db-test/
 
 # AI / manual build drafts (see docs/BUILD_JSON_DRAFT.md)
 data/build/.drafts/*.json

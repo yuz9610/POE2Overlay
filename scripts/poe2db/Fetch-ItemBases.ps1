@@ -179,38 +179,12 @@ function Invoke-Poe2DbFetchItemBases {
         $rowCount = 0
 
         foreach ($category in @($plan.categories)) {
-            $relativePath = "item-bases/categories/$($category.slug).$locale.json"
-            $url = Build-Poe2DbUrl -Locale $locale -Slug $category.slug
-            if ($Context.Resume -and (Test-Poe2DbArtifactComplete -StagingDir $Context.StagingDir -RelativePath $relativePath)) {
-                $Context.SkippedCount++
-                Update-Poe2DbFetchProgress -Context $Context
+            $slug = [string]$category.slug
+            if (Invoke-Poe2DbFetchSingleItemBaseCategoryPage -Context $Context -Locale $locale -CategorySlug $slug) {
+                $relativePath = "item-bases/categories/$slug.$locale.json"
                 $existing = Get-Content -LiteralPath (Join-Path $Context.StagingDir $relativePath) -Raw | ConvertFrom-Json
                 $artifactCount++
                 $rowCount += [int]$existing.meta.rowCount
-                continue
-            }
-
-            Update-Poe2DbFetchStatus -Context $Context -State "running" -Phase "item-bases" -Locale $locale -Message "Fetching $($category.slug)"
-            try {
-                $rows = Read-Poe2DbItemBaseCategoryRows -Context $Context -Locale $locale -Category $category
-                if ($rows.Count -eq 0) {
-                    Add-Poe2DbFetchError -Context $Context -Domain "item-bases" -Locale $locale -SourceUrl $url -Message "No item rows parsed for category '$($category.slug)'" -ErrorKind parse -Hard
-                    continue
-                }
-
-                Write-Poe2DbStagingArtifact `
-                    -Context $Context `
-                    -Domain "item-bases" `
-                    -RelativePath $relativePath `
-                    -Locale $locale `
-                    -SourceUrl $url `
-                    -SourceSlug $category.slug `
-                    -Rows $rows
-
-                $artifactCount++
-                $rowCount += $rows.Count
-            } catch {
-                Add-Poe2DbFetchError -Context $Context -Domain "item-bases" -Locale $locale -SourceUrl $url -Message $_.Exception.Message -ErrorKind fetch -Hard
             }
         }
 

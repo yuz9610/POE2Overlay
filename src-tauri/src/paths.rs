@@ -50,12 +50,14 @@ fn data_dir_not_found_message() -> String {
     )
 }
 
-/// Resolve and cache `data/`. Must run once at startup before any other module uses [`data_dir`].
+/// Resolve and cache `data/`. Safe to call more than once (e.g. pipeline reimport after startup).
 pub fn init_data_dir() -> Result<(), String> {
+    if DATA_DIR.get().is_some() {
+        return Ok(());
+    }
     let dir = resolve_data_dir().ok_or_else(data_dir_not_found_message)?;
-    DATA_DIR
-        .set(dir)
-        .map_err(|_| "data directory already initialized".to_string())
+    let _ = DATA_DIR.set(dir);
+    Ok(())
 }
 
 pub fn existing_data_dir() -> Option<PathBuf> {

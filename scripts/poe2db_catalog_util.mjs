@@ -126,8 +126,46 @@ export function isActIndexJunkSlug(slug) {
   return false;
 }
 
-export function issue(level, domain, code, message, recordId = "") {
-  return { level, domain, code, message, recordId };
+export function stagingArtifactPath(domain, recordId, locale, hints = {}) {
+  if (!locale) {
+    return `${domain}/${recordId}`;
+  }
+  switch (domain) {
+    case "areas":
+      if (hints.artifactKind === "section-index") {
+        return `areas/section-index.${locale}.json`;
+      }
+      if (hints.artifactKind === "section-table") {
+        return `areas/sections/${recordId}.${locale}.json`;
+      }
+      return `areas/pages/${recordId}.${locale}.json`;
+    case "skills":
+      return `skills/pages/${recordId}.${locale}.json`;
+    case "item-bases": {
+      const category = hints.categorySlug ?? recordId;
+      return `item-bases/pages/${category}.${locale}.json`;
+    }
+    case "modifiers": {
+      const category = hints.categorySlug ?? "modifiers";
+      return `modifiers/categories/${category}.${locale}.json`;
+    }
+    default:
+      return `${domain}/${recordId}.${locale}.json`;
+  }
+}
+
+export function issue(level, domain, code, message, recordId = "", meta = {}) {
+  const entry = { level, domain, code, message, recordId };
+  if (meta.recordPath) {
+    entry.recordPath = meta.recordPath;
+  }
+  if (meta.sourceUrl) {
+    entry.sourceUrl = meta.sourceUrl;
+  }
+  if (meta.sourcePage) {
+    entry.sourcePage = meta.sourcePage;
+  }
+  return entry;
 }
 
 export function createValidationAccumulator() {
@@ -135,8 +173,8 @@ export function createValidationAccumulator() {
     errors: [],
     warnings: [],
     infos: [],
-    add(level, domain, code, message, recordId = "") {
-      const entry = issue(level, domain, code, message, recordId);
+    add(level, domain, code, message, recordId = "", meta = {}) {
+      const entry = issue(level, domain, code, message, recordId, meta);
       if (level === "error") {
         this.errors.push(entry);
       } else if (level === "warning") {

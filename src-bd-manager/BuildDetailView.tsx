@@ -123,6 +123,20 @@ export default function BuildDetailView({
         </div>
       )}
 
+      {editor.phase === "loading" && (
+        <div className="bd-detail-loading" role="status">
+          <p>{BUILD_STATE_LABELS.detailLoading}</p>
+          {(areasCatalog.status === "loading" ||
+            gearCatalog.status === "loading" ||
+            gemCatalog.status === "loading") && (
+            <p className="bd-detail-loading-hint">
+              首次啟動或 catalog.db 重建時，載入技能／裝備 catalog 可能需要約 30–60
+              秒，請稍候…
+            </p>
+          )}
+        </div>
+      )}
+
       {editor.saveError && (
         <div className="bd-save-failed">
           <p className="bd-manager-error">

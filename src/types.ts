@@ -306,7 +306,7 @@ export type CatalogFetchDomainId = "areas" | "skills" | "item-bases" | "modifier
 
 export interface StartCatalogFetchRequest {
   smoke: boolean;
-  resume?: boolean;
+  retryFailed?: boolean;
   domains?: CatalogFetchDomainId[];
   locales?: CatalogLocaleId[];
 }
@@ -321,14 +321,13 @@ export interface CatalogFetchStatus {
   message: string;
   startedAt: string;
   updatedAt: string;
-  resume?: boolean;
   selectedDomains?: CatalogFetchDomainId[];
-  skippedCount?: number;
   discoveredTotal?: number;
   discoveryComplete?: boolean;
   completedCount?: number;
   fetchFailureCount?: number;
   parseFailureCount?: number;
+  pendingCount?: number;
 }
 
 export interface CatalogFetchManifestSummary {
@@ -336,6 +335,14 @@ export interface CatalogFetchManifestSummary {
   locale: string;
   artifactCount: number;
   rowCount: number;
+}
+
+export interface CatalogFetchPageCoverageGap {
+  group: string;
+  domain: string;
+  locale: string;
+  pageKey: string;
+  relativePath: string;
 }
 
 export interface CatalogFetchManifestError {
@@ -355,8 +362,6 @@ export interface CatalogFetchManifest {
   state: string;
   locales: string[];
   selectedDomains?: CatalogFetchDomainId[];
-  resume?: boolean;
-  skippedCount?: number;
   discoveredTotal?: number;
   discoveryComplete?: boolean;
   completedCount?: number;
@@ -366,6 +371,38 @@ export interface CatalogFetchManifest {
   errors: CatalogFetchManifestError[];
   errorCount: number;
   hardFailureCount: number;
+  pageCoverageGaps?: CatalogFetchPageCoverageGap[];
+  pageCoverageExtras?: CatalogFetchPageCoverageGap[];
+}
+
+export interface CatalogFetchRun {
+  startedAt: string;
+  updatedAt: string;
+  mode: string;
+  selectedDomains: CatalogFetchDomainId[];
+  locales: CatalogLocaleId[];
+  discoveredTotal: number;
+  completedCount: number;
+  fetchFailureCount: number;
+  parseFailureCount: number;
+  lastState: string;
+}
+
+export type CatalogFetchEventKind = "completed" | "fetch_failed" | "parse_failed";
+
+export interface CatalogFetchEvent {
+  kind: CatalogFetchEventKind;
+  domain: string;
+  locale: string;
+  sourceUrl?: string;
+  relativePath?: string;
+  discoveredFrom?: string;
+  message?: string;
+  at: string;
+}
+
+export interface CatalogFetchEventsFile {
+  events: CatalogFetchEvent[];
 }
 
 export interface CatalogFetchStagingDomainSummary {
@@ -408,6 +445,9 @@ export interface CatalogValidationIssue {
   code: string;
   message: string;
   recordId?: string;
+  recordPath?: string;
+  sourceUrl?: string;
+  sourcePage?: string;
 }
 
 export interface CatalogValidationTotals {
@@ -435,6 +475,27 @@ export interface CatalogNormalizedDomainSummary {
   localeCount: number;
   stats: CatalogDomainStat[];
   samplePaths: string[];
+}
+
+
+export interface PatchNormalizedLocalizedRequest {
+  domain: CatalogFetchDomainId;
+  recordId: string;
+  field: "displayName" | "modText";
+  locale: CatalogLocaleId;
+  value: string;
+  tierRowKey?: string;
+  locales?: CatalogLocaleId[];
+}
+
+export interface PatchNormalizedLocalizedResult {
+  ok: boolean;
+  error?: string;
+  patch?: {
+    relativePath: string;
+    patchedCount: number;
+  };
+  validationSummary?: CatalogValidationSummary;
 }
 
 export interface StartCatalogDiffRequest {
@@ -466,6 +527,10 @@ export interface CatalogDiffChange {
   code: string;
   recordId?: string;
   message: string;
+  details?: {
+    missingLocales?: string[];
+    [key: string]: unknown;
+  };
 }
 
 export interface CatalogDiffDomainSummary {
@@ -498,6 +563,62 @@ export interface CatalogDiffReport {
   changes?: CatalogDiffChange[];
   domains?: Record<string, CatalogDiffDomainReport>;
   summaryMarkdown?: string;
+}
+
+export interface StartCatalogImportRequest {
+  smoke: boolean;
+  confirmWarnings?: boolean;
+  force?: boolean;
+  domains?: CatalogFetchDomainId[];
+  locales?: CatalogLocaleId[];
+}
+
+export interface CatalogImportStatus {
+  state: string;
+  mode: string;
+  phase: string;
+  message: string;
+  startedAt: string;
+  updatedAt: string;
+  selectedDomains?: CatalogFetchDomainId[];
+  selectedLocales?: CatalogLocaleId[];
+  localeCount?: number;
+  importGate?: string;
+  warningCount?: number;
+  errorCount?: number;
+  confirmWarnings?: boolean;
+  forceImport?: boolean;
+}
+
+export interface CatalogImportDomainReimport {
+  domain: string;
+  resources: string[];
+  rowCounts: number[];
+}
+
+export interface CatalogImportReport {
+  schemaVersion: number;
+  generatedAt: string;
+  mode: string;
+  smoke?: boolean;
+  confirmWarnings?: boolean;
+  forceImport?: boolean;
+  dbOnly?: boolean;
+  legacyJsonUpdated?: boolean;
+  stagingJsonDir?: string | null;
+  importGate: string;
+  validationState: string;
+  selectedDomains: string[];
+  selectedLocales: string[];
+  localeCount?: number;
+  warningCount?: number;
+  jsonWritten?: boolean;
+  dbReimportPending?: boolean;
+  catalogDbPath?: string;
+  dbReimport?: {
+    domains: CatalogImportDomainReimport[];
+  };
+  domains?: Record<string, unknown>;
 }
 
 export interface ModifierFamilyEntry {

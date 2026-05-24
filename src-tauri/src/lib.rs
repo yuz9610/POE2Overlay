@@ -8,7 +8,10 @@ mod build_watcher;
 pub mod catalog_baseline_export;
 mod catalog_diff_runner;
 mod catalog_fetch_runner;
+mod catalog_import_runner;
+pub mod catalog_json_reimport;
 mod catalog_pipeline_util;
+mod catalog_normalized_patch;
 mod catalog_process_runner;
 mod client_log;
 mod collection_tasks;
@@ -1124,6 +1127,7 @@ pub fn run_catalog_dev() {
         .manage(Arc::new(catalog_fetch_runner::CatalogFetchRunner::new()))
         .manage(Arc::new(catalog_process_runner::CatalogProcessRunner::new()))
         .manage(Arc::new(catalog_diff_runner::CatalogDiffRunner::new()))
+        .manage(Arc::new(catalog_import_runner::CatalogImportRunner::new()))
         .invoke_handler(tauri::generate_handler![
             trace_app_log,
             load_areas_catalog_summary,
@@ -1131,13 +1135,24 @@ pub fn run_catalog_dev() {
             catalog_fetch_runner::get_catalog_fetch_manifest,
             catalog_fetch_runner::list_poe2db_staging_domains,
             catalog_fetch_runner::start_catalog_fetch,
+            catalog_fetch_runner::stop_catalog_fetch,
+            catalog_fetch_runner::clear_poe2db_staging,
+            catalog_fetch_runner::get_catalog_fetch_run,
+            catalog_fetch_runner::get_catalog_fetch_events,
             catalog_process_runner::get_catalog_process_status,
             catalog_process_runner::get_catalog_validation_summary,
             catalog_process_runner::list_poe2db_normalized_domains,
             catalog_process_runner::start_catalog_process,
+            catalog_process_runner::clear_poe2db_normalized,
+            catalog_process_runner::patch_normalized_localized,
             catalog_diff_runner::get_catalog_diff_status,
             catalog_diff_runner::get_catalog_diff_report,
             catalog_diff_runner::start_catalog_diff,
+            catalog_diff_runner::clear_poe2db_diff,
+            catalog_import_runner::get_catalog_import_status,
+            catalog_import_runner::get_catalog_import_report,
+            catalog_import_runner::start_catalog_import,
+            catalog_import_runner::clear_poe2db_import,
         ])
         .setup(|_app| {
             log::info!(target: "catalog-dev-rust-app", "setup complete");

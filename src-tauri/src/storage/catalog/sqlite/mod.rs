@@ -9,7 +9,7 @@ mod migrate;
 pub use catalog_store::SqliteCatalogStore;
 pub use db::CatalogDb;
 pub use equipment_query::{best_modifier_tier, item_bases_for_pool, ItemBaseRow};
-pub use import_catalog::ensure_resource_imported;
+pub use import_catalog::{ensure_resource_imported, import_resource, import_resource_from_path};
 
 use std::collections::HashSet;
 use std::fs;
@@ -64,6 +64,12 @@ impl SqliteAreasCatalogLoader {
     }
 
     pub fn import_catalog(&self, catalog: &AreasCatalog) -> Result<(), StorageError> {
+        crate::storage::catalog_import_lock::with_catalog_import_lock(|| {
+            self.import_catalog_unlocked(catalog)
+        })
+    }
+
+    fn import_catalog_unlocked(&self, catalog: &AreasCatalog) -> Result<(), StorageError> {
         let mut conn = self.connection()?;
         let tx = conn.transaction()?;
 

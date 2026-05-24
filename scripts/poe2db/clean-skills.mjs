@@ -11,6 +11,30 @@ import {
   LOCALES,
 } from "../poe2db_catalog_util.mjs";
 
+function pickFirstLocaleField(rawByLocale, field, localeOrder) {
+  for (const locale of localeOrder) {
+    const row = rawByLocale[locale];
+    if (!row) {
+      continue;
+    }
+    const value = row[field];
+    if (value != null && value !== "") {
+      return value;
+    }
+  }
+  return null;
+}
+
+function pickTagKeywords(rawByLocale) {
+  for (const locale of ["en", "zh-TW", "zh-CN"]) {
+    const keywords = rawByLocale[locale]?.tag_keywords;
+    if (Array.isArray(keywords) && keywords.length > 0) {
+      return keywords;
+    }
+  }
+  return [];
+}
+
 function parseSkillPageArtifact(filePath) {
   const base = path.basename(filePath, ".json");
   const dot = base.lastIndexOf(".");
@@ -68,6 +92,9 @@ export function cleanSkills(stagingDir, { smoke = false, locales = LOCALES } = {
           intelligence: row.support_required_intelligence ?? 0,
         },
         reservationSpirit: row.reservation_spirit ?? 0,
+        extraReservationSpirit: row.extra_reservation_spirit ?? 0,
+        cutLevel: null,
+        tags: [],
         rawByLocale: {},
       };
       gemsBySlug.set(slug, gem);
@@ -87,6 +114,17 @@ export function cleanSkills(stagingDir, { smoke = false, locales = LOCALES } = {
     if (resource) {
       gem.resource = resource;
     }
+    if (row.reservation_spirit != null) {
+      gem.reservationSpirit = row.reservation_spirit;
+    }
+    if (row.extra_reservation_spirit != null) {
+      gem.extraReservationSpirit = row.extra_reservation_spirit;
+    }
+  }
+
+  for (const gem of gemsBySlug.values()) {
+    gem.cutLevel = pickFirstLocaleField(gem.rawByLocale, "cut_level", ["zh-TW", "en", "zh-CN"]);
+    gem.tags = pickTagKeywords(gem.rawByLocale);
   }
 
   const gems = [...gemsBySlug.values()].sort((a, b) => a.slug.localeCompare(b.slug));

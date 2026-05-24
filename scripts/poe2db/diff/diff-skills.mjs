@@ -3,6 +3,7 @@ import {
   createChange,
   displayNameForLocale,
   localeGaps,
+  localizedSnapshot,
   summarizeDomainChanges,
 } from "./diff-util.mjs";
 
@@ -44,6 +45,7 @@ export function diffSkills(baselineSkills, candidateSkills, locales, { smoke = f
           code: "display_name_changed",
           recordId: gem.slug,
           message: `Skill ${gem.slug} zh-TW display changed ${baselineName} -> ${candidateName}`,
+          details: { before: baselineName, after: candidateName },
         }),
       );
     }
@@ -58,7 +60,13 @@ export function diffSkills(baselineSkills, candidateSkills, locales, { smoke = f
           code: "locale_gap",
           recordId: gem.slug,
           message: `Skill ${gem.slug} missing locales: ${missingLocales.join(", ")}`,
-          details: { missingLocales },
+          details: {
+            missingLocales,
+            baselineDisplayNames: { "zh-TW": baseline.name ?? "" },
+            candidateDisplayNames: localizedSnapshot(gem.displayName, locales),
+            before: { "zh-TW": baseline.name ?? "" },
+            after: localizedSnapshot(gem.displayName, locales),
+          },
         }),
       );
     }
@@ -76,6 +84,11 @@ export function diffSkills(baselineSkills, candidateSkills, locales, { smoke = f
         code: "gem_removed",
         recordId: slug,
         message: `catalog.db gem ${slug} (${baseline.name}) missing from normalized output`,
+        details: {
+          baselineDisplayNames: { "zh-TW": baseline.name ?? "" },
+          before: { "zh-TW": baseline.name ?? "" },
+          after: null,
+        },
       }),
     );
   }

@@ -59,7 +59,9 @@ npm.cmd run diff:poe2db
 npm.cmd run diff:poe2db:smoke
 ```
 
-Contract 見 [CATALOG_LOCALE_SCHEMA.md § Diff contract](./CATALOG_LOCALE_SCHEMA.md#i029-03-diff-contract)。
+Import 僅透過 Catalog Dev **資料管理 → 導入** Tab（無 npm CLI）。
+
+Contract 見 [CATALOG_LOCALE_SCHEMA.md § Diff contract](./CATALOG_LOCALE_SCHEMA.md#poe2db-diff-contract-i029-03) 與 [Import contract](./CATALOG_LOCALE_SCHEMA.md#poe2db-import-contract-i029-04)。
 
 - 區域提示、赛季奖励（`areas.json`）、提醒、BD Skills 卡片、Equipment 推薦與 JSON 來源一致。
 - 修改 `areas.json` 後，overlay 日誌監聽迴圈會偵測 **areas.json mtime** 變更 → re-import `catalog.db` → 若已在某區域會重發 `area-changed`（無須重啟）。若未自動更新，可刪除 `data/catalog.db` 後重啟。

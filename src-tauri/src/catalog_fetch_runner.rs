@@ -2,6 +2,7 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -9,11 +10,16 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
-use crate::catalog_pipeline_util::{normalize_domains, normalize_locales};
-use crate::paths;
+use crate::catalog_pipeline_util::{
+    clear_pipeline_dir_pair, ensure_pipeline_path, join_ps_string_array, normalize_domains,
+    normalize_locales, poe2db_staging_dir, poe2db_staging_dir_for, resolve_repo_root,
+};
 
 const FETCH_STATUS_FILE: &str = "fetch-status.json";
 const FETCH_MANIFEST_FILE: &str = "fetch-manifest.json";
+const FETCH_CANCEL_FLAG: &str = "fetch-cancel.flag";
+const FETCH_RUN_FILE: &str = "fetch-run.json";
+const FETCH_EVENTS_FILE: &str = "fetch-events.json";
 const FETCH_SCRIPT: &str = "scripts/fetch_poe2db_catalog.ps1";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -26,8 +32,6 @@ pub struct CatalogFetchStatus {
     pub message: String,
     pub started_at: String,
     pub updated_at: String,
-    #[serde(default)]
-    pub resume: bool,
     #[serde(default)]
     pub selected_domains: Vec<String>,
     #[serde(default)]
@@ -54,7 +58,6 @@ impl Default for CatalogFetchStatus {
             message: String::new(),
             started_at: String::new(),
             updated_at: String::new(),
-            resume: false,
             selected_domains: Vec::new(),
             skipped_count: 0,
             discovered_total: 0,
@@ -71,10 +74,49 @@ impl Default for CatalogFetchStatus {
 pub struct StartCatalogFetchRequest {
     pub smoke: bool,
     #[serde(default)]
-    pub resume: bool,
+    pub retry_failed: bool,
+    #[serde(default)]
     pub domains: Option<Vec<String>>,
     #[serde(default)]
     pub locales: Option<Vec<String>>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogFetchRun {
+    pub started_at: String,
+    pub updated_at: String,
+    pub mode: String,
+    pub selected_domains: Vec<String>,
+    pub locales: Vec<String>,
+    pub discovered_total: i64,
+    pub completed_count: i64,
+    pub fetch_failure_count: i64,
+    pub parse_failure_count: i64,
+    pub last_state: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogFetchEvent {
+    pub kind: String,
+    pub domain: String,
+    pub locale: String,
+    #[serde(default)]
+    pub source_url: String,
+    #[serde(default)]
+    pub relative_path: String,
+    #[serde(default)]
+    pub discovered_from: String,
+    #[serde(default)]
+    pub message: String,
+    pub at: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogFetchEventsFile {
+    pub events: Vec<CatalogFetchEvent>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -109,8 +151,6 @@ pub struct CatalogFetchManifest {
     pub locales: Vec<String>,
     #[serde(default)]
     pub selected_domains: Vec<String>,
-    #[serde(default)]
-    pub resume: bool,
     #[serde(default)]
     pub skipped_count: i64,
     #[serde(default)]
@@ -150,6 +190,8 @@ pub struct CatalogDomainStat {
 pub struct CatalogFetchRunner {
     status: Mutex<CatalogFetchStatus>,
     thread: Mutex<Option<JoinHandle<()>>>,
+    child_pid: Mutex<Option<u32>>,
+    stop_requested: AtomicBool,
 }
 
 impl CatalogFetchRunner {
@@ -157,6 +199,8 @@ impl CatalogFetchRunner {
         Self {
             status: Mutex::new(CatalogFetchStatus::default()),
             thread: Mutex::new(None),
+            child_pid: Mutex::new(None),
+            stop_requested: AtomicBool::new(false),
         }
     }
 
@@ -189,57 +233,89 @@ impl CatalogFetchRunner {
             *guard = None;
         }
     }
-}
 
-fn normalize_path(path: PathBuf) -> PathBuf {
-    #[cfg(windows)]
-    {
-        let text = path.display().to_string();
-        if let Some(stripped) = text.strip_prefix(r"\\?\") {
-            return PathBuf::from(stripped);
+    fn reset_stop_flag(&self) {
+        self.stop_requested.store(false, Ordering::SeqCst);
+    }
+
+    fn set_child_pid(&self, pid: u32) {
+        if let Ok(mut guard) = self.child_pid.lock() {
+            *guard = Some(pid);
         }
     }
-    path
+
+    fn clear_child_pid(&self) {
+        if let Ok(mut guard) = self.child_pid.lock() {
+            *guard = None;
+        }
+    }
+
+    fn kill_active_child(&self) {
+        let pid = self
+            .child_pid
+            .lock()
+            .ok()
+            .and_then(|mut guard| guard.take());
+        if let Some(pid) = pid {
+            let _ = kill_fetch_process_tree(pid);
+        }
+    }
 }
 
-fn canonicalize_existing(path: PathBuf) -> PathBuf {
-    normalize_path(fs::canonicalize(&path).unwrap_or(path))
+fn kill_fetch_process_tree(pid: u32) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let status = Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map_err(|error| error.to_string())?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("taskkill failed for pid {pid}"))
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let status = Command::new("kill")
+            .args(["-TERM", &pid.to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map_err(|error| error.to_string())?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("kill failed for pid {pid}"))
+        }
+    }
 }
 
-fn resolve_fetch_paths() -> Result<(PathBuf, PathBuf, PathBuf), String> {
-    let data_dir = paths::data_dir();
-    fs::create_dir_all(&data_dir).map_err(|error| error.to_string())?;
-    let data_dir = canonicalize_existing(data_dir);
+fn write_cancel_flag(staging_dir: &Path) -> Result<(), String> {
+    fs::write(staging_dir.join(FETCH_CANCEL_FLAG), "1").map_err(|error| error.to_string())
+}
 
-    let repo_root = data_dir
-        .parent()
-        .ok_or_else(|| "failed to resolve repo root from data directory".to_string())?
-        .to_path_buf();
-    let repo_root = canonicalize_existing(repo_root);
+fn remove_cancel_flag(staging_dir: &Path) {
+    let _ = fs::remove_file(staging_dir.join(FETCH_CANCEL_FLAG));
+}
 
-    let staging_dir = data_dir.join("poe2db-staging");
+
+fn resolve_fetch_paths(smoke: bool) -> Result<(PathBuf, PathBuf, PathBuf), String> {
+    let repo_root = resolve_repo_root();
+    let staging_dir = ensure_pipeline_path(poe2db_staging_dir_for(smoke));
     fs::create_dir_all(&staging_dir).map_err(|error| error.to_string())?;
-    let staging_dir = canonicalize_existing(staging_dir);
 
-    let script_path = repo_root.join(FETCH_SCRIPT);
+    let script_path = ensure_pipeline_path(repo_root.join(FETCH_SCRIPT));
     if !script_path.is_file() {
         return Err(format!(
             "fetch script not found: {}",
             script_path.display()
         ));
     }
-    let script_path = canonicalize_existing(script_path);
 
     Ok((repo_root, staging_dir, script_path))
-}
-
-pub fn poe2db_staging_dir() -> PathBuf {
-    let dir = paths::data_dir().join("poe2db-staging");
-    if dir.is_dir() {
-        canonicalize_existing(dir)
-    } else {
-        dir
-    }
 }
 
 fn read_json_file<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
@@ -315,12 +391,34 @@ fn is_rust_placeholder_status(status: &CatalogFetchStatus) -> bool {
         && status.message.starts_with("Launching fetch orchestration")
 }
 
+fn cancelled_fetch_status(mode: &str, initial: &CatalogFetchStatus) -> CatalogFetchStatus {
+    CatalogFetchStatus {
+        state: "cancelled".to_string(),
+        mode: mode.to_string(),
+        phase: "done".to_string(),
+        message: "Fetch stopped by user".to_string(),
+        started_at: initial.started_at.clone(),
+        updated_at: now_timestamp(),
+        locale: initial.locale.clone(),
+        selected_domains: initial.selected_domains.clone(),
+        skipped_count: initial.skipped_count,
+        discovered_total: initial.discovered_total,
+        discovery_complete: initial.discovery_complete,
+        completed_count: initial.completed_count,
+        fetch_failure_count: initial.fetch_failure_count,
+        parse_failure_count: initial.parse_failure_count,
+    }
+}
+
 fn run_fetch_job(app: AppHandle, runner: Arc<CatalogFetchRunner>, request: StartCatalogFetchRequest) {
+    runner.reset_stop_flag();
+    remove_cancel_flag(&poe2db_staging_dir());
+
     let mode = if request.smoke { "smoke" } else { "full" };
     let domains = normalize_domains(request.domains.as_deref());
     let locales = normalize_locales(request.locales.as_deref());
 
-    let (repo_root, staging_dir, script_path) = match resolve_fetch_paths() {
+    let (repo_root, staging_dir, script_path) = match resolve_fetch_paths(request.smoke) {
         Ok(paths) => paths,
         Err(message) => {
             let status = CatalogFetchStatus {
@@ -331,7 +429,6 @@ fn run_fetch_job(app: AppHandle, runner: Arc<CatalogFetchRunner>, request: Start
                 started_at: now_timestamp(),
                 updated_at: now_timestamp(),
                 locale: String::new(),
-                resume: request.resume,
                 selected_domains: domains.clone(),
                 skipped_count: 0,
                 discovered_total: 0,
@@ -347,6 +444,7 @@ fn run_fetch_job(app: AppHandle, runner: Arc<CatalogFetchRunner>, request: Start
     };
 
     let fail = |message: String| {
+        runner.clear_child_pid();
         let status = CatalogFetchStatus {
             state: "failed".to_string(),
             mode: mode.to_string(),
@@ -355,7 +453,6 @@ fn run_fetch_job(app: AppHandle, runner: Arc<CatalogFetchRunner>, request: Start
             started_at: now_timestamp(),
             updated_at: now_timestamp(),
             locale: String::new(),
-            resume: request.resume,
             selected_domains: domains.clone(),
             skipped_count: 0,
             discovered_total: 0,
@@ -395,26 +492,22 @@ fn run_fetch_job(app: AppHandle, runner: Arc<CatalogFetchRunner>, request: Start
         command.arg("-Full");
     }
 
-    if request.resume {
-        command.arg("-Resume");
+    if request.retry_failed {
+        command.arg("-RetryFailed");
     }
 
     if !request.smoke {
         command.arg("-Domains");
-        for domain in &domains {
-            command.arg(domain);
-        }
+        command.arg(join_ps_string_array(&domains));
     }
 
     command.arg("-Locales");
-    for locale in &locales {
-        command.arg(locale);
-    }
+    command.arg(join_ps_string_array(&locales));
 
     log::info!(
         target: "catalog-dev-rust-fetch",
-        "starting fetch mode={mode} resume={} domains={} locales={} repo={} staging={} script={}",
-        request.resume,
+        "starting fetch mode={mode} retry_failed={} domains={} locales={} repo={} staging={} script={}",
+        request.retry_failed,
         domains.join(","),
         locales.join(","),
         repo_root.display(),
@@ -426,22 +519,21 @@ fn run_fetch_job(app: AppHandle, runner: Arc<CatalogFetchRunner>, request: Start
         state: "running".to_string(),
         mode: mode.to_string(),
         phase: "init".to_string(),
-        message: if request.resume {
-            "Launching fetch orchestration (resume)".to_string()
+        message: if request.retry_failed {
+            "Launching fetch orchestration (retry failed)".to_string()
         } else {
             "Launching fetch orchestration".to_string()
         },
         started_at: now_timestamp(),
         updated_at: now_timestamp(),
         locale: String::new(),
-        resume: request.resume,
         selected_domains: domains.clone(),
         skipped_count: 0,
-            discovered_total: 0,
-            discovery_complete: false,
-            completed_count: 0,
-            fetch_failure_count: 0,
-            parse_failure_count: 0,
+        discovered_total: 0,
+        discovery_complete: false,
+        completed_count: 0,
+        fetch_failure_count: 0,
+        parse_failure_count: 0,
     };
     runner.set_status(initial.clone());
     emit_status(&app, &initial);
@@ -458,24 +550,58 @@ fn run_fetch_job(app: AppHandle, runner: Arc<CatalogFetchRunner>, request: Start
         }
     };
 
+    runner.set_child_pid(child.id());
+
     let mut last_mtime = fs::metadata(staging_dir.join(FETCH_STATUS_FILE))
         .ok()
         .and_then(|metadata| metadata.modified().ok());
     use std::process::ExitStatus;
 
-    let exit_status: ExitStatus = loop {
+    let exit_status: ExitStatus = 'wait: loop {
         poll_status_file(&staging_dir, &runner, &app, &mut last_mtime);
+        if runner.stop_requested.load(Ordering::SeqCst) {
+            runner.kill_active_child();
+            loop {
+                match child.try_wait() {
+                    Ok(Some(status)) => break 'wait status,
+                    Ok(None) => thread::sleep(Duration::from_millis(100)),
+                    Err(error) => {
+                        runner.clear_child_pid();
+                        fail(error.to_string());
+                        return;
+                    }
+                }
+            }
+        }
         match child.try_wait() {
-            Ok(Some(status)) => break status,
+            Ok(Some(status)) => break 'wait status,
             Ok(None) => thread::sleep(Duration::from_millis(400)),
             Err(error) => {
+                runner.clear_child_pid();
                 fail(error.to_string());
                 return;
             }
         }
     };
 
+    runner.clear_child_pid();
+    remove_cancel_flag(&staging_dir);
     poll_status_file(&staging_dir, &runner, &app, &mut last_mtime);
+
+    if runner.stop_requested.load(Ordering::SeqCst) {
+        let final_status = read_status_file(&staging_dir)
+            .filter(|status| status.state == "cancelled")
+            .unwrap_or_else(|| cancelled_fetch_status(mode, &initial));
+        let _ = write_status_file(&staging_dir, &final_status);
+        runner.set_status(final_status.clone());
+        emit_status(&app, &final_status);
+        log::info!(
+            target: "catalog-dev-rust-fetch",
+            "fetch cancelled message={}",
+            final_status.message
+        );
+        return;
+    }
 
     let mut stderr_text = String::new();
     if let Some(mut stderr) = child.stderr.take() {
@@ -502,15 +628,20 @@ fn run_fetch_job(app: AppHandle, runner: Arc<CatalogFetchRunner>, request: Start
         started_at: initial.started_at.clone(),
         updated_at: now_timestamp(),
         locale: String::new(),
-        resume: initial.resume,
         selected_domains: initial.selected_domains.clone(),
         skipped_count: initial.skipped_count,
-            discovered_total: 0,
-            discovery_complete: false,
-            completed_count: 0,
-            fetch_failure_count: 0,
-            parse_failure_count: 0,
+        discovered_total: 0,
+        discovery_complete: false,
+        completed_count: 0,
+        fetch_failure_count: 0,
+        parse_failure_count: 0,
     });
+
+    if final_status.state == "cancelled" {
+        runner.set_status(final_status.clone());
+        emit_status(&app, &final_status);
+        return;
+    }
 
     if is_rust_placeholder_status(&final_status) {
         let exit_code = exit_status
@@ -725,11 +856,97 @@ pub fn list_poe2db_staging_domains() -> Result<Vec<CatalogFetchStagingDomainSumm
 }
 
 #[tauri::command]
+pub fn stop_catalog_fetch(
+    app: AppHandle,
+    runner: State<'_, Arc<CatalogFetchRunner>>,
+) -> Result<CatalogFetchStatus, String> {
+    runner.clear_finished_thread();
+    if !runner.is_running() {
+        return Err("catalog fetch is not running".to_string());
+    }
+
+    runner.stop_requested.store(true, Ordering::SeqCst);
+
+    let status_snapshot = runner.current_status();
+    let staging_dir = poe2db_staging_dir_for(status_snapshot.mode == "smoke");
+    let _ = write_cancel_flag(&staging_dir);
+
+    let mut status = read_status_file(&staging_dir).unwrap_or(status_snapshot);
+    status.state = "cancelled".to_string();
+    status.phase = "done".to_string();
+    status.message = "Stopping fetch…".to_string();
+    status.updated_at = now_timestamp();
+    write_status_file(&staging_dir, &status)?;
+    runner.set_status(status.clone());
+    emit_status(&app, &status);
+
+    runner.kill_active_child();
+
+    Ok(status)
+}
+
+
+
+#[tauri::command]
+pub fn get_catalog_fetch_run() -> Result<Option<CatalogFetchRun>, String> {
+    let path = poe2db_staging_dir().join(FETCH_RUN_FILE);
+    if !path.is_file() {
+        return Ok(None);
+    }
+    read_json_file(&path).map(Some)
+}
+
+#[tauri::command]
+pub fn get_catalog_fetch_events() -> Result<CatalogFetchEventsFile, String> {
+    let path = poe2db_staging_dir().join(FETCH_EVENTS_FILE);
+    if !path.is_file() {
+        return Ok(CatalogFetchEventsFile { events: Vec::new() });
+    }
+    read_json_file(&path)
+}
+
+#[tauri::command]
+pub fn clear_poe2db_staging(
+    app: AppHandle,
+    runner: State<'_, Arc<CatalogFetchRunner>>,
+) -> Result<CatalogFetchStatus, String> {
+    runner.clear_finished_thread();
+    if runner.is_running() {
+        return Err("cannot clear staging while fetch is running".to_string());
+    }
+
+    let cleared = clear_pipeline_dir_pair(
+        &poe2db_staging_dir_for(false),
+        &poe2db_staging_dir_for(true),
+    )?;
+    let staging_dir = poe2db_staging_dir();
+    let idle = CatalogFetchStatus {
+        state: "idle".to_string(),
+        message: if cleared > 0 {
+            format!("Cleared {cleared} staging entries")
+        } else {
+            "Staging directory is already empty".to_string()
+        },
+        updated_at: now_timestamp(),
+        ..CatalogFetchStatus::default()
+    };
+    write_status_file(&staging_dir, &idle)?;
+    runner.set_status(idle.clone());
+    emit_status(&app, &idle);
+    log::info!(
+        target: "catalog-dev-rust-fetch",
+        "cleared staging entries={cleared}"
+    );
+    Ok(idle)
+}
+
+#[tauri::command]
 pub fn start_catalog_fetch(
     app: AppHandle,
     runner: State<'_, Arc<CatalogFetchRunner>>,
     process_runner: State<'_, Arc<super::catalog_process_runner::CatalogProcessRunner>>,
     diff_runner: State<'_, Arc<super::catalog_diff_runner::CatalogDiffRunner>>,
+    import_runner: State<'_, Arc<super::catalog_import_runner::CatalogImportRunner>>,
     request: StartCatalogFetchRequest,
 ) -> Result<CatalogFetchStatus, String> {
     runner.clear_finished_thread();
@@ -741,6 +958,9 @@ pub fn start_catalog_fetch(
     }
     if diff_runner.is_running() {
         return Err("catalog diff is already running".to_string());
+    }
+    if import_runner.is_running() {
+        return Err("catalog import is already running".to_string());
     }
 
     if runner
@@ -768,22 +988,21 @@ pub fn start_catalog_fetch(
         state: "running".to_string(),
         mode: mode.to_string(),
         phase: "init".to_string(),
-        message: if request.resume {
-            "Queued catalog fetch (resume)".to_string()
+        message: if request.retry_failed {
+            "Queued catalog fetch (retry failed)".to_string()
         } else {
             "Queued catalog fetch".to_string()
         },
         started_at: now_timestamp(),
         updated_at: now_timestamp(),
         locale: String::new(),
-        resume: request.resume,
         selected_domains: domains,
         skipped_count: 0,
-            discovered_total: 0,
-            discovery_complete: false,
-            completed_count: 0,
-            fetch_failure_count: 0,
-            parse_failure_count: 0,
+        discovered_total: 0,
+        discovery_complete: false,
+        completed_count: 0,
+        fetch_failure_count: 0,
+        parse_failure_count: 0,
     };
     runner.set_status(status.clone());
     emit_status(&app, &status);

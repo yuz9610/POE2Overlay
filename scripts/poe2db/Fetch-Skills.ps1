@@ -1,6 +1,7 @@
 #Requires -Version 7.0
 
 . (Join-Path $PSScriptRoot "Poe2DbCommon.ps1")
+. (Join-Path $PSScriptRoot "Poe2DbGemTags.ps1")
 
 function Get-Poe2DbNumberBefore([string]$Text, [string]$Token) {
     $match = [regex]::Match($Text, "(\d+)\s*$([regex]::Escape($Token))")
@@ -24,7 +25,8 @@ function Read-Poe2DbGemPageRow {
         [Parameter(Mandatory = $true)][string]$Locale,
         [Parameter(Mandatory = $true)][string]$Slug,
         [string]$GemClass = "skill_gem_skill",
-        [string]$SourcePage = $Slug
+        [string]$SourcePage = $Slug,
+        $IndexMeta = $null
     )
 
     $strengthLabel = "Strength"
@@ -84,7 +86,35 @@ function Read-Poe2DbGemPageRow {
 
     $supportReqMatch = [regex]::Match($html, '(?s)<div class="requirements"><a href="Support_Gem_Requirements".*?</a>\s*.\s*(.*?)</div>')
     $supportReqText = if ($supportReqMatch.Success) { Convert-Poe2dbHtmlText $supportReqMatch.Groups[1].Value } else { "" }
+    $extraReservationLabel = if ($Locale -eq "zh-TW" -or $Locale -eq "zh-CN") {
+        ([string][char]0x984D + [char]0x5916) + $reservationLabel
+    } else {
+        "Extra Reservation"
+    }
+
     $reservationText = Get-Poe2DbGemPropertyText -Html $html -Label $reservationLabel
+    $extraReservationText = Get-Poe2DbGemPropertyText -Html $html -Label $extraReservationLabel
+
+    $cutLevel = $null
+    $rawTags = ""
+    $tagKeywords = @()
+    if ($null -ne $IndexMeta) {
+        if ($null -ne $IndexMeta.cut_level) {
+            $cutLevel = [int]$IndexMeta.cut_level
+        }
+        if ($null -ne $IndexMeta.raw_tags) {
+            $rawTags = [string]$IndexMeta.raw_tags
+        }
+        if ($IndexMeta.tag_keywords) {
+            $tagKeywords = @($IndexMeta.tag_keywords)
+        }
+    }
+    if ($rawTags -eq "") {
+        $rawTags = Get-Poe2DbGemRawTagsFromPageHtml -Html $html -Slug $Slug -Name $displayName
+    }
+    if ($tagKeywords.Count -eq 0) {
+        $tagKeywords = @(Get-Poe2DbGemTagKeywordsFromHtml -Html $html)
+    }
 
     return [ordered]@{
         gem_class                     = $GemClass
@@ -95,12 +125,17 @@ function Read-Poe2DbGemPageRow {
         poe2dbSlug                    = $Slug
         poe2dbGemId                   = $gemId
         poe2dbBaseType                = $baseType
+        cut_level                     = $cutLevel
+        raw_tags                      = $rawTags
+        tag_keywords                  = @($tagKeywords)
         support_requirement_text      = $supportReqText
         support_required_strength     = Get-Poe2DbNumberBefore $supportReqText $strengthLabel
         support_required_dexterity    = Get-Poe2DbNumberBefore $supportReqText $dexterityLabel
         support_required_intelligence = Get-Poe2DbNumberBefore $supportReqText $intelligenceLabel
         reservation_text              = $reservationText
         reservation_spirit            = Get-Poe2DbNumberBefore $reservationText $spiritLabel
+        extra_reservation_text        = $extraReservationText
+        extra_reservation_spirit      = Get-Poe2DbNumberBefore $extraReservationText $spiritLabel
     }
 }
 
@@ -114,7 +149,7 @@ function Parse-Poe2DbGemIndexRows {
 
     $localePath = Get-Poe2DbLocalePath $Locale
     $rows = New-Object System.Collections.Generic.List[object]
-    $matches = [regex]::Matches($Html, '(?s)<tr data-tags=.*?(?=<tr data-tags=|</tbody>)')
+    $matches = [regex]::Matches($Html, '(?s)<tr data-(?:tags|filters)=.*?(?=<tr data-(?:tags|filters)=|</tbody>)')
 
     foreach ($rowMatch in $matches) {
         $link = [regex]::Match($rowMatch.Value, "href=""/$([regex]::Escape($localePath))/([^""]+)""[^>]*>([^<]+)</a>")
@@ -123,16 +158,77 @@ function Parse-Poe2DbGemIndexRows {
         }
         $slug = [System.Net.WebUtility]::HtmlDecode($link.Groups[1].Value)
         $name = [System.Net.WebUtility]::HtmlDecode($link.Groups[2].Value)
+        $cutLevel = $null
+        $rawTags = ""
+        $cutMatch = [regex]::Match($rowMatch.Value, '</a>\s*\((\d+)\)')
+        if ($cutMatch.Success) {
+            $cutLevel = [int]$cutMatch.Groups[1].Value
+        }
+        $tagsMatch = [regex]::Match($rowMatch.Value, 'data-(?:tags|filters)=''([^'']*)''')
+        if (-not $tagsMatch.Success) {
+            $tagsMatch = [regex]::Match($rowMatch.Value, 'data-(?:tags|filters)="([^"]*)"')
+        }
+        if ($tagsMatch.Success) {
+            $decodedTags = [System.Net.WebUtility]::HtmlDecode($tagsMatch.Groups[1].Value)
+            if (-not [string]::IsNullOrWhiteSpace($decodedTags)) {
+                $rawTags = Get-Poe2DbCleanGemTags -RawTags $decodedTags -Slug $slug -Name $name
+            }
+        }
+        $tagKeywords = @(Get-Poe2DbGemTagKeywordsFromHtml -Html $rowMatch.Value)
         $rows.Add([ordered]@{
-            gem_class   = $GemClass
-            source_page = $Page
-            slug        = $slug
-            name        = $name
-            source_url  = Build-Poe2DbUrl -Locale $Locale -Slug $slug
+            gem_class     = $GemClass
+            source_page   = $Page
+            slug          = $slug
+            name          = $name
+            source_url    = Build-Poe2DbUrl -Locale $Locale -Slug $slug
+            cut_level     = $cutLevel
+            raw_tags      = $rawTags
+            tag_keywords  = @($tagKeywords)
         })
     }
 
-    return @($rows)
+    if ($Page -eq "Lineage_Supports" -and $rows.Count -eq 0) {
+        $cards = [regex]::Matches(
+            $Html,
+            '(?s)<div class="col"><div class="d-flex border-top rounded">.*?(?=<div class="col"><div class="d-flex border-top rounded">|<div class=.clearfix)'
+        )
+        foreach ($card in $cards) {
+            $link = $null
+            foreach ($linkMatch in [regex]::Matches($card.Value, "href=""/$([regex]::Escape($localePath))/([^""]+)""[^>]*>([^<]+)</a>")) {
+                $linkName = [System.Net.WebUtility]::HtmlDecode($linkMatch.Groups[2].Value).Trim()
+                if ($linkName -ne "") {
+                    $link = $linkMatch
+                    break
+                }
+            }
+            if ($null -eq $link) {
+                continue
+            }
+            $slug = [System.Net.WebUtility]::HtmlDecode($link.Groups[1].Value)
+            $name = [System.Net.WebUtility]::HtmlDecode($link.Groups[2].Value).Trim()
+            $tagLabels = New-Object System.Collections.Generic.List[string]
+            foreach ($tagMatch in [regex]::Matches($card.Value, 'class="GemTags KeywordPopups"[^>]*>([^<]+)</a>')) {
+                [void]$tagLabels.Add([System.Net.WebUtility]::HtmlDecode($tagMatch.Groups[1].Value))
+            }
+            $rawTags = ""
+            if ($tagLabels.Count -gt 0) {
+                $rawTags = Get-Poe2DbCleanGemTags -RawTags ($tagLabels -join " ") -Slug $slug -Name $name
+            }
+            $tagKeywords = @(Get-Poe2DbGemTagKeywordsFromHtml -Html $card.Value)
+            $rows.Add([ordered]@{
+                gem_class     = $GemClass
+                source_page   = $Page
+                slug          = $slug
+                name          = $name
+                source_url    = Build-Poe2DbUrl -Locale $Locale -Slug $slug
+                cut_level     = $null
+                raw_tags      = $rawTags
+                tag_keywords  = @($tagKeywords)
+            })
+        }
+    }
+
+    return ,@($rows.ToArray())
 }
 
 function Get-Poe2DbSkillIndexPlan {
@@ -145,7 +241,7 @@ function Get-Poe2DbSkillIndexPlan {
     $indexRelativePath = "skills/indexes/$($IndexPage.page).$Locale.json"
     $indexUrl = Build-Poe2DbUrl -Locale $Locale -Slug $IndexPage.page
 
-    if ($Context.Resume -and (Test-Poe2DbArtifactComplete -StagingDir $Context.StagingDir -RelativePath $indexRelativePath)) {
+    if (Test-Poe2DbSkipForRetryOnly -Context $Context -RelativePath $indexRelativePath) {
         $indexRows = @(
             (Get-Content -LiteralPath (Join-Path $Context.StagingDir $indexRelativePath) -Raw | ConvertFrom-Json).rows
         )
@@ -254,7 +350,6 @@ function Invoke-Poe2DbFetchSkills {
         if (-not $Context.SmokeTest) {
             foreach ($indexPlan in @($plan.indexPlans)) {
                 if ($indexPlan.skipWrite) {
-                    $Context.SkippedCount++
                     Update-Poe2DbFetchProgress -Context $Context
                     continue
                 }
@@ -289,37 +384,26 @@ function Invoke-Poe2DbFetchSkills {
             }
         }
 
+        $indexBySlug = @{}
+        if (-not $Context.SmokeTest) {
+            foreach ($indexPlan in @($plan.indexPlans)) {
+                foreach ($row in @($indexPlan.indexRows)) {
+                    $indexSlug = [string]$row.slug
+                    if ($indexSlug -ne "" -and -not $indexBySlug.ContainsKey($indexSlug)) {
+                        $indexBySlug[$indexSlug] = $row
+                    }
+                }
+            }
+        }
+
         $fetchedCount = 0
         foreach ($slug in @($plan.slugs)) {
-            $relativePath = "skills/pages/$slug.$locale.json"
-            if ($Context.Resume -and (Test-Poe2DbArtifactComplete -StagingDir $Context.StagingDir -RelativePath $relativePath)) {
-                $Context.SkippedCount++
-                Update-Poe2DbFetchProgress -Context $Context
-                $fetchedCount++
-                continue
+            $indexMeta = $null
+            if ($indexBySlug.ContainsKey([string]$slug)) {
+                $indexMeta = $indexBySlug[[string]$slug]
             }
-
-            Update-Poe2DbFetchStatus -Context $Context -State "running" -Phase "skills" -Locale $locale -Message "Fetching $slug"
-            $pageUrl = Build-Poe2DbUrl -Locale $locale -Slug $slug
-            try {
-                $row = Read-Poe2DbGemPageRow -Context $Context -Locale $locale -Slug $slug
-                if ($row.name -eq "") {
-                    Add-Poe2DbFetchError -Context $Context -Domain "skills" -Locale $locale -SourceUrl $pageUrl -Message "Skill page missing display name for slug '$slug'" -ErrorKind parse -Hard
-                    continue
-                }
-
-                Write-Poe2DbStagingArtifact `
-                    -Context $Context `
-                    -Domain "skills" `
-                    -RelativePath $relativePath `
-                    -Locale $locale `
-                    -SourceUrl $pageUrl `
-                    -SourceSlug $slug `
-                    -Rows @($row)
-
+            if (Invoke-Poe2DbFetchSingleSkillPage -Context $Context -Locale $locale -Slug ([string]$slug) -IndexMeta $indexMeta) {
                 $fetchedCount++
-            } catch {
-                Add-Poe2DbFetchError -Context $Context -Domain "skills" -Locale $locale -SourceUrl $pageUrl -Message $_.Exception.Message -ErrorKind fetch -Hard
             }
         }
 

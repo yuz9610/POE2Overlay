@@ -55,6 +55,10 @@ function parseArgs(argv) {
       i += options.locales.length;
     }
   }
+  if (options.smoke) {
+    options.stagingDir = path.join(repoRoot, "data", "poe2db-test", "staging");
+    options.outputDir = path.join(repoRoot, "data", "poe2db-test", "normalized");
+  }
   return options;
 }
 
