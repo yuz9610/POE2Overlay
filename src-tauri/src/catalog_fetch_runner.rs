@@ -729,6 +729,7 @@ pub fn start_catalog_fetch(
     app: AppHandle,
     runner: State<'_, Arc<CatalogFetchRunner>>,
     process_runner: State<'_, Arc<super::catalog_process_runner::CatalogProcessRunner>>,
+    diff_runner: State<'_, Arc<super::catalog_diff_runner::CatalogDiffRunner>>,
     request: StartCatalogFetchRequest,
 ) -> Result<CatalogFetchStatus, String> {
     runner.clear_finished_thread();
@@ -737,6 +738,9 @@ pub fn start_catalog_fetch(
     }
     if process_runner.is_running() {
         return Err("catalog process is already running".to_string());
+    }
+    if diff_runner.is_running() {
+        return Err("catalog diff is already running".to_string());
     }
 
     if runner

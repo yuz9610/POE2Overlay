@@ -21,6 +21,10 @@ path = "src/bd_manager_main.rs"
 name = "poe2-catalog-dev"
 path = "src/catalog_dev_main.rs"
 
+[[bin]]
+name = "catalog_baseline_export"
+path = "src/bin/catalog_baseline_export.rs"
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

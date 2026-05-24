@@ -10,7 +10,7 @@
 | Task | I029-03 Catalog schema diff 報告 |
 | Parent item | I029 poe2db Catalog 更新流水線 |
 | Sprint | Sprint 7 |
-| Status | Planned |
+| Status | Done |
 | Dependencies | I029-02 |
 
 ## 需求
@@ -71,8 +71,43 @@ Non-goals：
 
 ## 決策記錄
 
-待 Step 4 execution plan 回填。
+- **Baseline = `data/catalog.db`**（Rust export → `baseline-snapshot.json`），不是 legacy JSON。
+- **Candidate = `data/poe2db-normalized/`**；**import gate** 在 `diff-report.json.importGate`。
+- Areas 以 normalized slug 為 canonical id；與 DB 配對經 `displayName.values['zh-TW']` ↔ `area_maps.name`。
+- Node diff orchestrator + domain modules；Catalog Dev Pipeline **Diff / 後續** Tab。
+
+## Step 4 execution plan（2026-05-22，已確認）
+
+1. Rust `catalog_baseline_export.rs` + optional CLI binary
+2. Node `diff_poe2db_catalog.mjs` + `scripts/poe2db/diff/*`
+3. Rust `catalog_diff_runner.rs` + Catalog Dev IPC / UI
+4. npm `export:catalog-baseline` / `diff:poe2db` / `diff:poe2db:smoke`
+5. Docs：`CATALOG_LOCALE_SCHEMA` diff contract、`ARCHITECTURE` IPC
+
+## 驗收記錄（2026-05-24）
+
+**Needs changes 修復：**
+
+1. **camelCase baseline snapshot** — `diff-areas.mjs`（`sectionName`）、`diff-item-bases.mjs`（`itemSlug`）、`diff-modifiers.mjs`（`modText` / `categorySlug` / `familyId`）。
+2. **Section 正規化** — `normalizeSectionName` 將 `ACT1` 與 `Act_1` 統一為 `Act_1`（避免 `Act_1` → `Act__1` 誤判 `section_mapping_changed`）。
+3. **Smoke areas** — smoke 模式略過 baseline `map_removed`（僅 1 筆 candidate map vs 83 DB maps）。
+
+**`npm run diff:poe2db:smoke`：**
+
+- `importGate: passed`，errors **0**，warnings 352，info 175
+- `The_Riverbank` → `map_matched`（info，配對 DB 名「河岸」）
+- `Crude_Claw` → item-bases **無變更**（正確配對，非 false `base_added`）
+- `Boneshatter` → `gem_added`（baseline 0 gems，預期）
+- `ColdDamage` → `family_label_changed`（modifiers tier 欄位讀取正常）
+
+**Deferred（task scope 外，不挡 Accept）：** `clientAliases` / display name collision、`possible_rename` 推斷、完整 source metadata diff。
 
 ## 成果
 
-待 Step 4 / Step 5 回填。
+**Accept 2026-05-24**
+
+- Rust `catalog_baseline_export.rs` + `catalog_baseline_export` CLI；baseline 自 `catalog.db` 匯出。
+- Node `diff_poe2db_catalog.mjs` + `scripts/poe2db/diff/*`；產出 `data/poe2db-diff/diff-report.json`（`importGate`）。
+- Rust `catalog_diff_runner.rs` + Catalog Dev Pipeline **Diff / 後續** Tab；IPC `start_catalog_diff` / `get_catalog_diff_status` / `get_catalog_diff_report`；event `catalog-diff-status-changed`。
+- npm：`export:catalog-baseline`、`diff:poe2db`、`diff:poe2db:smoke`。
+- 文檔：`ARCHITECTURE.md`、`CATALOG_LOCALE_SCHEMA.md`（I029-03 diff contract）、`CATALOG_SQLITE.md`。

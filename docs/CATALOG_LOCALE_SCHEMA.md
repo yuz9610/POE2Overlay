@@ -48,6 +48,20 @@ Smoke 代表 slug：`The_Riverbank`、`Boneshatter`、`Claws`、`Modifiers` / `C
 
 Fetch 與 process **互斥**（同一時間只允許一個背景 job）。
 
+## Poe2DB Diff Contract (I029-03)
+
+Diff 以 **`data/catalog.db`**（目前 runtime catalog）為 baseline，對比 **`data/poe2db-normalized/`** candidate，產出 **`data/poe2db-diff/`**（gitignore）。
+
+| 項目 | 規則 |
+|------|------|
+| Baseline export | Rust `catalog_baseline_export` 讀 `catalog.db` → `baseline-snapshot.json` |
+| Orchestrator | `scripts/diff_poe2db_catalog.mjs`（`npm.cmd run diff:poe2db` / `diff:poe2db:smoke`；Catalog Dev **Diff / 後續** Tab） |
+| Artifacts | `diff-report.json`（machine-readable）、`diff-summary.md`、`diff-status.json` |
+| Import gate | `importGate: passed \| blocked`；validation 非 `passed` 或 diff `error` → blocked |
+| Areas 配對 | normalized map **slug** ↔ catalog.db `area_maps.name` 經 `displayName.values['zh-TW']`；hints/rewards 不在 I029-03 scope |
+
+Fetch、process、diff **互斥**。
+
 ## Shared Types
 
 ```ts

@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
+  getCatalogDiffReport,
+  getCatalogDiffStatus,
   getCatalogFetchManifest,
   getCatalogFetchStatus,
   getCatalogProcessStatus,
   getCatalogValidationSummary,
   listPoe2dbNormalizedDomains,
   listPoe2dbStagingDomains,
+  startCatalogDiff,
   startCatalogFetch,
   startCatalogProcess,
 } from "../../src/api/tauri";
 import { appLog } from "../../src/shared/appLog";
 import type {
+  CatalogDiffReport,
+  CatalogDiffStatus,
   CatalogFetchDomainId,
   CatalogFetchManifest,
   CatalogFetchStagingDomainSummary,
@@ -30,6 +35,8 @@ type PipelineLoadState =
       processStatus: CatalogProcessStatus;
       manifest: CatalogFetchManifest | null;
       validationSummary: CatalogValidationSummary | null;
+      diffStatus: CatalogDiffStatus;
+      diffReport: CatalogDiffReport | null;
       domains: CatalogFetchStagingDomainSummary[];
       normalizedDomains: CatalogNormalizedDomainSummary[];
     }
@@ -38,6 +45,15 @@ type PipelineLoadState =
 type PipelineTab = "fetch" | "clean" | "future";
 
 const IDLE_PROCESS_STATUS: CatalogProcessStatus = {
+  state: "idle",
+  mode: "",
+  phase: "",
+  message: "",
+  startedAt: "",
+  updatedAt: "",
+};
+
+const IDLE_DIFF_STATUS: CatalogDiffStatus = {
   state: "idle",
   mode: "",
   phase: "",
@@ -82,6 +98,9 @@ const PHASE_LABELS: Record<string, string> = {
   "clean-item-bases": "清洗物品基底",
   "clean-modifiers": "清洗詞綴",
   validate: "校驗",
+  "export-baseline": "匯出 baseline",
+  load: "載入資料",
+  report: "產生報告",
   done: "完成",
   error: "錯誤",
 };
@@ -262,6 +281,7 @@ export function PipelinePanel() {
   const [activeTab, setActiveTab] = useState<PipelineTab>("fetch");
   const [fetchBusy, setFetchBusy] = useState(false);
   const [processBusy, setProcessBusy] = useState(false);
+  const [diffBusy, setDiffBusy] = useState(false);
   const [selectedDomains, setSelectedDomains] =
     useState<CatalogFetchDomainId[]>(ALL_DOMAIN_IDS);
   const [selectedLocales, setSelectedLocales] =
@@ -270,12 +290,14 @@ export function PipelinePanel() {
   const refresh = useCallback(async () => {
     appLog.debug("catalog-dev-ui-pipeline", "refresh.begin");
     try {
-      const [status, processStatus, manifest, validationSummary, domains, normalizedDomains] =
+      const [status, processStatus, manifest, validationSummary, diffStatus, diffReport, domains, normalizedDomains] =
         await Promise.all([
           getCatalogFetchStatus(),
           getCatalogProcessStatus(),
           getCatalogFetchManifest(),
           getCatalogValidationSummary(),
+          getCatalogDiffStatus(),
+          getCatalogDiffReport(),
           listPoe2dbStagingDomains(),
           listPoe2dbNormalizedDomains(),
         ]);
@@ -285,6 +307,8 @@ export function PipelinePanel() {
         processStatus,
         manifest,
         validationSummary,
+        diffStatus,
+        diffReport,
         domains,
         normalizedDomains,
       });
@@ -351,10 +375,34 @@ export function PipelinePanel() {
       },
     );
 
+    const unlistenDiffPromise = listen<CatalogDiffStatus>(
+      "catalog-diff-status-changed",
+      (event) => {
+        if (disposed) {
+          return;
+        }
+        appLog.info("catalog-dev-ui-pipeline", "diff.status.changed", {
+          state: event.payload.state,
+          phase: event.payload.phase,
+          importGate: event.payload.importGate,
+        });
+        setState((current) =>
+          current.kind === "ready"
+            ? { ...current, diffStatus: event.payload }
+            : current,
+        );
+        if (event.payload.state !== "running") {
+          setDiffBusy(false);
+          void refresh();
+        }
+      },
+    );
+
     return () => {
       disposed = true;
       void unlistenPromise.then((unlisten) => unlisten());
       void unlistenProcessPromise.then((unlisten) => unlisten());
+      void unlistenDiffPromise.then((unlisten) => unlisten());
     };
   }, [refresh]);
 
@@ -407,8 +455,10 @@ export function PipelinePanel() {
               kind: "ready",
               status,
               processStatus: IDLE_PROCESS_STATUS,
+              diffStatus: IDLE_DIFF_STATUS,
               manifest: null,
               validationSummary: null,
+              diffReport: null,
               domains: [],
               normalizedDomains: [],
             },
@@ -449,8 +499,10 @@ export function PipelinePanel() {
                 updatedAt: "",
               },
               processStatus,
+              diffStatus: IDLE_DIFF_STATUS,
               manifest: null,
               validationSummary: null,
+              diffReport: null,
               domains: [],
               normalizedDomains: [],
             },
@@ -459,6 +511,50 @@ export function PipelinePanel() {
       setProcessBusy(false);
       const message = error instanceof Error ? error.message : String(error);
       appLog.warn("catalog-dev-ui-pipeline", "process.failed", { message });
+      setState({ kind: "error", message });
+    }
+  };
+
+  const runDiff = async (smoke: boolean) => {
+    setDiffBusy(true);
+    appLog.info("catalog-dev-ui-pipeline", "diff.start", {
+      smoke,
+      domains: selectedDomains,
+      locales: selectedLocales,
+    });
+    try {
+      const diffStatus = await startCatalogDiff({
+        smoke,
+        domains: selectedDomains,
+        locales: selectedLocales,
+      });
+      setState((current) =>
+        current.kind === "ready"
+          ? { ...current, diffStatus }
+          : {
+              kind: "ready",
+              status: {
+                state: "idle",
+                mode: "",
+                phase: "",
+                locale: "",
+                message: "",
+                startedAt: "",
+                updatedAt: "",
+              },
+              processStatus: IDLE_PROCESS_STATUS,
+              diffStatus,
+              manifest: null,
+              validationSummary: null,
+              diffReport: null,
+              domains: [],
+              normalizedDomains: [],
+            },
+      );
+    } catch (error) {
+      setDiffBusy(false);
+      const message = error instanceof Error ? error.message : String(error);
+      appLog.warn("catalog-dev-ui-pipeline", "diff.failed", { message });
       setState({ kind: "error", message });
     }
   };
@@ -478,11 +574,12 @@ export function PipelinePanel() {
     );
   }
 
-  const { status, processStatus, manifest, validationSummary, domains, normalizedDomains } =
+  const { status, processStatus, manifest, validationSummary, diffStatus, diffReport, domains, normalizedDomains } =
     state;
   const isFetchRunning = status.state === "running" || fetchBusy;
   const isProcessRunning = processStatus.state === "running" || processBusy;
-  const pipelineBusy = isFetchRunning || isProcessRunning;
+  const isDiffRunning = diffStatus.state === "running" || diffBusy;
+  const pipelineBusy = isFetchRunning || isProcessRunning || isDiffRunning;
   const canResume = status.state === "failed" && !pipelineBusy;
   const resumeDomains =
     status.selectedDomains && status.selectedDomains.length > 0
@@ -525,7 +622,7 @@ export function PipelinePanel() {
           className={activeTab === "future" ? "is-disabled" : ""}
           onClick={() => setActiveTab("future")}
         >
-          後續步驟
+          Diff / 後續
         </button>
       </div>
 
@@ -824,12 +921,126 @@ export function PipelinePanel() {
       ) : null}
 
       {activeTab === "future" ? (
-        <section className="catalog-dev-pipeline-section">
-          <h2>後續步驟</h2>
-          <p className="catalog-dev-muted">
-            Diff、匯入 Overlay 資料目錄等步驟將在此分頁提供。目前請先完成抓取與清洗。
-          </p>
-        </section>
+        <>
+          <section className="catalog-dev-pipeline-section">
+            <h2>Diff 報告</h2>
+            <p className="catalog-dev-muted">
+              以目前 <code>data/catalog.db</code> 為 baseline，對比{" "}
+              <code>data/poe2db-normalized/</code>，產出{" "}
+              <code>data/poe2db-diff/diff-report.json</code> 供 I029-04 匯入 gate 使用。
+            </p>
+            <div className="catalog-dev-pipeline-actions">
+              <button
+                type="button"
+                disabled={pipelineBusy || !selectionValid}
+                onClick={() => void runDiff(true)}
+              >
+                煙測 Diff
+              </button>
+              <button
+                type="button"
+                disabled={pipelineBusy || !selectionValid}
+                onClick={() => void runDiff(false)}
+              >
+                完整 Diff
+              </button>
+              <button type="button" disabled={pipelineBusy} onClick={() => void refresh()}>
+                重新整理
+              </button>
+            </div>
+            <dl className="catalog-dev-pipeline-dl">
+              <div>
+                <dt>進度</dt>
+                <dd>
+                  {[diffStatus.state, phaseLabel(diffStatus.phase)].filter(Boolean).join(" · ") ||
+                    "—"}
+                </dd>
+              </div>
+              <div>
+                <dt>Import gate</dt>
+                <dd>{diffReport?.importGate || diffStatus.importGate || "—"}</dd>
+              </div>
+              <div>
+                <dt>本次範圍</dt>
+                <dd>{formatDomains(diffStatus.selectedDomains)}</dd>
+              </div>
+              <div>
+                <dt>Baseline</dt>
+                <dd>catalog.db</dd>
+              </div>
+              <div>
+                <dt>錯誤 / 警告 / Info</dt>
+                <dd>
+                  {diffStatus.errorCount ?? diffReport?.totals.errorCount ?? 0} /{" "}
+                  {diffStatus.warningCount ?? diffReport?.totals.warningCount ?? 0} /{" "}
+                  {diffStatus.infoCount ?? diffReport?.totals.infoCount ?? 0}
+                </dd>
+              </div>
+              <div>
+                <dt>訊息</dt>
+                <dd>{diffStatus.message || "—"}</dd>
+              </div>
+            </dl>
+          </section>
+
+          {diffReport ? (
+            <section className="catalog-dev-pipeline-section">
+              <h3>Diff 摘要</h3>
+              <dl className="catalog-dev-pipeline-dl">
+                <div>
+                  <dt>結果</dt>
+                  <dd>
+                    {diffReport.importGate} · validation {diffReport.validationState} ·{" "}
+                    {diffReport.generatedAt}
+                  </dd>
+                </div>
+              </dl>
+              {diffReport.domains ? (
+                <ul className="catalog-dev-pipeline-domains">
+                  {Object.entries(diffReport.domains).map(([domain, domainReport]) => (
+                    <li key={domain}>
+                      <strong>{DOMAIN_LABELS[domain] ?? domain}</strong> · 新增{" "}
+                      {domainReport.summary.added}、移除 {domainReport.summary.removed}、變更{" "}
+                      {domainReport.summary.changed}
+                      {domainReport.summary.warningCount > 0
+                        ? ` · 警告 ${domainReport.summary.warningCount}`
+                        : ""}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {(diffReport.blockingIssues?.length ?? 0) > 0 ? (
+                <ul className="catalog-dev-pipeline-errors">
+                  {diffReport.blockingIssues?.map((issue) => (
+                    <li key={`${issue.code}-${issue.message}`}>{issue.message}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {(diffReport.changes?.length ?? 0) > 0 ? (
+                <ul className="catalog-dev-pipeline-errors">
+                  {diffReport.changes.slice(0, 12).map((change) => (
+                    <li
+                      key={`${change.domain}-${change.kind}-${change.recordId}-${change.code}-${change.message}`}
+                    >
+                      [{change.severity}/{DOMAIN_LABELS[change.domain] ?? change.domain}]{" "}
+                      {change.message}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="catalog-dev-muted">無 diff 變更紀錄。</p>
+              )}
+            </section>
+          ) : null}
+
+          <section className="catalog-dev-pipeline-section">
+            <h3>後續</h3>
+            <p className="catalog-dev-muted">
+              I029-04 將依 <code>importGate: passed</code> 與人工確認後，把 normalized JSON 導入
+              catalog.db。
+            </p>
+          </section>
+        </>
       ) : null}
 
       <InventoryList

@@ -437,6 +437,69 @@ export interface CatalogNormalizedDomainSummary {
   samplePaths: string[];
 }
 
+export interface StartCatalogDiffRequest {
+  smoke: boolean;
+  domains?: CatalogFetchDomainId[];
+  locales?: CatalogLocaleId[];
+}
+
+export interface CatalogDiffStatus {
+  state: string;
+  mode: string;
+  phase: string;
+  message: string;
+  startedAt: string;
+  updatedAt: string;
+  selectedDomains?: CatalogFetchDomainId[];
+  selectedLocales?: CatalogLocaleId[];
+  localeCount?: number;
+  importGate?: string;
+  errorCount?: number;
+  warningCount?: number;
+  infoCount?: number;
+}
+
+export interface CatalogDiffChange {
+  domain: string;
+  kind: string;
+  severity: string;
+  code: string;
+  recordId?: string;
+  message: string;
+}
+
+export interface CatalogDiffDomainSummary {
+  added: number;
+  removed: number;
+  changed: number;
+  possibleRename: number;
+  errorCount: number;
+  warningCount: number;
+  infoCount: number;
+}
+
+export interface CatalogDiffDomainReport {
+  changes: CatalogDiffChange[];
+  summary: CatalogDiffDomainSummary;
+  notes?: string[];
+}
+
+export interface CatalogDiffReport {
+  schemaVersion: number;
+  generatedAt: string;
+  importGate: string;
+  validationState: string;
+  baselineSource: string;
+  selectedDomains: string[];
+  selectedLocales: string[];
+  localeCount?: number;
+  totals: CatalogValidationTotals;
+  blockingIssues?: CatalogDiffChange[];
+  changes?: CatalogDiffChange[];
+  domains?: Record<string, CatalogDiffDomainReport>;
+  summaryMarkdown?: string;
+}
+
 export interface ModifierFamilyEntry {
   modFamily: string;
   label: string;

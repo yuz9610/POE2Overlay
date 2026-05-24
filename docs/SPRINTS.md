@@ -12,7 +12,7 @@
 |------|--------|
 | Current Sprint | [Sprint 7](#current-sprint) |
 | Last completed sprint | [Sprint 6](#sprint-6) — [summary](./sprints/Sprint%206/SUMMARY.md) |
-| In-progress tasks | — |
+| In-progress tasks | I029-04 |
 | Deferred / waiting | ad-hoc-005、I030-05、I030-08、I032-03 |
 | Active parent items | I027（Started）、I030（Started）、I032（Started）、I029（Started） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
@@ -28,8 +28,8 @@ Sprint 7 目標：完成 **I030 多語言 foundation**：定義全鏈路 locale 
 
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
-| I029-03 | Catalog schema diff 報告 | Planned | Task doc: [I029-03](./sprints/Sprint%207/I029-03-catalog-schema-diff-report.md) |
-| I029-04 | 導入 catalog.db | Planned | Task doc: [I029-04](./sprints/Sprint%207/I029-04-import-catalog-db.md) |
+| I029-04 | 導入 catalog.db | In progress | Task doc: [I029-04](./sprints/Sprint%207/I029-04-import-catalog-db.md) |
+| I029-03 | Catalog schema diff 報告 | Done | **Accept 2026-05-24**。Baseline export + diff report + Catalog Dev Diff Tab。Task doc: [I029-03](./sprints/Sprint%207/I029-03-catalog-schema-diff-report.md) |
 | I030-04 | Migration + 三 app 多語讀取與顯示 | Planned | Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
 | I030-07 | Build JSON 多語 schema | Planned | Task doc: [I030-07](./sprints/Sprint%207/I030-07-build-json-locale-schema.md) |
 | I029-01 | poe2db 抓取 orchestration | Done | **Accept 2026-05-24**。Task doc: [I029-01](./sprints/Sprint%207/I029-01-poe2db-fetch-orchestration.md) |
@@ -107,8 +107,8 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I030-02 | I030 | Catalog 多語 schema | Sprint 7 | Done | I030-01 | 定義 areas / sections / maps / towns / rewards / hints / Client.txt aliases，以及 skills / bases / modifiers 等 catalog domain 多語 schema。**Accept 2026-05-24**。Task doc: [I030-02](./sprints/Sprint%207/I030-02-multilingual-data-schema.md) |
 | I029-01 | I029 | poe2db 抓取 orchestration | Sprint 7 | Done | 無 | PS1 orchestration + `data/poe2db-staging/` + Catalog Dev 資料管線（选域 / Resume / discover 进度）。**Accept 2026-05-24**。Task doc: [I029-01](./sprints/Sprint%207/I029-01-poe2db-fetch-orchestration.md) |
 | I029-02 | I029 | Catalog JSON 清洗與校驗 | Sprint 7 | Done | I029-01 | 清洗 staging → normalized JSON + validation；Pipeline Tab UI、範圍／語系局部 process、摘要含語系數。**Accept 2026-05-22**。Task doc: [I029-02](./sprints/Sprint%207/I029-02-catalog-json-clean-validate.md) |
-| I029-03 | I029 | Catalog schema diff 報告 | Sprint 7 | Planned | I029-02 | 匯入前產出人工確認用 diff 摘要，列新增／刪除／更名／多語缺口。Task doc: [I029-03](./sprints/Sprint%207/I029-03-catalog-schema-diff-report.md) |
-| I029-04 | I029 | 導入 catalog.db | Sprint 7 | Planned | I029-03 | 將已驗收 catalog staging 導入 DB / source pipeline，使後續 Overlay／BD Manager／Catalog Dev 讀取同源資料。Task doc: [I029-04](./sprints/Sprint%207/I029-04-import-catalog-db.md) |
+| I029-04 | I029 | 導入 catalog.db | Sprint 7 | In progress | I029-03 | 將已驗收 catalog staging 導入 DB / source pipeline。Task doc: [I029-04](./sprints/Sprint%207/I029-04-import-catalog-db.md) |
+| I029-03 | I029 | Catalog schema diff 報告 | Sprint 7 | Done | I029-02 | **Accept 2026-05-24**。catalog.db baseline → diff-report.json；Catalog Dev Diff Tab。Task doc: [I029-03](./sprints/Sprint%207/I029-03-catalog-schema-diff-report.md) |
 | I030-04 | I030 | Migration + 三 app 多語讀取與顯示 | Sprint 7 | Planned | I030-02, I030-07 | Migration 現有資料，並讓 Overlay / BD Manager / Catalog Dev 使用新 schema 讀取與顯示。Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
 | I030-05 | I030 | Build 顯示多語 | Deferred | Deferred | I030-04, I030-07 | Sprint 7 不建立 task doc；由 I030-04 / I030-07 覆蓋必要讀取、顯示與 schema，後續如需 polish 再 review。 |
 | I030-07 | I030 | Build JSON 多語 schema | Sprint 7 | Planned | I030-01 | 定義 build JSON 新多語 schema，包含現有 build 顯示欄位 locale / fallback / migration 契約。Task doc: [I030-07](./sprints/Sprint%207/I030-07-build-json-locale-schema.md) |

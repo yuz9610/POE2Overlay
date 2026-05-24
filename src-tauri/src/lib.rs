@@ -5,6 +5,8 @@ mod bd_catalog;
 mod build_data;
 mod build_draft;
 mod build_watcher;
+pub mod catalog_baseline_export;
+mod catalog_diff_runner;
 mod catalog_fetch_runner;
 mod catalog_pipeline_util;
 mod catalog_process_runner;
@@ -1121,6 +1123,7 @@ pub fn run_catalog_dev() {
     tauri::Builder::default()
         .manage(Arc::new(catalog_fetch_runner::CatalogFetchRunner::new()))
         .manage(Arc::new(catalog_process_runner::CatalogProcessRunner::new()))
+        .manage(Arc::new(catalog_diff_runner::CatalogDiffRunner::new()))
         .invoke_handler(tauri::generate_handler![
             trace_app_log,
             load_areas_catalog_summary,
@@ -1132,6 +1135,9 @@ pub fn run_catalog_dev() {
             catalog_process_runner::get_catalog_validation_summary,
             catalog_process_runner::list_poe2db_normalized_domains,
             catalog_process_runner::start_catalog_process,
+            catalog_diff_runner::get_catalog_diff_status,
+            catalog_diff_runner::get_catalog_diff_report,
+            catalog_diff_runner::start_catalog_diff,
         ])
         .setup(|_app| {
             log::info!(target: "catalog-dev-rust-app", "setup complete");

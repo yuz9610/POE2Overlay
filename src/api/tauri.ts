@@ -42,12 +42,15 @@ import type {
   AreaEvent,
   AppSettings,
   AreasCatalogSummary,
+  CatalogDiffReport,
+  CatalogDiffStatus,
   CatalogFetchManifest,
   CatalogFetchStagingDomainSummary,
   CatalogFetchStatus,
   CatalogNormalizedDomainSummary,
   CatalogProcessStatus,
   CatalogValidationSummary,
+  StartCatalogDiffRequest,
   StartCatalogFetchRequest,
   StartCatalogProcessRequest,
   BuildGearPlan,
@@ -263,6 +266,18 @@ export function listPoe2dbNormalizedDomains() {
 
 export function startCatalogProcess(request: StartCatalogProcessRequest) {
   return invoke<CatalogProcessStatus>("start_catalog_process", { request });
+}
+
+export function getCatalogDiffStatus() {
+  return invoke<CatalogDiffStatus>("get_catalog_diff_status");
+}
+
+export function getCatalogDiffReport() {
+  return invoke<CatalogDiffReport | null>("get_catalog_diff_report");
+}
+
+export function startCatalogDiff(request: StartCatalogDiffRequest) {
+  return invoke<CatalogDiffStatus>("start_catalog_diff", { request });
 }
 
 export function loadModifierFamilies() {

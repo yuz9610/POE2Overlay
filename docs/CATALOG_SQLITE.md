@@ -49,6 +49,18 @@ cargo clippy -- -D warnings
 npm.cmd run tauri -- dev
 ```
 
+### poe2db 匯入前 diff（I029-03）
+
+Catalog Dev pipeline 在導入前可對比 **baseline `catalog.db`** 與 **candidate `data/poe2db-normalized/`**，產出 `data/poe2db-diff/diff-report.json`。`importGate: passed` 表示無 blocking errors；warnings 需人工確認後才進 I029-04 導入。命令：
+
+```pwsh
+npm.cmd run export:catalog-baseline
+npm.cmd run diff:poe2db
+npm.cmd run diff:poe2db:smoke
+```
+
+Contract 見 [CATALOG_LOCALE_SCHEMA.md § Diff contract](./CATALOG_LOCALE_SCHEMA.md#i029-03-diff-contract)。
+
 - 區域提示、赛季奖励（`areas.json`）、提醒、BD Skills 卡片、Equipment 推薦與 JSON 來源一致。
 - 修改 `areas.json` 後，overlay 日誌監聽迴圈會偵測 **areas.json mtime** 變更 → re-import `catalog.db` → 若已在某區域會重發 `area-changed`（無須重啟）。若未自動更新，可刪除 `data/catalog.db` 後重啟。
 

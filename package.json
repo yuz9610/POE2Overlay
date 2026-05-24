@@ -17,6 +17,9 @@
     "fetch:poe2db:full": "pwsh -NoLogo -File scripts/fetch_poe2db_catalog.ps1 -Full",
     "process:poe2db": "node scripts/process_poe2db_catalog.mjs",
     "process:poe2db:smoke": "node scripts/process_poe2db_catalog.mjs --smoke",
+    "export:catalog-baseline": "cargo run --manifest-path src-tauri/Cargo.toml --bin catalog_baseline_export",
+    "diff:poe2db": "npm run export:catalog-baseline && node scripts/diff_poe2db_catalog.mjs",
+    "diff:poe2db:smoke": "npm run export:catalog-baseline && node scripts/diff_poe2db_catalog.mjs --smoke",
     "preview": "vite preview",
     "tauri": "node scripts/dev/tauri-cli.mjs"
   },
