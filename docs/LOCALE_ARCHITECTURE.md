@@ -1,7 +1,7 @@
 # Locale Architecture
 
 > **文檔目的**：本文件是全鏈路多語言架構的單一真相來源，定義 locale 概念、Client.txt identity lookup、fallback、shared resolver、三 app 責任與後續 schema task 邊界。
-> **不負責**：具體 areas / catalog schema 見 [AREAS_JSON.md](./AREAS_JSON.md)、[CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md) 與 I030-02；Build JSON schema 見 [BUILD_JSON.md](./BUILD_JSON.md) 與 I030-07；UI 固定文案 i18n 見 I030-08。
+> **不負責**：具體 catalog 多語 schema 見 [CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)；現行 areas / DB schema 見 [AREAS_JSON.md](./AREAS_JSON.md)、[CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)；Build JSON schema 見 [BUILD_JSON.md](./BUILD_JSON.md) 與 I030-07；UI 固定文案 i18n 見 I030-08。
 
 ## 目標
 

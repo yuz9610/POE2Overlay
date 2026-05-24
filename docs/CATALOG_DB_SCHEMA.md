@@ -6,6 +6,8 @@
 **DDL 單一真相來源**：[`src-tauri/src/storage/catalog/sqlite/schema.sql`](../src-tauri/src/storage/catalog/sqlite/schema.sql)  
 **目前版本**：**v2**（正規化 gems / item bases / modifiers；v1 的 `catalog_documents` JSON blob 已移除）
 
+多語 vNext schema contract 見 [CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)。本文件仍描述目前實作中的 SQLite v2 DDL；I030-04 實作 migration 前，不把 vNext 表視為已存在。
+
 Catalog 由 SQLite（`data/catalog.db`）提供；匯入與驗證見 [CATALOG_SQLITE.md](./CATALOG_SQLITE.md)。
 
 | 項目 | 說明 |
@@ -290,5 +292,6 @@ sqlite3 .\data\catalog.db "SELECT req_level, skill_level, message FROM gem_remin
 
 1. 改 `schema.sql` + `migrate.rs`
 2. **更新本文件**
-3. 更新 migration 指南
-4. `npm.cmd run check:encoding`，並啟動 app 驗證
+3. 若涉及 catalog 多語 identity / localized fields / aliases，同步 [CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)
+4. 更新 migration 指南
+5. `npm.cmd run check:encoding`，並啟動 app 驗證

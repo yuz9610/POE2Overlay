@@ -5,7 +5,7 @@
 
 遊戲靜態 catalog（areas、skills、item bases、modifiers、reminders）執行期由 **`data/catalog.db`** 提供。來源仍是 repo 內 JSON；首次讀取或 JSON 比 DB 新時自動匯入。
 
-完整表結構見 [CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)。
+完整表結構見 [CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)。Catalog domain 多語 vNext contract 見 [CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)；I030-04 migration 前，SQLite runtime 仍是 v2。
 
 ## 範圍
 
@@ -29,7 +29,7 @@ Overlay 與 BD Manager 共用同一 `data/catalog.db`（與 `paths.rs` 解析的
 
 改 JSON 後若要強制重建，可刪除 `data/catalog.db` 再啟動 app。`catalog.db` 是執行期產物，不提交到 Git（便攜包腳本亦會略過複製）。
 
-Areas 僅讀 `areas.json`；區域名仍必須與 `Client.txt` 的 `[SCENE] Set Source [...]` UTF-8 字串一致。
+Areas 目前僅讀 `areas.json` v1；區域名仍必須與 `Client.txt` 的 `[SCENE] Set Source [...]` UTF-8 字串一致。I030 vNext 會改為 stable area id + multi-locale `clientNames` aliases；schema contract 見 [CATALOG_LOCALE_SCHEMA.md § Areas JSON vNext](./CATALOG_LOCALE_SCHEMA.md#areas-json-vnext)。
 
 ## 程式入口
 
@@ -56,5 +56,6 @@ npm.cmd run tauri -- dev
 
 1. 修改 `src-tauri/src/storage/catalog/sqlite/schema.sql` 與 `migrate.rs`
 2. 更新 [CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)
-3. 視需要更新本文件
-4. 執行 `npm.cmd run check:encoding` 並手動驗證上述項目
+3. 若變更多語 identity、localized text、Client.txt aliases 或 fallback contract，更新 [CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)
+4. 視需要更新本文件
+5. 執行 `npm.cmd run check:encoding` 並手動驗證上述項目

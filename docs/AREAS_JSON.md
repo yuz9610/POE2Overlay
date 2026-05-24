@@ -29,7 +29,7 @@ data/areas.json ─► read_areas_catalog() ─► catalog.db areas 表 ─► a
 - **區域名**：`town.name`、每個 `maps[].name` 必須與 `Client.txt` `[SCENE] Set Source [區域名]` **UTF-8 位元組一致**（[ENCODING.md](./ENCODING.md)）。
 - **忽略區域**：日誌中的 `(null)`、`(unknown)` 不觸發提示。
 
-目前 **無** `schemaVersion` 頂層欄位；本文件描述 **areas catalog v1**（現行 repo）。多語言欄位變更規劃見 **I030**，屆時再升版。
+目前 **無** `schemaVersion` 頂層欄位；本文件描述 **areas catalog v1**（現行 repo）。多語言 vNext schema 見 [CATALOG_LOCALE_SCHEMA.md § Areas JSON vNext](./CATALOG_LOCALE_SCHEMA.md#areas-json-vnext)；I030-04 migration 前，runtime 仍使用本文件的 v1 shape。
 
 ---
 
@@ -250,7 +250,7 @@ npm.cmd run tauri -- dev
 |------|------|
 | **I011** 區域資料 | 內容擴充；格式遵守本文件 |
 | **I029** poe2db 流水線 | 產出／清洗 JSON 後 import DB；校驗規則應引用本文件 |
-| **I030** 多語言 | 可能新增 locale 欄或分檔；升 schema 時先改本文件 |
+| **I030** 多語言 | Catalog 多語 schema SOT 為 [CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)；本文件保留現行 v1 shape 與顯示語意 |
 | **ad-hoc-009** | Dev inline 編輯寫回約定見上文「維護與 dev 寫入約定」 |
 
 ---

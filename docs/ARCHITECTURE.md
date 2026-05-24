@@ -167,7 +167,7 @@ Task ownership：
 | Task | 責任 |
 |------|------|
 | I030-01 | 本節與 [LOCALE_ARCHITECTURE.md](./LOCALE_ARCHITECTURE.md) 的架構決策 |
-| I030-02 | Catalog 多語 schema：areas、Client.txt aliases、skills、bases、modifiers 等 |
+| I030-02 | [CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)：areas、Client.txt aliases、rewards、skills、bases、modifiers 等 catalog 多語 schema |
 | I030-04 | Migration + Overlay / BD Manager / Catalog Dev 讀取與顯示 |
 | I030-07 | Build JSON catalog-reference schema |
 | I030-08 | UI chrome i18n framework / resource 結構 |
