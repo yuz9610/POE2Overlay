@@ -59,16 +59,90 @@ pub fn latest_character_level_from_lines<'a>(
     })
 }
 
-pub fn latest_area_snapshot_from_lines(lines: &[String]) -> Option<(String, Option<u32>, String)> {
+pub fn latest_area_snapshot_from_lines_with_pending(
+    lines: &[String],
+    pending: &str,
+) -> Option<(String, Option<u32>, String)> {
+    let pending = pending.trim();
     let scene_index = lines
         .iter()
-        .rposition(|line| parse_scene_source(line).is_some())?;
-    let scene_line = lines[scene_index].as_str();
-    let area = parse_scene_source(scene_line)?;
-    let area_level = lines[..scene_index]
-        .iter()
-        .rev()
-        .map(String::as_str)
+        .rposition(|line| parse_scene_source(line).is_some())
+        .or_else(|| {
+            if pending.is_empty() {
+                None
+            } else {
+                parse_scene_source(pending).map(|_| lines.len())
+            }
+        })?;
+
+    let (area, timestamp) = if scene_index < lines.len() {
+        let scene_line = lines[scene_index].as_str();
+        (
+            parse_scene_source(scene_line)?,
+            line_timestamp(scene_line),
+        )
+    } else {
+        (
+            parse_scene_source(pending)?,
+            line_timestamp(pending),
+        )
+    };
+
+    let search_lines: Vec<&str> = if scene_index < lines.len() {
+        lines[..scene_index].iter().rev().map(String::as_str).collect()
+    } else {
+        lines.iter().rev().map(String::as_str).collect()
+    };
+    let area_level = search_lines
+        .into_iter()
         .find_map(|line| parse_generated_area(line).map(|info| info.level));
-    Some((area, area_level, line_timestamp(scene_line)))
+
+    Some((area, area_level, timestamp))
+}
+
+/// Last map `[SCENE]` before the latest occurrence of `current_area` in the cold-start tail.
+pub fn previous_map_before_snapshot(
+    lines: &[String],
+    pending: &str,
+    current_area: &str,
+    is_map: impl Fn(&str) -> bool,
+) -> Option<String> {
+    let mut scenes = Vec::new();
+    for line in lines {
+        if let Some(area) = parse_scene_source(line) {
+            scenes.push(area);
+        }
+    }
+    let pending = pending.trim();
+    if !pending.is_empty() {
+        if let Some(area) = parse_scene_source(pending) {
+            scenes.push(area);
+        }
+    }
+
+    let current_index = scenes.iter().rposition(|area| area == current_area)?;
+    for area in scenes[..current_index].iter().rev() {
+        if is_map(area) {
+            return Some(area.clone());
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn previous_map_before_snapshot_finds_last_map_before_town() {
+        let lines = vec![
+            "2026/01/01 00:00:00 [SCENE] Set Source [奧格姆宅第]".to_string(),
+            "2026/01/01 00:01:00 [SCENE] Set Source [皆伐營地]".to_string(),
+        ];
+        let is_map = |area: &str| area != "皆伐營地";
+        assert_eq!(
+            previous_map_before_snapshot(&lines, "", "皆伐營地", is_map).as_deref(),
+            Some("奧格姆宅第")
+        );
+    }
 }

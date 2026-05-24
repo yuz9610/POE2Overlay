@@ -2750,6 +2750,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-global-shortcut",
+ "tempfile",
  "windows-sys 0.59.0",
 ]
 

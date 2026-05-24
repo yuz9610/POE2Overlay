@@ -1,15 +1,13 @@
-use std::collections::HashMap;
-
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// On-disk shape of `data/areas.json` (unchanged for editors and git).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct AreaBook {
     #[serde(default)]
     pub sections: Vec<AreaSection>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct AreaSection {
     pub name: String,
     pub town: TownEntry,
@@ -17,17 +15,15 @@ pub struct AreaSection {
     pub maps: Vec<AreaEntry>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TownEntry {
     pub name: String,
     #[serde(default)]
     pub default_hint: String,
-    #[serde(default, rename = "seasonReward")]
-    pub season_reward: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AreaEntry {
     pub name: String,
@@ -37,12 +33,9 @@ pub struct AreaEntry {
     pub rewards: Vec<AreaMapReward>,
     #[serde(default)]
     pub town_hint: String,
-    /// Optional inline season reward (future). Sidecar `season_rewards.json` wins when both exist.
-    #[serde(default, rename = "seasonReward")]
-    pub season_reward: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AreaMapReward {
     pub label: String,
@@ -51,40 +44,51 @@ pub struct AreaMapReward {
     pub priority: String,
 }
 
-/// Merged areas + season rewards (one catalog unit for overlay and SQLite).
+/// Areas catalog (single `areas.json` source).
 #[derive(Debug, Clone)]
 pub struct AreasCatalog {
     pub book: AreaBook,
-    /// Key = area name (town or map), value = legacy season string (`text` or `text|H`).
-    pub season_rewards: HashMap<String, String>,
 }
+
+pub const SEASON_REWARD_LABEL: &str = "赛季奖励";
 
 impl AreasCatalog {
-    pub fn from_book_and_sidecar(book: AreaBook, sidecar: Option<HashMap<String, String>>) -> Self {
-        let mut season_rewards = sidecar.unwrap_or_default();
-        for section in &book.sections {
-            if let Some(raw) = section.town.season_reward.as_deref() {
-                merge_season_entry(&mut season_rewards, &section.town.name, raw);
-            }
-            for entry in &section.maps {
-                if let Some(raw) = entry.season_reward.as_deref() {
-                    merge_season_entry(&mut season_rewards, &entry.name, raw);
-                }
-            }
-        }
-        Self {
-            book,
-            season_rewards,
+    pub fn from_book(mut book: AreaBook) -> Self {
+        normalize_season_rewards_in_book(&mut book);
+        Self { book }
+    }
+}
+
+fn normalize_season_rewards_in_book(book: &mut AreaBook) {
+    for section in &mut book.sections {
+        for entry in &mut section.maps {
+            rename_legacy_season_labels(&mut entry.rewards);
+            dedupe_rewards(&mut entry.rewards);
         }
     }
 }
 
-fn merge_season_entry(map: &mut HashMap<String, String>, name: &str, raw: &str) {
-    let name = name.trim();
-    let raw = raw.trim();
-    if name.is_empty() || raw.is_empty() {
-        return;
+fn rename_legacy_season_labels(rewards: &mut [AreaMapReward]) {
+    for reward in rewards.iter_mut() {
+        if is_legacy_season_label(&reward.label) && reward.label != SEASON_REWARD_LABEL {
+            reward.label = SEASON_REWARD_LABEL.to_string();
+        }
     }
-    map.entry(name.to_string())
-        .or_insert_with(|| raw.to_string());
+}
+
+fn is_legacy_season_label(label: &str) -> bool {
+    let trimmed = label.trim();
+    trimmed.eq_ignore_ascii_case("season") || trimmed == SEASON_REWARD_LABEL
+}
+
+fn dedupe_rewards(rewards: &mut Vec<AreaMapReward>) {
+    let mut seen = std::collections::HashSet::new();
+    rewards.retain(|reward| {
+        let key = (
+            reward.label.trim().to_string(),
+            reward.text.trim().to_string(),
+            reward.priority.trim().to_uppercase(),
+        );
+        seen.insert(key)
+    });
 }

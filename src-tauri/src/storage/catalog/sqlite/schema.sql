@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS catalog_imports (
     row_count INTEGER NOT NULL DEFAULT 0
 );
 
--- ── Areas (areas.json + season_rewards.json) ────────────────────────────────
+-- ── Areas (areas.json) ──────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS area_sections (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

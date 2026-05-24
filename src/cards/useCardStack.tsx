@@ -48,6 +48,7 @@ export interface UseCardStackOptions {
   buildInfo: BuildInfo | null;
   character: CharacterInfo | null;
   devMode: boolean;
+  onLastAreaUpdated?: (area: AreaEvent) => void;
   gemReminderConfigs: GemReminderConfig[];
   collectionTasksRevision: number;
   syncAreaCompletions: () => void;
@@ -64,6 +65,7 @@ export function useCardStack({
   buildInfo,
   character,
   devMode,
+  onLastAreaUpdated,
   gemReminderConfigs,
   collectionTasksRevision,
   syncAreaCompletions,
@@ -635,6 +637,8 @@ export function useCardStack({
     walkthroughMaxCollectionTasks: walkthroughMode ? 3 : undefined,
     showDevPanel,
     devPanelProps: showDevPanel ? devPanelProps : null,
+    devMode,
+    onLastAreaUpdated,
   };
 
   return {

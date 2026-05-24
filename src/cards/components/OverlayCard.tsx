@@ -6,32 +6,54 @@ import {
   formatRewardText,
   rewardClassName,
 } from "../../utils/rewardDisplay";
+import { AreaCatalogDevEditPanel } from "./AreaCatalogDevEditPanel";
+import { useAreaCatalogDevEdit } from "../useAreaCatalogDevEdit";
 
 interface Props {
   area: AreaEvent;
+  devMode?: boolean;
   collapsed?: boolean;
   onExpand?: () => void;
   expandOn?: boolean;
   onToggleExpand?: () => void;
   onCollapse?: () => void;
+  onAreaUpdated?: (area: AreaEvent) => void;
 }
 
 export function OverlayCard({
   area,
+  devMode = false,
   collapsed = false,
   onExpand,
   expandOn,
   onToggleExpand,
   onCollapse,
+  onAreaUpdated,
 }: Props) {
-  const hint = area.hint.trim();
   const extraHint = area.extraHint.trim();
-  const rewards = displayableRewards(area.rewards);
-  const showHint = hint.length > 0;
   const showExtraHint = extraHint.length > 0;
-  const showRewards = rewards.length > 0;
   const chapterLabel = formatChapterLabel(area.section);
   const showActions = !collapsed && !!onCollapse;
+
+  const {
+    canEdit,
+    editEnabled,
+    setEditEnabled,
+    draft,
+    saveStatus,
+    updateHint,
+    updateReward,
+    addReward,
+    removeReward,
+  } = useAreaCatalogDevEdit(area, devMode, onAreaUpdated ?? (() => {}));
+
+  const readOnlyHint = area.hint.trim();
+  const readOnlyRewards = displayableRewards(area.rewards);
+  const showReadOnlyHint = readOnlyHint.length > 0;
+  const showReadOnlyRewards = readOnlyRewards.length > 0;
+  const showReadOnlyBody =
+    !editEnabled &&
+    (showReadOnlyHint || showExtraHint || showReadOnlyRewards || !area.hasCustomHint);
 
   const header = (
     <div className="overlay-card__header">
@@ -45,6 +67,25 @@ export function OverlayCard({
         {area.areaLevel != null && (
           <span className="overlay-card__area-level">Lv {area.areaLevel}</span>
         )}
+        {canEdit && showActions ? (
+          <button
+            type="button"
+            className={[
+              "overlay-card__dev-edit-toggle",
+              editEnabled ? "overlay-card__dev-edit-toggle--on" : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            title={
+              area.isTown && !area.catalogEditMapName
+                ? "需先从 map 进入 town"
+                : "编辑 catalog hint / rewards"
+            }
+            onClick={() => setEditEnabled(!editEnabled)}
+          >
+            编辑
+          </button>
+        ) : null}
         {showActions && (
           <PanelChromeActions
             expandOn={expandOn}
@@ -72,33 +113,52 @@ export function OverlayCard({
   return (
     <div className="overlay-card">
       {header}
-      {showHint && <p className="overlay-card__hint-text">{hint}</p>}
+      {editEnabled ? (
+        <AreaCatalogDevEditPanel
+          hint={draft.hint}
+          rewards={draft.rewards}
+          isTown={area.isTown}
+          previousMapName={area.previousMap}
+          saveStatus={saveStatus}
+          onHintChange={updateHint}
+          onRewardChange={updateReward}
+          onAddReward={addReward}
+          onRemoveReward={removeReward}
+        />
+      ) : null}
       {showExtraHint && (
         <p className="overlay-card__hint-text overlay-card__hint-text--build">
           {extraHint}
         </p>
       )}
-      {(showHint || showExtraHint) && showRewards && (
-        <hr className="overlay-card__divider" />
-      )}
-      {showRewards && (
-        <ul className="overlay-card__reward-list">
-          {rewards.map((reward, index) => (
-            <li
-              key={`${reward.label}-${reward.text}-${index}`}
-              className={rewardClassName(reward.priority, reward.completed)}
-            >
-              {reward.completed ? "✓ " : ""}
-              {formatRewardText(reward)}
-            </li>
-          ))}
-        </ul>
-      )}
-      {!showHint && !showExtraHint && !showRewards && (
-        <p className="overlay-card__hint-text overlay-card__hint-text--placeholder">
-          {area.hint}
-        </p>
-      )}
+      {showReadOnlyBody && !editEnabled ? (
+        <>
+          {showReadOnlyHint && (
+            <p className="overlay-card__hint-text">{readOnlyHint}</p>
+          )}
+          {(showReadOnlyHint || showExtraHint) && showReadOnlyRewards && (
+            <hr className="overlay-card__divider" />
+          )}
+          {showReadOnlyRewards && (
+            <ul className="overlay-card__reward-list">
+              {readOnlyRewards.map((reward, index) => (
+                <li
+                  key={`${reward.label}-${reward.text}-${index}`}
+                  className={rewardClassName(reward.priority, reward.completed)}
+                >
+                  {reward.completed ? "✓ " : ""}
+                  {formatRewardText(reward)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!showReadOnlyHint && !showExtraHint && !showReadOnlyRewards && (
+            <p className="overlay-card__hint-text overlay-card__hint-text--placeholder">
+              {area.hint}
+            </p>
+          )}
+        </>
+      ) : null}
     </div>
   );
 }

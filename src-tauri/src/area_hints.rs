@@ -34,6 +34,9 @@ pub struct AreaEvent {
     pub rewards: Vec<AreaReward>,
     pub has_custom_hint: bool,
     pub timestamp: String,
+    pub is_town: bool,
+    pub previous_map: Option<String>,
+    pub catalog_edit_map_name: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -115,7 +118,6 @@ struct LoadedHints {
     maps: HashMap<String, MapInfo>,
     towns: HashMap<String, TownInfo>,
     extra_hints: HashMap<String, String>,
-    season_rewards: HashMap<String, String>,
     catalog: HashSet<String>,
     files: HintFiles,
 }
@@ -132,7 +134,6 @@ pub struct AreaHints {
     maps: Arc<RwLock<HashMap<String, MapInfo>>>,
     towns: Arc<RwLock<HashMap<String, TownInfo>>>,
     extra_hints: Arc<RwLock<HashMap<String, String>>>,
-    season_rewards: Arc<RwLock<HashMap<String, String>>>,
     catalog: Arc<RwLock<HashSet<String>>>,
     files: Arc<RwLock<Option<HintFiles>>>,
 }
@@ -154,7 +155,6 @@ impl AreaHints {
             maps: Arc::new(RwLock::new(loaded.maps)),
             towns: Arc::new(RwLock::new(loaded.towns)),
             extra_hints: Arc::new(RwLock::new(loaded.extra_hints)),
-            season_rewards: Arc::new(RwLock::new(loaded.season_rewards)),
             catalog: Arc::new(RwLock::new(loaded.catalog)),
             files: Arc::new(RwLock::new(Some(loaded.files))),
         })
@@ -170,7 +170,6 @@ impl AreaHints {
         *rw_write(&self.maps) = loaded.maps;
         *rw_write(&self.towns) = loaded.towns;
         *rw_write(&self.extra_hints) = loaded.extra_hints;
-        *rw_write(&self.season_rewards) = loaded.season_rewards;
         *rw_write(&self.catalog) = loaded.catalog;
         *rw_write(&self.files) = Some(loaded.files);
         Ok(())
@@ -220,13 +219,52 @@ impl AreaHints {
             })
     }
 
+    pub fn town_for_map(&self, map_name: &str) -> Option<String> {
+        let _ = self.reload_if_changed();
+        rw_read(&self.maps)
+            .get(map_name)
+            .map(|map| map.town.clone())
+            .filter(|town| !town.is_empty())
+    }
+
+    pub fn catalog_edit_map_name(&self, area: &str, previous_map: Option<&str>) -> Option<String> {
+        let _ = self.reload_if_changed();
+        if self.is_town(area) {
+            let previous_map_name = previous_map?;
+            if !self.is_map(previous_map_name) {
+                return None;
+            }
+            let town = self.town_for_map(previous_map_name)?;
+            if town == area {
+                return Some(previous_map_name.to_string());
+            }
+            None
+        } else {
+            Some(area.to_string())
+        }
+    }
+
+    pub fn active_build_file(&self) -> String {
+        rw_read(&self.files)
+            .as_ref()
+            .map(|files| files.build_file.clone())
+            .unwrap_or_default()
+    }
+
     pub fn hint_for_loaded(&self, area: &str, previous_map: Option<&str>) -> (String, bool) {
         let maps = rw_read(&self.maps);
         if let Some(map) = maps.get(area) {
-            let has_season_reward = rw_read(&self.season_rewards)
-                .get(area)
-                .is_some_and(|reward| !reward.trim().is_empty());
-            if !map.hint.trim().is_empty() || !map.rewards.is_empty() || has_season_reward {
+            if let Some(previous_map_name) = previous_map {
+                if let Some(previous) = maps.get(previous_map_name) {
+                    if !previous.town_hint.trim().is_empty()
+                        && previous.town == map.town
+                        && map_has_town_hub_rewards(map)
+                    {
+                        return (previous.town_hint.clone(), true);
+                    }
+                }
+            }
+            if !map.hint.trim().is_empty() || !map.rewards.is_empty() {
                 return (map.hint.clone(), true);
             }
             return (
@@ -287,8 +325,7 @@ impl AreaHints {
             return collect_town_rewards(area, previous_map, &maps);
         }
 
-        let season_rewards = rw_read(&self.season_rewards);
-        collect_rewards(area, &maps, &season_rewards)
+        collect_rewards(area, &maps)
     }
 
     pub fn collect_collection_task_definitions(
@@ -319,7 +356,6 @@ impl AreaHints {
 fn load_hints(build_file: &str) -> Result<LoadedHints, Box<dyn std::error::Error>> {
     let areas = read_areas_catalog()?;
     let parsed = areas.book;
-    let season_rewards = areas.season_rewards;
     let catalog = catalog_from_areas_book(&parsed);
     let mut maps = HashMap::new();
     let mut towns = HashMap::new();
@@ -334,6 +370,15 @@ fn load_hints(build_file: &str) -> Result<LoadedHints, Box<dyn std::error::Error
             },
         );
         for entry in section.maps {
+            if maps.contains_key(&entry.name) {
+                log::warn!(
+                    target: "overlay-rust-hints",
+                    "duplicate map {} in section {}, keeping first entry",
+                    entry.name,
+                    section.name
+                );
+                continue;
+            }
             maps.insert(
                 entry.name,
                 MapInfo {
@@ -360,7 +405,6 @@ fn load_hints(build_file: &str) -> Result<LoadedHints, Box<dyn std::error::Error
         maps,
         towns,
         extra_hints,
-        season_rewards,
         catalog,
         files: HintFiles {
             build_file: normalized_build_file.clone(),
@@ -484,32 +528,35 @@ fn apply_build_override(
     }
 }
 
-fn collect_rewards(
-    area: &str,
-    maps: &HashMap<String, MapInfo>,
-    season_rewards: &HashMap<String, String>,
-) -> Vec<AreaReward> {
-    let mut rewards = Vec::new();
+fn collect_rewards(area: &str, maps: &HashMap<String, MapInfo>) -> Vec<AreaReward> {
+    let Some(map) = maps.get(area) else {
+        return Vec::new();
+    };
 
-    if let Some(season_raw) = season_rewards.get(area) {
-        if let Some(reward) = parse_legacy_reward_string(season_raw, "Season") {
-            rewards.push(reward);
+    let town_name = map.town.trim();
+    let mut rewards = Vec::new();
+    for reward in &map.rewards {
+        if town_name.is_empty() || !reward_label_matches_town(reward, town_name) {
+            push_reward_deduped(&mut rewards, reward.clone());
         }
     }
-
-    if let Some(map) = maps.get(area) {
-        let town_name = map.town.trim();
-        rewards.extend(
-            map.rewards
-                .iter()
-                .filter(|reward| {
-                    town_name.is_empty() || !reward_label_matches_town(reward, town_name)
-                })
-                .cloned(),
-        );
-    }
-
     rewards
+}
+
+fn push_reward_deduped(rewards: &mut Vec<AreaReward>, reward: AreaReward) {
+    let key = (
+        reward.label.trim().to_string(),
+        reward.text.trim().to_string(),
+        reward.priority.trim().to_uppercase(),
+    );
+    let duplicate = rewards.iter().any(|existing| {
+        existing.label.trim() == key.0
+            && existing.text.trim() == key.1
+            && existing.priority.trim().to_uppercase() == key.2
+    });
+    if !duplicate {
+        rewards.push(reward);
+    }
 }
 
 fn collect_town_rewards(
@@ -546,12 +593,16 @@ fn normalize_label(label: &str) -> String {
 }
 
 fn reward_label_matches_town(reward: &AreaReward, town_name: &str) -> bool {
+    reward_label_matches_town_name(&reward.label, town_name)
+}
+
+pub fn reward_label_matches_town_name(label: &str, town_name: &str) -> bool {
     let town = normalize_label(town_name);
     if town.is_empty() {
         return false;
     }
 
-    let label = reward.label.trim();
+    let label = label.trim();
     if normalize_label(label) == town {
         return true;
     }
@@ -559,36 +610,27 @@ fn reward_label_matches_town(reward: &AreaReward, town_name: &str) -> bool {
     label.starts_with(&format!("{town}-")) || label.starts_with(&format!("{town}("))
 }
 
-fn split_priority_suffix(raw: &str) -> (String, String) {
-    let trimmed = raw.trim();
-    if let Some(stripped) = trimmed.strip_suffix("|M") {
-        return (stripped.trim().to_string(), "M".to_string());
+pub fn normalize_town_reward_label(town_name: &str, label: &str) -> String {
+    let trimmed = label.trim();
+    if trimmed.is_empty() {
+        return format!("{town_name}-");
     }
-    if let Some(stripped) = trimmed.strip_suffix("|H") {
-        return (stripped.trim().to_string(), "H".to_string());
+    if reward_label_matches_town_name(trimmed, town_name) {
+        return trimmed.to_string();
     }
-    if let Some(stripped) = trimmed.strip_suffix("|O") {
-        return (stripped.trim().to_string(), "O".to_string());
+    if trimmed.starts_with(&format!("{town_name}-")) {
+        return trimmed.to_string();
     }
-    (trimmed.to_string(), String::new())
+    format!("{town_name}-{trimmed}")
 }
 
-fn parse_legacy_reward_string(raw: &str, default_label: &str) -> Option<AreaReward> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return None;
+/// Map lists `{section_town}-…` rewards (e.g. 奧格姆村) — treat as hub when showing return `townHint`.
+fn map_has_town_hub_rewards(map: &MapInfo) -> bool {
+    let town = map.town.trim();
+    if town.is_empty() {
+        return false;
     }
-
-    let (text, priority) = split_priority_suffix(trimmed);
-    if text.is_empty() {
-        return None;
-    }
-
-    Some(AreaReward {
-        label: default_label.to_string(),
-        text,
-        priority,
-        task_id: String::new(),
-        completed: false,
-    })
+    map.rewards
+        .iter()
+        .any(|reward| reward_label_matches_town(reward, town))
 }

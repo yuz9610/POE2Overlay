@@ -11,7 +11,7 @@ pub use db::CatalogDb;
 pub use equipment_query::{best_modifier_tier, item_bases_for_pool, ItemBaseRow};
 pub use import_catalog::ensure_resource_imported;
 
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
 use std::time::SystemTime;
@@ -72,6 +72,8 @@ impl SqliteAreasCatalogLoader {
         tx.execute("DELETE FROM area_towns", [])?;
         tx.execute("DELETE FROM area_sections", [])?;
 
+        let mut imported_maps = HashSet::new();
+
         for (section_index, section) in catalog.book.sections.iter().enumerate() {
             tx.execute(
                 "INSERT INTO area_sections (name, sort_order) VALUES (?1, ?2)",
@@ -79,11 +81,6 @@ impl SqliteAreasCatalogLoader {
             )?;
             let section_id = tx.last_insert_rowid();
 
-            let town_season = catalog
-                .season_rewards
-                .get(&section.town.name)
-                .map(String::as_str)
-                .unwrap_or_default();
             tx.execute(
                 "INSERT INTO area_towns (name, section_id, default_hint, season_reward)
                  VALUES (?1, ?2, ?3, ?4)",
@@ -91,17 +88,21 @@ impl SqliteAreasCatalogLoader {
                     section.town.name,
                     section_id,
                     section.town.default_hint,
-                    town_season
+                    ""
                 ],
             )?;
 
-            for entry in &section.maps {
-                let map_season = catalog
-                    .season_rewards
-                    .get(&entry.name)
-                    .map(String::as_str)
-                    .unwrap_or_default();
-                tx.execute(
+        for entry in &section.maps {
+            if !imported_maps.insert(entry.name.clone()) {
+                log::warn!(
+                    target: "overlay-rust-catalog",
+                    "skip duplicate map {} in section {} during import",
+                    entry.name,
+                    section.name
+                );
+                continue;
+            }
+            tx.execute(
                     "INSERT INTO area_maps (name, section_id, town_name, hint, town_hint, season_reward)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                     params![
@@ -110,7 +111,7 @@ impl SqliteAreasCatalogLoader {
                         section.town.name,
                         entry.hint,
                         entry.town_hint,
-                        map_season
+                        ""
                     ],
                 )?;
                 for (reward_index, reward) in entry.rewards.iter().enumerate() {
@@ -149,20 +150,19 @@ impl SqliteAreasCatalogLoader {
         for section_row in section_rows {
             let (section_id, section_name) = section_row?;
             let town = conn.query_row(
-                "SELECT name, default_hint, season_reward FROM area_towns WHERE section_id = ?1",
+                "SELECT name, default_hint FROM area_towns WHERE section_id = ?1",
                 params![section_id],
                 |row| {
                     Ok(TownEntry {
                         name: row.get(0)?,
                         default_hint: row.get(1)?,
-                        season_reward: optional_season_column(row.get::<_, String>(2)?),
                     })
                 },
             )?;
 
             let mut maps = Vec::new();
             let mut map_stmt = conn.prepare(
-                "SELECT name, hint, town_hint, season_reward FROM area_maps
+                "SELECT name, hint, town_hint FROM area_maps
                  WHERE section_id = ?1 ORDER BY rowid",
             )?;
             let map_rows = map_stmt.query_map(params![section_id], |row| {
@@ -170,19 +170,17 @@ impl SqliteAreasCatalogLoader {
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,
                     row.get::<_, String>(2)?,
-                    row.get::<_, String>(3)?,
                 ))
             })?;
 
             for map_row in map_rows {
-                let (name, hint, town_hint, season_reward_raw) = map_row?;
+                let (name, hint, town_hint) = map_row?;
                 let rewards = load_map_rewards(conn, &name)?;
                 maps.push(AreaEntry {
                     name,
                     hint,
                     rewards,
                     town_hint,
-                    season_reward: optional_season_column(season_reward_raw),
                 });
             }
 
@@ -195,36 +193,6 @@ impl SqliteAreasCatalogLoader {
 
         Ok(AreaBook { sections })
     }
-
-    fn load_season_map(&self, conn: &Connection) -> Result<HashMap<String, String>, StorageError> {
-        let mut map = HashMap::new();
-        collect_season_rows(
-            conn,
-            "SELECT name, season_reward FROM area_towns WHERE season_reward != ''",
-            &mut map,
-        )?;
-        collect_season_rows(
-            conn,
-            "SELECT name, season_reward FROM area_maps WHERE season_reward != ''",
-            &mut map,
-        )?;
-        Ok(map)
-    }
-}
-
-fn collect_season_rows(
-    conn: &Connection,
-    sql: &str,
-    map: &mut HashMap<String, String>,
-) -> Result<(), StorageError> {
-    let mut stmt = conn.prepare(sql)?;
-    for row in stmt.query_map([], |row| {
-        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-    })? {
-        let (name, raw) = row?;
-        map.insert(name, raw);
-    }
-    Ok(())
 }
 
 fn load_map_rewards(conn: &Connection, map_name: &str) -> Result<Vec<AreaMapReward>, StorageError> {
@@ -245,15 +213,6 @@ fn load_map_rewards(conn: &Connection, map_name: &str) -> Result<Vec<AreaMapRewa
     Ok(rewards)
 }
 
-fn optional_season_column(raw: String) -> Option<String> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
-}
-
 impl AreasCatalogLoader for SqliteAreasCatalogLoader {
     fn load_areas_catalog(&self) -> Result<AreasCatalog, StorageError> {
         if self.needs_import()? {
@@ -261,16 +220,11 @@ impl AreasCatalogLoader for SqliteAreasCatalogLoader {
         }
         let conn = self.connection()?;
         let book = self.load_book(&conn)?;
-        let season_rewards = self.load_season_map(&conn)?;
-        Ok(AreasCatalog {
-            book,
-            season_rewards,
-        })
+        Ok(AreasCatalog::from_book(book))
     }
 
     fn areas_catalog_modified(&self) -> Option<SystemTime> {
-        fs::metadata(self.db.path())
-            .ok()
-            .and_then(|m| m.modified().ok())
+        // Hot reload must track areas.json, not catalog.db (DB only updates after import).
+        JsonAreasCatalogLoader.areas_catalog_modified()
     }
 }

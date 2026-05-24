@@ -24,6 +24,21 @@ export interface AreaEvent {
   rewards: AreaReward[];
   hasCustomHint: boolean;
   timestamp: string;
+  isTown: boolean;
+  previousMap?: string | null;
+  catalogEditMapName?: string | null;
+}
+
+export interface AreaCatalogDevEditRequest {
+  mode: "map" | "town";
+  currentArea: string;
+  previousMap?: string | null;
+  hint: string;
+  rewards: Array<{
+    label: string;
+    text: string;
+    priority: string;
+  }>;
 }
 
 export interface ClientLogEvent {

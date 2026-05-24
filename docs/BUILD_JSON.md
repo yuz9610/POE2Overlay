@@ -329,7 +329,7 @@ v1 在根層放共用 `gear[]`，並以 `stages[].gearOverrides` 覆寫武器。
 | `data/skills/poe2_*.json` | `skillLinks` 英文名校驗、繁中顯示、輔助屬性／精魂計算 |
 | `data/poe2_item_bases_tw.json` | `gear.basePool` 底材名、`requirement_level` |
 | `data/poe2_modifiers_tw.json` | `gear.affixes.modFamily` → 當級 tier 推薦 |
-| `data/areas.json` | 區域名基礎表；`extraHints.name` 必須對得上 |
+| `data/areas.json` | 區域名基礎表；`extraHints.name` 必須對得上；schema 見 [AREAS_JSON.md](./AREAS_JSON.md) |
 | `Client.txt` | 角色等級、當前區域 — 決定 stage 與裝備 tier |
 
 Build JSON **不** 複製上述大表內容，只引用其中的名稱與 family 識別碼。

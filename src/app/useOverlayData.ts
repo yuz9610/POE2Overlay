@@ -499,9 +499,15 @@ export function useOverlayData() {
     [watcherStatusView],
   );
 
+  const applyLastArea = useCallback((area: AreaEvent) => {
+    setLastArea(area);
+    setSessionAreaEvent(area);
+  }, []);
+
   return {
     settings,
     lastArea,
+    applyLastArea,
     buildInfo,
     character,
     profilesState,

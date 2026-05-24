@@ -113,8 +113,8 @@ pub fn areas_file() -> Option<PathBuf> {
     data_file("areas.json")
 }
 
-pub fn season_rewards_file() -> Option<PathBuf> {
-    data_file("season_rewards.json")
+pub fn areas_file_path() -> PathBuf {
+    data_dir().join("areas.json")
 }
 
 pub fn build_file(build_file: &str) -> Option<PathBuf> {

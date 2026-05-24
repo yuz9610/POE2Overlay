@@ -12,10 +12,11 @@ use crate::area_hints::{AreaEvent, AreaHints};
 use crate::client_log::{CharacterInfo, ClientLogEvent, ClientTxtActivity};
 use crate::collection_tasks::CollectionTaskTracker;
 use crate::log_parser::{
-    latest_area_snapshot_from_lines, latest_character_level_from_lines, parse_character_level,
-    parse_generated_area, parse_scene_source, GeneratedAreaInfo,
+    latest_area_snapshot_from_lines_with_pending, latest_character_level_from_lines,
+    parse_character_level, parse_generated_area, parse_scene_source,
+    previous_map_before_snapshot, GeneratedAreaInfo,
 };
-use crate::log_tail::{read_recent_lines, tail_new_lines};
+use crate::log_tail::{read_tail_snapshot, tail_new_lines};
 use crate::profiles::ProfilesStore;
 use crate::sync_util::mutex_lock;
 
@@ -63,6 +64,24 @@ fn build_area_event(
     previous_map: Option<&str>,
     timestamp: String,
 ) -> AreaEvent {
+    compose_area_event(
+        hints,
+        collection_tasks,
+        area,
+        area_level,
+        previous_map,
+        timestamp,
+    )
+}
+
+pub fn compose_area_event(
+    hints: &AreaHints,
+    collection_tasks: &CollectionTaskTracker,
+    area: &str,
+    area_level: Option<u32>,
+    previous_map: Option<&str>,
+    timestamp: String,
+) -> AreaEvent {
     log_unknown_area(hints, area);
     let (hint, has_custom_hint) = hints.hint_for_loaded(area, previous_map);
     let extra_hint = hints.extra_hint_for_loaded(area, previous_map);
@@ -74,6 +93,8 @@ fn build_area_event(
     };
 
     let section = hints.section_for_loaded(area);
+    let is_town = hints.is_town(area);
+    let catalog_edit_map_name = hints.catalog_edit_map_name(area, previous_map);
 
     AreaEvent {
         area: area.to_string(),
@@ -84,6 +105,9 @@ fn build_area_event(
         rewards: collection_tasks.enrich_rewards(reward_area, rewards),
         has_custom_hint,
         timestamp,
+        is_town,
+        previous_map: previous_map.map(str::to_string),
+        catalog_edit_map_name,
     }
 }
 
@@ -106,6 +130,21 @@ fn sync_character_from_log(
     }
 }
 
+fn resolve_previous_map(
+    hints: &AreaHints,
+    profiles: &Arc<Mutex<ProfilesStore>>,
+    worker_previous: Option<&str>,
+) -> Option<String> {
+    worker_previous
+        .filter(|name| hints.is_map(name))
+        .map(str::to_string)
+        .or_else(|| {
+            mutex_lock(profiles.as_ref())
+                .active_last_map()
+                .filter(|name| hints.is_map(name))
+        })
+}
+
 impl LogWatcher {
     pub fn start(
         app: AppHandle,
@@ -126,13 +165,23 @@ impl LogWatcher {
             "cold-start scan path={} bytes={COLD_START_SCAN_BYTES}",
             file_path.display()
         );
-        let startup_lines =
-            read_recent_lines(&file_path, COLD_START_SCAN_BYTES).map_err(|error| {
+        let (startup_lines, tail_snapshot) =
+            read_tail_snapshot(&file_path, COLD_START_SCAN_BYTES).map_err(|error| {
                 log::error!(target: "overlay-rust-watcher", "cold-start read failed: {error}");
                 error.to_string()
             })?;
-        if let Some((_, character)) =
-            latest_character_level_from_lines(startup_lines.iter().map(String::as_str))
+        if !tail_snapshot.buffer.trim().is_empty() {
+            log::debug!(
+                target: "overlay-rust-watcher",
+                "cold-start trailing partial line ({} bytes)",
+                tail_snapshot.buffer.len()
+            );
+        }
+        let mut startup_scan: Vec<&str> = startup_lines.iter().map(String::as_str).collect();
+        if !tail_snapshot.buffer.trim().is_empty() {
+            startup_scan.push(tail_snapshot.buffer.as_str());
+        }
+        if let Some((_, character)) = latest_character_level_from_lines(startup_scan.iter().copied())
         {
             let (profile_changed, active_character, profiles_state) = {
                 let mut store = mutex_lock(profiles.as_ref());
@@ -158,8 +207,20 @@ impl LogWatcher {
         let mut initial_last_area = None;
         let mut initial_area_level = None;
         let mut initial_event = None;
-        if let Some((area, area_level, timestamp)) = latest_area_snapshot_from_lines(&startup_lines)
-        {
+        if let Some((area, area_level, timestamp)) = latest_area_snapshot_from_lines_with_pending(
+            &startup_lines,
+            &tail_snapshot.buffer,
+        ) {
+            if hints.is_town(&area) {
+                if let Some(log_previous) = previous_map_before_snapshot(
+                    &startup_lines,
+                    &tail_snapshot.buffer,
+                    &area,
+                    |name| hints.is_map(name),
+                ) {
+                    initial_previous_map = Some(log_previous);
+                }
+            }
             let payload = build_area_event(
                 &hints,
                 &collection_tasks,
@@ -179,7 +240,13 @@ impl LogWatcher {
             initial_last_area = Some(area.clone());
             initial_area_level = area_level;
 
-            if hints.is_map(&area) {
+            if hints.is_town(&area) {
+                if let Some(previous_map_name) = initial_previous_map.as_deref() {
+                    if hints.is_map(previous_map_name) {
+                        mutex_lock(profiles.as_ref()).set_active_last_map(previous_map_name);
+                    }
+                }
+            } else if hints.is_map(&area) {
                 initial_previous_map = Some(area.clone());
                 mutex_lock(profiles.as_ref()).set_active_last_map(&area);
             }
@@ -187,8 +254,8 @@ impl LogWatcher {
 
         let stop_flag = Arc::new(AtomicBool::new(false));
         let worker_stop = stop_flag.clone();
-        let mut position = std::fs::metadata(&file_path).map(|m| m.len()).unwrap_or(0);
-        let mut buffer = String::new();
+        let mut position = tail_snapshot.position;
+        let mut buffer = tail_snapshot.buffer;
         emit_watcher_status(&app, "running", "監聽中");
 
         let handle = thread::spawn(move || {
@@ -205,12 +272,17 @@ impl LogWatcher {
                     collection_tasks.rebuild_definitions(&hints);
                     if let Some(area) = last_area.clone() {
                         let timestamp = Local::now().to_rfc3339();
+                        let effective_previous = resolve_previous_map(
+                            &hints,
+                            &profiles,
+                            previous_map.as_deref(),
+                        );
                         let payload = build_area_event(
                             &hints,
                             &collection_tasks,
                             &area,
                             current_area_level,
-                            previous_map.as_deref(),
+                            effective_previous.as_deref(),
                             timestamp,
                         );
                         let _ = app.emit("area-changed", payload);
@@ -259,6 +331,10 @@ impl LogWatcher {
                                 if last_area.as_ref() == Some(&area) {
                                     continue;
                                 }
+                                let departing_map = last_area
+                                    .as_ref()
+                                    .filter(|name| hints.is_map(name))
+                                    .cloned();
                                 log::info!(
                                     target: "overlay-rust-watcher",
                                     "area changed to {area} level={:?}",
@@ -268,12 +344,27 @@ impl LogWatcher {
                                 let area_level =
                                     latest_generated_area.as_ref().map(|info| info.level);
                                 current_area_level = area_level;
+                                let effective_previous = if hints.is_town(&area) {
+                                    departing_map.or_else(|| {
+                                        resolve_previous_map(
+                                            &hints,
+                                            &profiles,
+                                            previous_map.as_deref(),
+                                        )
+                                    })
+                                } else {
+                                    resolve_previous_map(
+                                        &hints,
+                                        &profiles,
+                                        previous_map.as_deref(),
+                                    )
+                                };
                                 let payload = build_area_event(
                                     &hints,
                                     &collection_tasks,
                                     &area,
                                     area_level,
-                                    previous_map.as_deref(),
+                                    effective_previous.as_deref(),
                                     timestamp,
                                 );
                                 let _ = app.emit("area-changed", payload);
@@ -287,7 +378,6 @@ impl LogWatcher {
                     }
                     Err(error) => {
                         log::warn!(target: "overlay-rust-watcher", "tail read failed, retrying: {error}");
-                        buffer.clear();
                         retrying = true;
                         emit_watcher_status(&app, "retrying", format!("重試中：{}", error));
                         thread::sleep(retry_delay);

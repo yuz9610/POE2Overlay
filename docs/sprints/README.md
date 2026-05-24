@@ -121,6 +121,7 @@ Step 6 寫入 `docs/sprints/Sprint X/SUMMARY.md` 時使用下列章節（標題�
 
 | Sprint | 說明 |
 |--------|------|
+| [Sprint 6](./Sprint%206/) | I027-01 Catalog Dev exe + `--target`；ad-hoc-009 Overlay dev 区域卡内联编辑 — Planned |
 | [Sprint 5](./Sprint%205/) | ad-hoc-004／006／007／008；I032-01～02 Done；I032-03／ad-hoc-005 Deferred — [SUMMARY](./Sprint%205/SUMMARY.md) |
 | [Sprint 4](./Sprint%204/) | I002-04、I002-05 Done；I013-01 Deferred — [SUMMARY](./Sprint%204/SUMMARY.md) |
 | [Sprint 3](./Sprint%203/) | I026-01、I009-01、I002-03、ad-hoc-001～003；[驗收報告](./Sprint%203/SUMMARY.md) |

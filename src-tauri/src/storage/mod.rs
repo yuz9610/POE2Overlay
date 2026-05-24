@@ -17,8 +17,8 @@ pub use catalog::sqlite::{
     best_modifier_tier, ensure_resource_imported, item_bases_for_pool, ItemBaseRow,
 };
 pub use catalog::{
-    AreaBook, AreaMapReward, AreasCatalog, AreasCatalogLoader, CatalogDb, CatalogResource,
-    CatalogStore, SqliteAreasCatalogLoader, SqliteCatalogStore,
+    AreaBook, AreaEntry, AreaMapReward, AreaSection, AreasCatalog, AreasCatalogLoader, CatalogDb,
+    CatalogResource, CatalogStore, SqliteAreasCatalogLoader, SqliteCatalogStore, TownEntry,
 };
 pub use error::StorageError;
 
@@ -46,7 +46,7 @@ fn areas_catalog_loader() -> &'static dyn AreasCatalogLoader {
     sqlite_areas_loader()
 }
 
-/// Merged `areas.json` + `season_rewards.json` (single catalog unit).
+/// Areas catalog from `data/areas.json`.
 pub fn read_areas_catalog() -> Result<AreasCatalog, StorageError> {
     catalog_load::run_timed("areas_catalog", catalog_load::AREAS_CATALOG_TIMEOUT, || {
         areas_catalog_loader().load_areas_catalog()
@@ -55,6 +55,11 @@ pub fn read_areas_catalog() -> Result<AreasCatalog, StorageError> {
 
 pub fn areas_catalog_modified() -> Option<SystemTime> {
     areas_catalog_loader().areas_catalog_modified()
+}
+
+/// Re-import areas tables in `catalog.db` from `areas.json`.
+pub fn reimport_areas_catalog_from_json() -> Result<(), StorageError> {
+    sqlite_areas_loader().import_from_json_files()
 }
 
 pub fn read_catalog_json<T: DeserializeOwned + Send + 'static>(

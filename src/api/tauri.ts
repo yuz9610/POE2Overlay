@@ -38,6 +38,7 @@ import {
   type WorkAreaRect,
 } from "../app/floatingHintLayout";
 import type {
+  AreaCatalogDevEditRequest,
   AreaEvent,
   AppSettings,
   AreasCatalogSummary,
@@ -277,6 +278,10 @@ export function getEquipmentRecommendation(
 
 export function reloadAreaHints(buildFile: string) {
   return invoke("reload_area_hints", { buildFile });
+}
+
+export function saveAreaCatalogDevEdit(request: AreaCatalogDevEditRequest) {
+  return invoke<AreaEvent>("save_area_catalog_dev_edit", { request });
 }
 
 export function startWatcher(path: string, devMode: boolean) {

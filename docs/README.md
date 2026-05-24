@@ -15,6 +15,7 @@
 | 技術架構、IPC、資料流、模組 | **[ARCHITECTURE.md](./ARCHITECTURE.md)** | `AGENTS.md`、Cursor rules、task docs 只摘重點並連回本文件 |
 | 玩家操作與可見 UI | **[USER_GUIDE.md](./USER_GUIDE.md)** | 架構文件只記錄技術入口，不寫完整使用教學 |
 | Build JSON schema 與程式支援範圍 | **[BUILD_JSON.md](./BUILD_JSON.md)**（published v2） | [BUILD_JSON_DRAFT.md](./BUILD_JSON_DRAFT.md) 為 draft-1；[CREATE_BUILD.md](./CREATE_BUILD.md) 為流程與三語 prompt |
+| Areas catalog（`areas.json`）schema 與顯示語意 | **[AREAS_JSON.md](./AREAS_JSON.md)** | README 保留短示例；CATALOG_DB_SCHEMA 只描述 DB 表 |
 | Catalog SQLite 啟用與 schema | **[CATALOG_SQLITE.md](./CATALOG_SQLITE.md)**、**[CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)** | ARCHITECTURE 只記錄 storage ownership 與讀取方 |
 | 編碼與換行政策 | **[ENCODING.md](./ENCODING.md)** | Agent 入口與 rules 只保留硬性摘要 |
 | Idea / sprint / task / accept 流程 | **[PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)** | Prompt、agent setup、AGENTS、Cursor rules 只做操作介面或摘要 |
@@ -41,7 +42,7 @@
 
 想改區域提示、獎勵文字：
 
-→ 根目錄 [README.md](../README.md) 的「區域提示配置」→ 編輯 `data/areas.json`
+→ **[AREAS_JSON.md](./AREAS_JSON.md)**（schema 與語意）；根目錄 [README.md](../README.md) 有最短示例
 
 想編輯或新增 BD（裝備、技能階段）：
 
@@ -72,7 +73,7 @@
 
 | 要做的事 | 文件 | 檔案 |
 |----------|------|------|
-| 區域提示、收集任務 | README | `data/areas.json` |
+| 區域提示、收集任務 | [AREAS_JSON.md](./AREAS_JSON.md) | `data/areas.json` |
 | BD 裝備／技能卡片 | BUILD_JSON.md | `data/build/*.json` |
 | 用 AI 從攻略產 build.json | CREATE_BUILD.md | `data/build/*.json` |
 | 藥劑／寶石提醒門檻 | ARCHITECTURE.md § 資料檔 | `data/flask_reminders.json`、`data/gem_reminders.json` |
@@ -133,6 +134,7 @@
 | [sprints/](./sprints/) | 維護者、開發者 | Task template、各 sprint task 的詳細需求、設計、決策、summary 與成果 |
 | [USER_GUIDE.md](./USER_GUIDE.md) | 玩家 | 界面、快捷鍵、卡片含義 |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | **開發者** | 技術棧、架構、IPC、工作流 |
+| [AREAS_JSON.md](./AREAS_JSON.md) | 開發者、資料維護 | **`areas.json` schema、顯示語意、dev 寫入約定** |
 | [BUILD_JSON.md](./BUILD_JSON.md) | 開發者、BD 編輯 | Published build JSON schema（v2） |
 | [BUILD_JSON_DRAFT.md](./BUILD_JSON_DRAFT.md) | 開發者、BD 編輯 | AI build draft schema（draft-1） |
 | [CREATE_BUILD.md](./CREATE_BUILD.md) | BD 編輯、AI 使用者 | 攻略 → draft JSON 流程 |

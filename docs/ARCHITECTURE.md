@@ -138,7 +138,7 @@ POE2Overlay/
 |------|------|
 | `watcher.rs` | 背景 thread 輪詢 `Client.txt`，emit 區域／角色事件 |
 | `log_parser.rs` | 正則解析 `[SCENE] Set Source`、等級、生成區域等 |
-| `log_tail.rs` | 檔案 tail 與冷啟動最近 N 位元組讀取 |
+| `log_tail.rs` | 檔案 tail 與冷啟動 snapshot（含**末行無換行**的 partial buffer，避免漏讀最新 `[SCENE]`） |
 | `area_hints.rs` | 載入 `areas.json` + build 覆寫 + 熱重載 |
 | `build_data.rs` | 讀取 `data/build/*.json` → `BuildInfo` |
 | `build_watcher.rs` | `notify` 監聽 build 目錄變更 |
@@ -237,6 +237,7 @@ flowchart LR
 | `load_flask_reminders` / `load_gem_reminders` / `load_gem_data` | 靜態提醒與寶石資料 |
 | `get_equipment_recommendation` | 裝備底材／詞綴建議 |
 | `reload_area_hints` | 依 build 檔重載 area hints |
+| `save_area_catalog_dev_edit` | **dev 模式**：寫入 `data/areas.json`（map hint/rewards 或 town 上一张 map 的 `townHint`/town rewards）→ re-import catalog → 回傳更新後 `AreaEvent` |
 | `start_watcher` / `stop_watcher` | Client.txt 監聽（`path`, `devMode`） |
 | `start_build_watcher` / `stop_build_watcher` / `set_active_build_watch` | build 目錄監聽 |
 | `list_collection_tasks` / `set_collection_task_completed` | 收集任務（Must） |
@@ -247,7 +248,7 @@ flowchart LR
 
 | 事件 | 觸發時機 | 主要消費者 |
 |------|----------|------------|
-| `area-changed` | 進入新區域 | `useOverlayData` |
+| `area-changed` | 進入新區域 | `useOverlayData` | payload 含 `area`、`hint`、`rewards`、`hasCustomHint`、`isTown`、`previousMap`（town 時上一張 map）、`catalogEditMapName`（dev 編輯目標 map） |
 | `character-changed` | 日誌解析到新等級 | `useOverlayData` |
 | `profile-changed` | 換角／sync profile | `useOverlayData` |
 | `collection-tasks-changed` | 收集任務完成變更 | `useOverlayData`（→ `collectionTasksRevision`） |
@@ -284,7 +285,7 @@ flowchart LR
 
 | 檔案 | 讀取方 | Catalog 鍵 |
 |------|--------|------------|
-| `data/areas.json` + `data/season_rewards.json` | `area_hints.rs` | 合併為 `read_areas_catalog()`（SQLite 見 [CATALOG_SQLITE.md](./CATALOG_SQLITE.md)） |
+| `data/areas.json` | `area_hints.rs` | `read_areas_catalog()`（SQLite 見 [CATALOG_SQLITE.md](./CATALOG_SQLITE.md)） |
 | `data/flask_reminders.json` | `flask_reminders.rs` | `FlaskReminders`（同上） |
 | `data/gem_reminders.json` | `gem_reminders.rs` | `GemReminders`（同上） |
 | `data/skills/*.json` | `gem_data.rs` | `SkillGems` / `SupportGems` / …（同上） |
@@ -424,7 +425,7 @@ Idea、sprint、task 與驗收流程見 **[PROJECT_WORKFLOW.md](./PROJECT_WORKFL
 | Tauri event（新增、改名、payload） | 發送方 Rust、`src/api/tauri.ts` `listen` 封裝、**本文件 IPC Events 表** |
 | 玩家可見 UI（卡片、提醒、工具列、快捷鍵） | **USER_GUIDE.md**、必要時本文件「常見修改入口」 |
 | 設定面板新欄位 | `settings.rs`、`SettingsPanel.tsx`、`types.ts`、**USER_GUIDE.md**（若玩家需知）、本文件 |
-| `data/areas.json` 結構或語意 | **README.md** 區域示例、本文件資料表 |
+| `data/areas.json` 結構或語意 | **[AREAS_JSON.md](./AREAS_JSON.md)**、README 短示例、本文件資料表 |
 | `data/build/*.json` schema 或程式支援範圍 | **BUILD_JSON.md**、必要時 **CREATE_BUILD.md**（AI 流程）、本文件資料表 |
 | 新靜態資料檔（`*_reminders.json`、skills 等） | 本文件資料表、**README.md** 資料檔小節、必要時 USER_GUIDE |
 | 新 Rust 模組或前端頂層目錄 | 本文件「目錄地圖」「Rust 模組對照」 |
@@ -440,7 +441,7 @@ Idea、sprint、task 與驗收流程見 **[PROJECT_WORKFLOW.md](./PROJECT_WORKFL
 
 1. **ARCHITECTURE.md 是技術單一真相來源**（IPC 表、模組表、資料表）；`AGENTS.md` 與 cursor rules 只做摘要，IPC 變更時先改 ARCHITECTURE。
 2. **USER_GUIDE.md 是玩家單一真相來源**（怎麼用、畫面上是什麼）；不要只在 ARCHITECTURE 寫 UI 說明而不更新 USER_GUIDE。
-3. **BUILD_JSON.md 是 BD schema 單一真相來源**；程式新支援的欄位必須反映在 BUILD_JSON 與示例。
+3. **BUILD_JSON.md 是 BD schema 單一真相來源**；**AREAS_JSON.md 是 areas catalog schema 單一真相來源**；程式新支援的欄位必須反映在對應文件與示例。
 4. 刪除功能時 **grep 文檔**（命令名、event 名、設定鍵），移除過時段落。
 5. 純重構（零 API、零 UI、零資料語意變更）可不更新文檔，但應在 PR／提交說明中註明。
 
@@ -469,9 +470,10 @@ npm.cmd run check:encoding
 | 文件 | 讀者 |
 |------|------|
 | [docs/README.md](./README.md) | **文檔索引**（依角色選入口） |
-| [README.md](../README.md) | 快速入門、areas.json 示例 |
-| [USER_GUIDE.md](./USER_GUIDE.md) | 玩家界面說明 |
+| [AREAS_JSON.md](./AREAS_JSON.md) | areas.json schema 與顯示語意 |
 | [BUILD_JSON.md](./BUILD_JSON.md) | BD JSON schema 與程式支援範圍 |
+| [README.md](../README.md) | 快速入門、areas 最短示例 |
+| [USER_GUIDE.md](./USER_GUIDE.md) | 玩家界面說明 |
 | [CREATE_BUILD.md](./CREATE_BUILD.md) | AI 自建 BD 流程與 Prompt 模板 |
 | [ENCODING.md](./ENCODING.md) | 編碼、換行、工具矩陣 |
 | [CATALOG_SQLITE.md](./CATALOG_SQLITE.md) | 可選 SQLite catalog 後端啟用與驗證 |

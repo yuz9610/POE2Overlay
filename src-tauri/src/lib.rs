@@ -1,4 +1,5 @@
 mod app_log;
+mod area_catalog_dev_edit;
 mod area_hints;
 mod bd_catalog;
 mod build_data;
@@ -74,6 +75,7 @@ use overlay_hotkey::{OverlayHotkeyManager, OverlayHotkeyStatus};
 use process_stats::{ProcessStats, SharedProcessMonitor};
 use profiles::{DismissedReminders, ProfilesState, ProfilesStore};
 use settings::{AppSettings, WindowState};
+use crate::sync_util::mutex_lock;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -396,6 +398,26 @@ fn reload_area_hints(state: State<AppState>, build_file: String) -> Result<(), S
         .map_err(|e| e.to_string())?
         .rebuild_definitions(&hints);
     Ok(())
+}
+
+#[tauri::command]
+fn save_area_catalog_dev_edit(
+    state: State<AppState>,
+    request: area_catalog_dev_edit::AreaCatalogDevEditRequest,
+) -> Result<AreaEvent, String> {
+    let hints = state.hints.lock().map_err(|e| e.to_string())?.clone();
+    let collection_tasks = state
+        .collection_tasks
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone();
+    let previous_map = mutex_lock(state.profiles.as_ref()).active_last_map();
+    area_catalog_dev_edit::save_area_catalog_dev_edit(
+        &hints,
+        &collection_tasks,
+        previous_map.as_deref(),
+        request,
+    )
 }
 
 #[tauri::command]
@@ -916,6 +938,7 @@ pub fn run_overlay() {
             load_gem_data,
             get_equipment_recommendation,
             reload_area_hints,
+            save_area_catalog_dev_edit,
             start_watcher,
             stop_watcher,
             start_build_watcher,

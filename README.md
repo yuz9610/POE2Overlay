@@ -62,8 +62,10 @@ npm.cmd run build
 
 ## 區域提示配置
 
-編輯 `data/areas.json`。`town.name` 與每個 `maps[].name` 必須與日誌中
-`[SCENE] Set Source [區域名]` 的區域名完全一致。
+編輯 `data/areas.json`。完整 schema、map／town 顯示規則、reward 優先級與 dev 寫入約定見 **[docs/AREAS_JSON.md](docs/AREAS_JSON.md)**。
+
+`town.name` 與每個 `maps[].name` 必須與日誌中
+`[SCENE] Set Source [區域名]` 的區域名完全一致（UTF-8 位元組一致）。
 
 日誌示例：
 
@@ -105,8 +107,7 @@ npm.cmd run build
 
 ## 資料檔
 
-- `data/areas.json`：區域提示、回城提示與獎勵。
-- `data/season_rewards.json`：依區域名補充 Season 獎勵；執行期會與 `areas.json` 合併。
+- `data/areas.json`：區域提示、回城提示與獎勵（含 `label: "赛季奖励"` 的赛季活动奖励）；schema 見 [docs/AREAS_JSON.md](docs/AREAS_JSON.md)。
 - `data/build/*.json`：BD 配置（裝備、技能階段、可選區域提示）。Schema 見 [docs/BUILD_JSON.md](docs/BUILD_JSON.md)；用 AI 從攻略生成見 [docs/CREATE_BUILD.md](docs/CREATE_BUILD.md)。
 - `data/flask_reminders.json`、`data/gem_reminders.json`：藥劑與技能寶石等級提醒。
 - `data/skills/*.json`：技能寶石資料，由 `scripts/collect_poe2db_skills.ps1` 產生並由程式執行期讀取。

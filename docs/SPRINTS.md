@@ -10,17 +10,28 @@
 
 | Area | Status |
 |------|--------|
-| Current Sprint | —（待 Step 3 sprint planning） |
+| Current Sprint | [Sprint 6](#current-sprint) |
 | Last completed sprint | [Sprint 5](#sprint-5) — [summary](./sprints/Sprint%205/SUMMARY.md) |
 | In-progress tasks | — |
 | Deferred / waiting | ad-hoc-005、I032-03 |
-| Active parent items | I032（Started） |
+| Active parent items | I027（Planned）、I032（Started） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
 | Task / summary format | [sprints/README.md](./sprints/README.md) |
 
 ## Current Sprint
 
-（無 — 待 [Step 3 sprint planning](./PROJECT_WORKFLOW.md#sprint-planning) 排程下一 sprint。）
+#### Sprint 6
+
+Sprint 6 目標：启动 **Catalog 基础设施**（第三 dev exe + `--target` 编排）；Overlay **dev 模式**下区域卡可 toggle 编辑 catalog hint／rewards 并自动保存至 `data/areas.json`（无 config 时创建 entry）。
+
+並行方式：I027-01 与 ad-hoc-009 无硬依赖，可并行；建议先打通 I027-01 dev 管线，再实现 ad-hoc-009 的 JSON 写入与 catalog reload。
+
+| ID | Item | Progress | Notes |
+|----|------|----------|-------|
+| I027-01 | Catalog Dev 第三 exe 与 dev `--target` | Planned | Task doc: [I027-01](./sprints/Sprint%206/I027-01-catalog-dev-exe.md) |
+| ad-hoc-009 | Overlay dev 区域卡 hint／rewards 内联编辑 | Done | **Accept 2026-05-23**。Task doc: [ad-hoc-009](./sprints/Sprint%206/ad-hoc-009-overlay-dev-area-edit.md) |
+
+本 sprint 刻意不包含：I027-02（Catalog DB 全量编辑 UI）；I029-01（poe2db 流水线）；I004（passives）；I030（locale）；I032-03（发布 gate）；I011 大批量补资料；ad-hoc-005（Deferred）。
 
 ## Planning Pool
 
@@ -30,8 +41,7 @@
 
 | ID | Parent | Task | Why available |
 |----|--------|------|---------------|
-| I027-01 | I027 | Catalog Dev 第三 exe 與 dev `--target` | 無硬依賴；解鎖 I027-02、I029 人工對照 |
-| I029-01 | I029 | poe2db 抓取 orchestration | 無硬依賴；可與 I027-01 並行 |
+| I029-01 | I029 | poe2db 抓取 orchestration | 無硬依賴；I027-01 已排 Sprint 6 |
 | I030-01 | I030 | 全鏈路 locale 架構決策 | 無硬依賴；建議獨立 sprint 先定案 |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | 無硬依賴，可作為天賦支持 foundation |
 | I031-01 | I031 | Act／地圖計時語意與儲存 schema | BRAINSTORM 已定案；可排 task doc |
@@ -65,7 +75,7 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 
 | ID | Name | Description | Status | Priority |
 |----|------|-------------|--------|----------|
-| I027 | Catalog 開發維護 UI | 第三 exe **`poe2-catalog-dev`**（**不發布**）：瀏覽／編輯 **`catalog.db`**；dev `--target` 可單啟 overlay／bd-manager／catalog-dev 或全部。 | Unscheduled | P0 |
+| I027 | Catalog 開發維護 UI | 第三 exe **`poe2-catalog-dev`**（**不發布**）：瀏覽／編輯 **`catalog.db`**；dev `--target` 可單啟 overlay／bd-manager／catalog-dev 或全部。 | Planned | P0 |
 | I029 | poe2db Catalog 更新流水線 | 抓取 poe2db → JSON 中間結果 → 清洗 → 校驗 → diff → 導入 DB；**承接原 I013 catalog 驗證 scope**。 | Unscheduled | P0 |
 | I030 | 全鏈路多語言 | UI、build、catalog、areas 多語言；執行期 locale 與 Client.txt 遊戲語言一致。 | Unscheduled | P1 |
 | I032 | AI build 入庫工作流 | 外部 AI + prompt 產 draft JSON → BD Manager 檢視／編輯 → 發布至 `data/build/`；草稿 `data/build/.drafts/`。 | Started | P1 |
@@ -87,7 +97,8 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 
 | ID | parentId | Name | Sprint | Status | Dependencies | Notes |
 |----|----------|------|--------|--------|--------------|-------|
-| I027-01 | I027 | Catalog Dev 第三 exe 與 dev `--target` | Unscheduled | Unscheduled | 無 | 新增 `poe2-catalog-dev` binary（v1 唯讀瀏覽 `catalog.db`）；`npm run tauri -- dev --target overlay\|bd-manager\|catalog-dev\|all`（預設 `all` = Vite + 所選 exe）；同步 `ARCHITECTURE.md` dev 腳本說明 |
+| I027-01 | I027 | Catalog Dev 第三 exe 與 dev `--target` | Sprint 6 | Planned | 無 | 新增 `poe2-catalog-dev` binary（v1 唯讀瀏覽 `catalog.db`）；`npm run tauri -- dev --target overlay\|bd-manager\|catalog-dev\|all`（預設 `all` = Vite + 所選 exe）；同步 `ARCHITECTURE.md` dev 腳本說明。Task doc: [I027-01](./sprints/Sprint%206/I027-01-catalog-dev-exe.md) |
+| ad-hoc-009 | — | Overlay dev 区域卡 hint／rewards 内联编辑 | Sprint 6 | Done | 無 | devMode 区域卡 header 编辑 toggle（session）；map 改 hint/rewards；town 改上一张 map 的 townHint + town 标签 rewards；无 config 时在 `areas.json` 创建 entry；自动保存。**Accept 2026-05-23**。Task doc: [ad-hoc-009](./sprints/Sprint%206/ad-hoc-009-overlay-dev-area-edit.md) |
 | I027-02 | I027 | Catalog Dev DB 編輯 | Unscheduled | Unscheduled | I027-01 | 在第三 exe 內寫入 `catalog.db`；不寫 JSON staging |
 | I029-01 | I029 | poe2db 抓取 orchestration | Unscheduled | Unscheduled | 無 | 擴展 `collect_poe2db_*.ps1`；產出 JSON 至約定 staging 目錄 |
 | I029-02 | I029 | Catalog JSON 清洗與校驗 | Unscheduled | Unscheduled | I029-01 | **承接原 I013 catalog 驗證**；區名／schema 規則 |

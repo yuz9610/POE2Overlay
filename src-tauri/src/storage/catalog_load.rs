@@ -7,7 +7,7 @@ use super::error::StorageError;
 /// Per catalog JSON read (skills, modifiers, reminders, …).
 pub const CATALOG_READ_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// Full areas catalog (areas.json + season_rewards.json).
+/// Full areas catalog (`areas.json`).
 pub const AREAS_CATALOG_TIMEOUT: Duration = Duration::from_secs(45);
 
 pub fn run_timed<T, F>(label: &str, timeout: Duration, f: F) -> Result<T, StorageError>

@@ -49,7 +49,7 @@ erDiagram
 | 區塊 | 表 | 來源 JSON |
 |------|-----|-----------|
 | Meta | `schema_version`, `catalog_imports` | — |
-| Areas | `area_sections` … `area_map_rewards` | `areas.json` + `season_rewards.json` |
+| Areas | `area_sections` … `area_map_rewards` | `areas.json` |
 | Gems | `gems` | `data/skills/poe2_*_gems_tw.json`（4 檔） |
 | Item bases | `item_bases` | `poe2_item_bases_tw.json` |
 | Modifiers | `modifiers`, `modifier_families` | `poe2_modifiers_tw.json` |
@@ -101,7 +101,7 @@ v1 → v2：Rust [`migrate.rs`](../src-tauri/src/storage/catalog/sqlite/migrate.
 | `name` | `TEXT PK` | 城鎮區域名 |
 | `section_id` | `INTEGER NOT NULL UNIQUE` → `area_sections` | 每章節恰好一個 town |
 | `default_hint` | `TEXT` | |
-| `season_reward` | `TEXT` | 合併 `season_rewards.json` |
+| `season_reward` | `TEXT` | **已廢止**（保留欄位相容舊 DB；新匯入恒為空；赛季奖励在 `area_map_rewards`） |
 
 ### `area_maps`
 
@@ -111,7 +111,7 @@ v1 → v2：Rust [`migrate.rs`](../src-tauri/src/storage/catalog/sqlite/migrate.
 | `section_id` | `INTEGER NOT NULL` → `area_sections` | |
 | `town_name` | `TEXT NOT NULL` → `area_towns` | |
 | `hint` / `town_hint` | `TEXT` | |
-| `season_reward` | `TEXT` | |
+| `season_reward` | `TEXT` | **已廢止**（新匯入恒為空） |
 
 ### `area_map_rewards`
 

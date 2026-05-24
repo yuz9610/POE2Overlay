@@ -56,6 +56,8 @@ export interface CardStackProps {
     processStats: ProcessStats | null;
     watcherStatus: WatcherStatus;
   } | null;
+  devMode: boolean;
+  onLastAreaUpdated?: (area: AreaEvent) => void;
 }
 
 export function CardStack({
@@ -87,6 +89,8 @@ export function CardStack({
   walkthroughMaxCollectionTasks,
   showDevPanel,
   devPanelProps,
+  devMode,
+  onLastAreaUpdated,
 }: CardStackProps) {
   return (
     <div
@@ -110,6 +114,8 @@ export function CardStack({
         >
           <OverlayCard
             area={lastArea}
+            devMode={devMode}
+            onAreaUpdated={onLastAreaUpdated}
             expandOn={panelExpandToggles.area}
             onToggleExpand={() => togglePanelExpand("area")}
             onCollapse={() => collapsePanel("area")}

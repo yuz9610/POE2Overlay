@@ -54,6 +54,9 @@ export const ONBOARDING_SAMPLE_AREA: AreaEvent = {
   ],
   hasCustomHint: true,
   timestamp: "onboarding-sample",
+  isTown: false,
+  previousMap: null,
+  catalogEditMapName: "皆伐",
 };
 
 export function buildOnboardingSampleProfilesState(

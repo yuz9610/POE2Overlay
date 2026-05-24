@@ -221,6 +221,7 @@ export default function App() {
     processStats,
     collectionTasksRevision,
     syncAreaCompletions,
+    applyLastArea,
     switchProfile,
     setProfileBuildFile,
     dismissBuildFileWarning,
@@ -494,6 +495,14 @@ export default function App() {
     };
   }, [logSettingsGeometry, walkthroughSessionActive]);
 
+  const handleLastAreaUpdated = useCallback(
+    (area: AreaEvent) => {
+      applyLastArea(area);
+      syncAreaCompletions();
+    },
+    [applyLastArea, syncAreaCompletions],
+  );
+
   const cardStack = useCardStack({
     settingsOpen: effectiveSettingsOpen,
     walkthroughMode: walkthroughOverlayMode,
@@ -505,6 +514,7 @@ export default function App() {
     buildInfo: displayBuildInfo,
     character: displayCharacter,
     devMode: settings.devMode,
+    onLastAreaUpdated: handleLastAreaUpdated,
     gemReminderConfigs,
     collectionTasksRevision,
     syncAreaCompletions,
