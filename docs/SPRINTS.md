@@ -10,17 +10,31 @@
 
 | Area | Status |
 |------|--------|
-| Current Sprint | 無（待 Step 3 sprint planning） |
+| Current Sprint | [Sprint 7](#current-sprint) |
 | Last completed sprint | [Sprint 6](#sprint-6) — [summary](./sprints/Sprint%206/SUMMARY.md) |
 | In-progress tasks | — |
-| Deferred / waiting | ad-hoc-005、I032-03 |
-| Active parent items | I027（Started）、I032（Started） |
+| Deferred / waiting | ad-hoc-005、I030-05、I032-03 |
+| Active parent items | I027（Started）、I030（Planned）、I032（Started） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
 | Task / summary format | [sprints/README.md](./sprints/README.md) |
 
 ## Current Sprint
 
-無。上一個 sprint 已收尾；下一輪請走 Step 3 sprint planning 後寫入本區。
+#### Sprint 7
+
+Sprint 7 目標：完成 **I030 多語言 foundation**：定義全鏈路 locale 架構、areas/catalog 多語資料 schema、build JSON 多語 schema，並 migration 現有資料，使 Overlay、BD Manager、Catalog Dev 能以新 schema 讀取與顯示現有資料。
+
+並行方式：I030-01 與 I030-02 先定架構與 schema；I030-03 依賴 schema 後做資料 migration；I030-04 依賴 migration 後讓三個 app 讀取與顯示；I030-07 可與 I030-02 並行定 build JSON schema，但最終驗收需與 migration / app 讀取契約對齊。
+
+| ID | Item | Progress | Notes |
+|----|------|----------|-------|
+| I030-01 | 全鏈路 locale 架構 | Planned | Task doc: [I030-01](./sprints/Sprint%207/I030-01-locale-architecture.md) |
+| I030-02 | 多語資料 schema | Planned | Task doc: [I030-02](./sprints/Sprint%207/I030-02-multilingual-data-schema.md) |
+| I030-03 | 現有資料 migration | Planned | Task doc: [I030-03](./sprints/Sprint%207/I030-03-existing-data-migration.md) |
+| I030-04 | 三 app 多語讀取與顯示 | Planned | Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
+| I030-07 | Build JSON 多語 schema | Planned | Task doc: [I030-07](./sprints/Sprint%207/I030-07-build-json-locale-schema.md) |
+
+本 sprint 刻意不包含：I027-02（Catalog Dev DB 編輯）；I029-01（poe2db 流水線）；I004（passives）；I032-03（發布 gate）；I011 大批量補資料；ad-hoc-005（Deferred）。
 
 ## Planning Pool
 
@@ -30,9 +44,7 @@
 
 | ID | Parent | Task | Why available |
 |----|--------|------|---------------|
-| I027-02 | I027 | Catalog Dev DB 編輯 | I027-01 已 Done；但建議等待 I030 locale / schema foundation 後再排 |
 | I029-01 | I029 | poe2db 抓取 orchestration | 無硬依賴；I027-01 已 Done |
-| I030-01 | I030 | 全鏈路 locale 架構決策 | 無硬依賴；建議獨立 sprint 先定案 |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | 無硬依賴，可作為天賦支持 foundation |
 | I031-01 | I031 | Act／地圖計時語意與儲存 schema | BRAINSTORM 已定案；可排 task doc |
 
@@ -42,8 +54,9 @@
 |----|-------------|
 | ad-hoc-005 | 玩家 feedback：F6 桌面／遊戲前台是否有效、換鍵是否有效、Alt 互動、管理員／環境；見 [task doc 問卷](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md#feedback-問卷待收集) |
 | I004-02 / I004-03 / I004-04 / I004-05 | I004-01 |
+| I027-02 | I030-03 / I030-04（建議等待多語 schema、migration 與 app 讀取穩定後再排） |
 | I029-02 / I029-03 / I029-04 | I029-01（I029-02 可部分與 I027-02 並行） |
-| I030-02～I030-05 | I030-01 |
+| I030-05 | Deferred：原 Build 顯示多語；Sprint 7 先由 I030-04 + I030-07 覆蓋必要讀取與 schema |
 | I011-02 / I011-03a / I011-03b / I011-04 | I011-01 或後續區域資料前置 |
 | I012-02 / I012-03 | I012-01；I012-02 另建議 I032-03 或 `check:build-schema` 就緒 |
 | I031-02 / I031-03 | I031-01 |
@@ -65,9 +78,9 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | ID | Name | Description | Status | Priority |
 |----|------|-------------|--------|----------|
 | I027 | Catalog 開發維護 UI | 第三 exe **`poe2-catalog-dev`**：瀏覽／編輯 **`catalog.db`**；dev `--target` 可單啟 overlay／bd-manager／catalog-dev 或全部；release build 統一打包三個 exe。 | Started | P0 |
+| I030 | 全鏈路多語言 | UI、build、catalog、areas 多語言；執行期 locale 與 Client.txt 遊戲語言一致。 | Planned | P1 |
 | I032 | AI build 入庫工作流 | 外部 AI + prompt 產 draft JSON → BD Manager 檢視／編輯 → 發布至 `data/build/`；草稿 `data/build/.drafts/`。 | Started | P1 |
 | I029 | poe2db Catalog 更新流水線 | 抓取 poe2db → JSON 中間結果 → 清洗 → 校驗 → diff → 導入 DB；**承接原 I013 catalog 驗證 scope**。 | Unscheduled | P0 |
-| I030 | 全鏈路多語言 | UI、build、catalog、areas 多語言；執行期 locale 與 Client.txt 遊戲語言一致。 | Unscheduled | P1 |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦；第一版只做文字步驟、關鍵節點或等級段，不做完整互動天賦樹。 | Unscheduled | P1 |
 | I031 | Act／地圖通關計時 | 每張 map 累計停留；Act1 完成 = 首次進 Act2 map；重訪 town 累計時間。 | Unscheduled | P2 |
 | I011 | 區域資料 | Long-running item：逐步補全 areas catalog（DB），包含 ACT 後續、終局、Boss／關鍵戰機制一句提示、城鎮與野外 hint；每批資料需可獨立驗收。 | Unscheduled | P1 |
@@ -88,6 +101,12 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 |----|----------|------|--------|--------|--------------|-------|
 | I027-01 | I027 | Catalog Dev 第三 exe 與 dev `--target` | Sprint 6 | Done | 無 | 新增 `poe2-catalog-dev` binary（v1 唯讀瀏覽 `catalog.db`）；`npm run tauri -- dev --target overlay\|bd-manager\|catalog-dev\|all`（預設 `all` = Vite + 所選 exe）；release / portable 統一打包三個 exe。**Accept 2026-05-23**。Task doc: [I027-01](./sprints/Sprint%206/I027-01-catalog-dev-exe.md) |
 | I027-02 | I027 | Catalog Dev DB 編輯 | Unscheduled | Unscheduled | I027-01 | 在第三 exe 內寫入 `catalog.db`；不寫 JSON staging |
+| I030-01 | I030 | 全鏈路 locale 架構 | Sprint 7 | Planned | 無 | 定義 locale source、fallback、Client.txt identity、資料讀寫責任與 Overlay / BD Manager / Catalog Dev 契約。Task doc: [I030-01](./sprints/Sprint%207/I030-01-locale-architecture.md) |
+| I030-02 | I030 | 多語資料 schema | Sprint 7 | Planned | I030-01 | 定義 areas / catalog DB / rewards / hints / order / source locale / fallback schema。Task doc: [I030-02](./sprints/Sprint%207/I030-02-multilingual-data-schema.md) |
+| I030-03 | I030 | 現有資料 migration | Sprint 7 | Planned | I030-02 | 將現有 areas/catalog/build 相關資料 migration 到新多語 schema，保留可讀性與回退策略。Task doc: [I030-03](./sprints/Sprint%207/I030-03-existing-data-migration.md) |
+| I030-04 | I030 | 三 app 多語讀取與顯示 | Sprint 7 | Planned | I030-03 | Overlay / BD Manager / Catalog Dev 使用新 schema 讀取與顯示現有資料。Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
+| I030-05 | I030 | Build 顯示多語 | Deferred | Deferred | I030-04, I030-07 | Sprint 7 不建立 task doc；由 I030-04 / I030-07 覆蓋必要讀取、顯示與 schema，後續如需 polish 再 review。 |
+| I030-07 | I030 | Build JSON 多語 schema | Sprint 7 | Planned | I030-01 | 定義 build JSON 新多語 schema，包含現有 build 顯示欄位 locale / fallback / migration 契約。Task doc: [I030-07](./sprints/Sprint%207/I030-07-build-json-locale-schema.md) |
 | I032-03 | I032 | 發布 gate（draft → published） | Sprint 5 | Deferred | I032-02, I030 | draft→v3 發布；Sprint 5 不交付。Task doc: [I032-03](./sprints/Sprint%205/I032-03-publish-gate.md) |
 | I032-01 | I032 | AI build prompt pack | Sprint 5 | Done | 無 | draft-1 + 三語 prompt + `check:build-draft-schema`。**Accept 2026-05-23**。Task doc: [I032-01](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
 | I032-02 | I032 | Draft 檢視與編輯（`.drafts/`） | Sprint 5 | Done | I032-01 | BD Manager **Import** + Draft 列表／編輯。**Accept 2026-05-23**。Task doc: [I032-02](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
@@ -96,11 +115,6 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I029-02 | I029 | Catalog JSON 清洗與校驗 | Unscheduled | Unscheduled | I029-01 | **承接原 I013 catalog 驗證**；區名／schema 規則 |
 | I029-03 | I029 | Catalog schema diff 報告 | Unscheduled | Unscheduled | I029-02 | 人工確認前 diff 摘要 |
 | I029-04 | I029 | 導入 catalog.db | Unscheduled | Unscheduled | I029-03 | import 後 Overlay／BD Manager 讀 DB |
-| I030-01 | I030 | 全鏈路 locale 架構決策 | Unscheduled | Unscheduled | 無 | locale 來源、Client.txt 對齊、catalog／areas／build 多語策略；建議獨立 sprint |
-| I030-02 | I030 | Catalog DB 多語 schema | Unscheduled | Unscheduled | I030-01 | |
-| I030-03 | I030 | Overlay UI i18n | Unscheduled | Unscheduled | I030-01 | |
-| I030-04 | I030 | Areas 多 locale 與 Client.txt | Unscheduled | Unscheduled | I030-02 | |
-| I030-05 | I030 | Build 顯示多語 | Unscheduled | Unscheduled | I030-01 | |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | Unscheduled | Unscheduled | 無 | 定義第一版語意並同步 `BUILD_JSON.md`，必要時同步 `CREATE_BUILD.md` |
 | I004-02 | I004 | Passives 型別與 build parsing | Unscheduled | Unscheduled | I004-01 | 更新 Rust / TS 型別與讀取路徑，保持與 build JSON schema 對齊 |
 | I004-03 | I004 | Passives 卡片渲染 | Unscheduled | Unscheduled | I004-02 | 在現有 Passives 卡顯示文字步驟、關鍵節點或等級段 |

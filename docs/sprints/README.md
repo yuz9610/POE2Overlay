@@ -121,6 +121,7 @@ Step 6 寫入 `docs/sprints/Sprint X/SUMMARY.md` 時使用下列章節（標題�
 
 | Sprint | 說明 |
 |--------|------|
+| [Sprint 7](./Sprint%207/) | I030-01～04 + I030-07 多語言架構、schema、migration、三 app 顯示與 Build JSON 多語 schema — Planned |
 | [Sprint 6](./Sprint%206/) | I027-01 Catalog Dev exe + `--target`；ad-hoc-009 Overlay dev 区域卡内联编辑 — [SUMMARY](./Sprint%206/SUMMARY.md) |
 | [Sprint 5](./Sprint%205/) | ad-hoc-004／006／007／008；I032-01～02 Done；I032-03／ad-hoc-005 Deferred — [SUMMARY](./Sprint%205/SUMMARY.md) |
 | [Sprint 4](./Sprint%204/) | I002-04、I002-05 Done；I013-01 Deferred — [SUMMARY](./Sprint%204/SUMMARY.md) |
