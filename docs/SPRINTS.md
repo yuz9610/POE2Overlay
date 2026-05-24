@@ -57,6 +57,7 @@ Sprint 7 目標：完成 **I030 多語言 foundation**：定義全鏈路 locale 
 | I027-02 | I030-03 / I030-04（建議等待多語 schema、migration 與 app 讀取穩定後再排） |
 | I029-02 / I029-03 / I029-04 | I029-01（I029-02 可部分與 I027-02 並行） |
 | I030-05 | Deferred：原 Build 顯示多語；Sprint 7 先由 I030-04 + I030-07 覆蓋必要讀取與 schema |
+| I030-08 | I030-01；UI i18n framework 與 resource 結構待 I030-01 locale context 定義後再排 |
 | I011-02 / I011-03a / I011-03b / I011-04 | I011-01 或後續區域資料前置 |
 | I012-02 / I012-03 | I012-01；I012-02 另建議 I032-03 或 `check:build-schema` 就緒 |
 | I031-02 / I031-03 | I031-01 |
@@ -107,6 +108,7 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I030-04 | I030 | 三 app 多語讀取與顯示 | Sprint 7 | Planned | I030-03 | Overlay / BD Manager / Catalog Dev 使用新 schema 讀取與顯示現有資料。Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
 | I030-05 | I030 | Build 顯示多語 | Deferred | Deferred | I030-04, I030-07 | Sprint 7 不建立 task doc；由 I030-04 / I030-07 覆蓋必要讀取、顯示與 schema，後續如需 polish 再 review。 |
 | I030-07 | I030 | Build JSON 多語 schema | Sprint 7 | Planned | I030-01 | 定義 build JSON 新多語 schema，包含現有 build 顯示欄位 locale / fallback / migration 契約。Task doc: [I030-07](./sprints/Sprint%207/I030-07-build-json-locale-schema.md) |
+| I030-08 | I030 | UI chrome i18n | Unscheduled | Unscheduled | I030-01 | 為 app 固定 UI 文案建立 i18n framework / resource 結構；不承載 catalog/build domain data，本地化資料仍由 shared locale resolver 處理。 |
 | I032-03 | I032 | 發布 gate（draft → published） | Sprint 5 | Deferred | I032-02, I030 | draft→v3 發布；Sprint 5 不交付。Task doc: [I032-03](./sprints/Sprint%205/I032-03-publish-gate.md) |
 | I032-01 | I032 | AI build prompt pack | Sprint 5 | Done | 無 | draft-1 + 三語 prompt + `check:build-draft-schema`。**Accept 2026-05-23**。Task doc: [I032-01](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
 | I032-02 | I032 | Draft 檢視與編輯（`.drafts/`） | Sprint 5 | Done | I032-01 | BD Manager **Import** + Draft 列表／編輯。**Accept 2026-05-23**。Task doc: [I032-02](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
