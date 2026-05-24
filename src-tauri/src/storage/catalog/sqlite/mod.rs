@@ -84,25 +84,20 @@ impl SqliteAreasCatalogLoader {
             tx.execute(
                 "INSERT INTO area_towns (name, section_id, default_hint, season_reward)
                  VALUES (?1, ?2, ?3, ?4)",
-                params![
-                    section.town.name,
-                    section_id,
-                    section.town.default_hint,
-                    ""
-                ],
+                params![section.town.name, section_id, section.town.default_hint, ""],
             )?;
 
-        for entry in &section.maps {
-            if !imported_maps.insert(entry.name.clone()) {
-                log::warn!(
-                    target: "overlay-rust-catalog",
-                    "skip duplicate map {} in section {} during import",
-                    entry.name,
-                    section.name
-                );
-                continue;
-            }
-            tx.execute(
+            for entry in &section.maps {
+                if !imported_maps.insert(entry.name.clone()) {
+                    log::warn!(
+                        target: "overlay-rust-catalog",
+                        "skip duplicate map {} in section {} during import",
+                        entry.name,
+                        section.name
+                    );
+                    continue;
+                }
+                tx.execute(
                     "INSERT INTO area_maps (name, section_id, town_name, hint, town_hint, season_reward)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                     params![

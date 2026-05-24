@@ -14,8 +14,8 @@
 
 ## 技術棧
 
-- **Tauri 2 + Rust**：監聽日誌、解析目前區域；規劃 **PoE2 BD Manager** 第二 exe 編輯 build JSON
-- **React + TypeScript**：Overlay UI；BD Manager 獨立前端入口（I002-02）
+- **Tauri 2 + Rust**：監聽日誌、解析目前區域；**PoE2 BD Manager** 第二 exe 編輯 build JSON；**PoE2 Catalog Dev** 第三 exe 瀏覽 catalog
+- **React + TypeScript**：Overlay UI；BD Manager 與 Catalog Dev 獨立前端入口
 
 架構細節、目錄說明、IPC 與開發命令見 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**。使用 Cursor / Codex 時，工具會額外讀取 [AGENTS.md](AGENTS.md) 與 `.cursor/rules/`。
 
@@ -40,7 +40,16 @@ npm.cmd install
 npm.cmd run tauri -- dev
 ```
 
-`tauri dev` 會同時啟動 **Overlay** 與 **PoE2 BD Manager**（共用 repo 下 `data/`）。架構見 [ARCHITECTURE.md](docs/ARCHITECTURE.md) § 雙應用架構；IA 見 [I002-01](docs/sprints/Sprint%201/I002-01-bd-management-ia.md)。
+`tauri dev` 預設會同時啟動 **Overlay**、**PoE2 BD Manager** 與 **PoE2 Catalog Dev**（共用 repo 下 `data/`）。架構見 [ARCHITECTURE.md](docs/ARCHITECTURE.md) § 多應用架構；IA 見 [I002-01](docs/sprints/Sprint%201/I002-01-bd-management-ia.md)。
+
+可用 `--target` 單啟指定 dev exe：
+
+```pwsh
+npm.cmd run tauri -- dev --target overlay
+npm.cmd run tauri -- dev --target bd-manager
+npm.cmd run tauri -- dev --target catalog-dev
+npm.cmd run tauri -- dev --target all
+```
 
 > 請在 **pwsh** 終端執行。Windows 建議使用 `npm.cmd`，避免直接用 PowerShell 的 `npm` shim。
 
@@ -124,7 +133,7 @@ npm.cmd install
 pwsh -File scripts/build_portable_zip.ps1
 ```
 
-腳本會執行 `npm run tauri -- build`（產出 **兩個 exe**），並在 `release/` 產生含 `poe2-area-overlay.exe`、`poe2-bd-manager.exe` 與完整 `data/` 的資料夾與 `.zip`（不含本機 `settings.json`、`profile/*.json`）。
+腳本會執行 `npm run tauri -- build`（產出 **三個 release exe**），並在 `release/` 產生含 `poe2-area-overlay.exe`、`poe2-bd-manager.exe`、`poe2-catalog-dev.exe` 與完整 `data/` 的資料夾與 `.zip`（不含本機 `settings.json`、`profile/*.json`）。
 
 若 exe 已編譯過，可跳過 build：
 
@@ -134,13 +143,13 @@ pwsh -File scripts/build_portable_zip.ps1 -SkipBuild
 
 本地测试：解压或进入 `release/PoE2-Overlay-Suite-<version>-win64/`，执行 `poe2-area-overlay.exe` 或 `poe2-bd-manager.exe`。
 
-### 僅 Tauri 安裝包
+### Release exe build
 
 ```pwsh
 npm.cmd run tauri -- build
 ```
 
-產物：`src-tauri/target/release/poe2-area-overlay.exe`、`poe2-bd-manager.exe`；MSI/NSIS 在 `src-tauri/target/release/bundle/`（各 app 各一份）。Installer **不會**自帶 `data/`，需自行將 `data/` 放在 exe 同級，或改用上方 Portable ZIP。
+產物：`src-tauri/target/release/poe2-area-overlay.exe`、`poe2-bd-manager.exe`、`poe2-catalog-dev.exe`。此命令只產 exe，不產 MSI/NSIS；發佈建議使用上方 Portable ZIP。
 
 ## 授權
 

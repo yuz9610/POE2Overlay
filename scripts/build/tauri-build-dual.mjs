@@ -2,26 +2,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { spawnNpmSync } from "../npmProcess.mjs";
-import { repoRoot, resolveTauriCli } from "../repoPaths.mjs";
+import { repoRoot } from "../repoPaths.mjs";
 
 const extraArgs = process.argv.slice(2);
-const tauriCli = resolveTauriCli();
 const tauriDir = path.join(repoRoot, "src-tauri");
 const releaseDir = path.join(tauriDir, "target", "release");
-const stagingManagerExe = path.join(releaseDir, ".staging-poe2-bd-manager.exe");
-
-function runNodeStep(label, args) {
-  console.log(`[build] ${label}`);
-  const result = spawnSync(process.execPath, args, {
-    cwd: repoRoot,
-    stdio: "inherit",
-    shell: false,
-    env: process.env,
-  });
-  if (result.status !== 0) {
-    process.exit(result.status ?? 1);
-  }
-}
+const expectedExes = [
+  "poe2-area-overlay.exe",
+  "poe2-bd-manager.exe",
+  "poe2-catalog-dev.exe",
+];
 
 function runNpmStep(label, args) {
   console.log(`[build] ${label}`);
@@ -35,9 +25,9 @@ function runNpmStep(label, args) {
   }
 }
 
-function runCargoClean() {
-  console.log("[build] cargo clean -p poe2-area-overlay");
-  const result = spawnSync("cargo", ["clean", "-p", "poe2-area-overlay"], {
+function runCargoStep(label, args) {
+  console.log(`[build] ${label}`);
+  const result = spawnSync("cargo", args, {
     cwd: tauriDir,
     stdio: "inherit",
     shell: false,
@@ -48,47 +38,22 @@ function runCargoClean() {
   }
 }
 
-function stageBdManagerExe() {
-  const built = path.join(releaseDir, "poe2-bd-manager.exe");
-  if (!fs.existsSync(built)) {
-    console.error(`[build] expected BD Manager exe missing: ${built}`);
+function verifyExes() {
+  const missing = expectedExes.filter((name) => !fs.existsSync(path.join(releaseDir, name)));
+  if (missing.length > 0) {
+    console.error(`[build] expected release exe(s) missing: ${missing.join(", ")}`);
     process.exit(1);
   }
-  fs.copyFileSync(built, stagingManagerExe);
 }
 
-function restoreBdManagerExe() {
-  const restored = path.join(releaseDir, "poe2-bd-manager.exe");
-  fs.copyFileSync(stagingManagerExe, restored);
-  fs.rmSync(stagingManagerExe, { force: true });
+if (extraArgs.length > 0) {
+  console.warn(
+    `[build] ignoring unsupported tauri build args for fast exe build: ${extraArgs.join(" ")}`,
+  );
 }
 
 runNpmStep("frontend (Vite)", ["run", "build"]);
+runCargoStep("release exes", ["build", "--release", "--bins"]);
+verifyExes();
 
-// Build BD Manager first; `tauri build` recompiles shared lib + build.rs with its config.
-runCargoClean();
-runNodeStep("bd-manager exe", [
-  tauriCli,
-  "build",
-  "--config",
-  path.join("src-tauri", "tauri.bd-manager.conf.json"),
-  ...extraArgs,
-  "--",
-  "--bin",
-  "poe2-bd-manager",
-]);
-stageBdManagerExe();
-
-// Rebuild Overlay last so its embedded context + build artifacts are not overwritten.
-runCargoClean();
-runNodeStep("overlay exe", [
-  tauriCli,
-  "build",
-  ...extraArgs,
-  "--",
-  "--bin",
-  "poe2-area-overlay",
-]);
-restoreBdManagerExe();
-
-console.log("[build] dual release build complete");
+console.log("[build] release exe build complete (overlay + bd-manager + catalog-dev)");

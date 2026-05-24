@@ -26,7 +26,7 @@ function runTauriCli(tauriArgs) {
 }
 
 if (args[0] === "dev") {
-  runNodeScript("scripts/dev/tauri-dev-dual.mjs");
+  runNodeScript("scripts/dev/tauri-dev-dual.mjs", args.slice(1));
 } else if (args[0] === "build") {
   runNodeScript("scripts/build/tauri-build-dual.mjs", args.slice(1));
 } else {

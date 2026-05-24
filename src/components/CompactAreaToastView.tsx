@@ -6,6 +6,7 @@ import { formatRewardText, rewardClassName } from "../utils/rewardDisplay";
 export interface CompactAreaToastData {
   key: string;
   area: string;
+  isTown: boolean;
   areaLevel?: number | null;
   hint: string;
   extraHint: string;
@@ -76,7 +77,7 @@ export const CompactAreaToastView = forwardRef<HTMLDivElement, Props>(
                 className={rewardClassName(reward.priority, reward.completed)}
               >
                 {reward.completed ? "✓ " : ""}
-                {formatRewardText(reward)}
+                {formatRewardText(reward, toast.isTown ? toast.area : null)}
               </li>
             ))}
           </ul>

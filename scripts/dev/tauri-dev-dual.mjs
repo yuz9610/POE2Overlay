@@ -5,6 +5,46 @@ import { repoRoot, resolveTauriCli, resolveViteBin } from "../repoPaths.mjs";
 const devUrl = "http://localhost:1420";
 const tauriCli = resolveTauriCli();
 const viteBin = resolveViteBin();
+const targetArg = parseTargetArg(process.argv.slice(2));
+
+const targetConfigs = {
+  overlay: {
+    label: "overlay",
+    bin: "poe2-area-overlay",
+  },
+  "bd-manager": {
+    label: "bd-manager",
+    bin: "poe2-bd-manager",
+    config: path.join("src-tauri", "tauri.bd-manager.conf.json"),
+  },
+  "catalog-dev": {
+    label: "catalog-dev",
+    bin: "poe2-catalog-dev",
+    config: path.join("src-tauri", "tauri.catalog-dev.conf.json"),
+  },
+};
+
+function parseTargetArg(args) {
+  const targetIndex = args.indexOf("--target");
+  if (targetIndex === -1) {
+    return "all";
+  }
+  const target = args[targetIndex + 1];
+  if (!target) {
+    throw new Error("--target requires one of: overlay, bd-manager, catalog-dev, all");
+  }
+  if (!["overlay", "bd-manager", "catalog-dev", "all"].includes(target)) {
+    throw new Error(`Unknown --target ${target}`);
+  }
+  return target;
+}
+
+function selectedTargets(target) {
+  if (target === "all") {
+    return ["overlay", "bd-manager", "catalog-dev"];
+  }
+  return [target];
+}
 
 function spawnLogged(label, command, args, options = {}) {
   const child = spawn(command, args, {
@@ -65,29 +105,18 @@ vite.on("exit", (code) => {
 
 try {
   await waitForDevServer();
-  console.log("[dev] Vite ready; starting Overlay and BD Manager…");
+  const targets = selectedTargets(targetArg);
+  console.log(`[dev] Vite ready; starting ${targets.join(", ")}.`);
 
-  const overlay = spawnNode("overlay", [
-    tauriCli,
-    "dev",
-    "--no-dev-server",
-    "--",
-    "--bin",
-    "poe2-area-overlay",
-  ]);
-  children.push(overlay);
-
-  const manager = spawnNode("bd-manager", [
-    tauriCli,
-    "dev",
-    "--no-dev-server",
-    "--config",
-    path.join("src-tauri", "tauri.bd-manager.conf.json"),
-    "--",
-    "--bin",
-    "poe2-bd-manager",
-  ]);
-  children.push(manager);
+  for (const target of targets) {
+    const config = targetConfigs[target];
+    const args = [tauriCli, "dev", "--no-dev-server"];
+    if (config.config) {
+      args.push("--config", config.config);
+    }
+    args.push("--", "--bin", config.bin);
+    children.push(spawnNode(config.label, args));
+  }
 
   const onSignal = () => {
     shutdownAll(children);

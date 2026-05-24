@@ -27,6 +27,7 @@ export const ONBOARDING_SAMPLE_CHARACTER: CharacterInfo = {
 export const ONBOARDING_SAMPLE_COMPACT_TOAST = {
   key: "onboarding-compact-toast",
   area: "皆伐",
+  isTown: false,
   areaLevel: 4,
   hint: "先找營地拿寶石",
   extraHint: "（示範）浮球換區時會短暫顯示區域與 BD 提示",

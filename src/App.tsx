@@ -148,6 +148,7 @@ function buildCompactAreaToast(
   return {
     key: areaEventKey(area),
     area: area.area,
+    isTown: area.isTown,
     areaLevel: area.areaLevel,
     hint,
     extraHint,

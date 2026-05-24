@@ -38,7 +38,6 @@ impl AreasCatalogLoader for JsonAreasCatalogLoader {
     }
 
     fn areas_catalog_modified(&self) -> Option<SystemTime> {
-        paths::areas_file()
-            .and_then(|p| fs::metadata(p).ok()?.modified().ok())
+        paths::areas_file().and_then(|p| fs::metadata(p).ok()?.modified().ok())
     }
 }

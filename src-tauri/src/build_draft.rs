@@ -68,12 +68,8 @@ pub fn import_build_json(raw: &str) -> Result<ImportBuildResult, String> {
 }
 
 pub fn import_build_json_from_path(source_path: &Path) -> Result<ImportBuildResult, String> {
-    let raw = fs::read_to_string(source_path).map_err(|error| {
-        format!(
-            "failed to read {}: {error}",
-            source_path.display()
-        )
-    })?;
+    let raw = fs::read_to_string(source_path)
+        .map_err(|error| format!("failed to read {}: {error}", source_path.display()))?;
     import_build_json_inner(&raw, Some(source_path))
 }
 
@@ -120,9 +116,9 @@ fn import_build_json_inner(
             write_pretty_json(&path, &value)?;
             Ok(build_import_result("published", file_name, path))
         }
-        SchemaVersionKind::Unsupported => Err(
-            "unsupported or missing schemaVersion (expected \"draft-1\", 2, or 3)".to_string(),
-        ),
+        SchemaVersionKind::Unsupported => {
+            Err("unsupported or missing schemaVersion (expected \"draft-1\", 2, or 3)".to_string())
+        }
     }
 }
 
@@ -145,7 +141,10 @@ fn path_display_suffix(path: &Path) -> String {
     format!("/{}", normalized)
 }
 
-fn maybe_remove_import_source(source_path: Option<&Path>, target_path: &Path) -> Result<(), String> {
+fn maybe_remove_import_source(
+    source_path: Option<&Path>,
+    target_path: &Path,
+) -> Result<(), String> {
     let Some(source_path) = source_path else {
         return Ok(());
     };
@@ -316,13 +315,12 @@ fn schema_version_kind(value: &Value) -> SchemaVersionKind {
 }
 
 pub fn validate_draft_document(value: &Value) -> Result<(), String> {
-    let label = value
-        .get("id")
-        .and_then(Value::as_str)
-        .unwrap_or("draft");
+    let label = value.get("id").and_then(Value::as_str).unwrap_or("draft");
 
     if value.get("schemaVersion").and_then(Value::as_str) != Some(DRAFT_SCHEMA_VERSION) {
-        return Err(format!("{label}: schemaVersion must be \"{DRAFT_SCHEMA_VERSION}\""));
+        return Err(format!(
+            "{label}: schemaVersion must be \"{DRAFT_SCHEMA_VERSION}\""
+        ));
     }
 
     assert_string_field(value, "id", label, false)?;
@@ -472,11 +470,7 @@ fn assert_string_field(
     Ok(())
 }
 
-fn assert_string_array(
-    value: Option<&Value>,
-    label: &str,
-    field_name: &str,
-) -> Result<(), String> {
+fn assert_string_array(value: Option<&Value>, label: &str, field_name: &str) -> Result<(), String> {
     let Some(array) = value.and_then(Value::as_array) else {
         return Err(format!("{label}: \"{field_name}\" must be an array"));
     };

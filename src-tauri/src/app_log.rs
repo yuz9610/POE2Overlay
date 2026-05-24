@@ -70,6 +70,7 @@ fn level_from_env() -> Option<LevelFilter> {
 pub enum AppLogKind {
     Overlay,
     BdManager,
+    CatalogDev,
 }
 
 impl AppLogKind {
@@ -77,6 +78,7 @@ impl AppLogKind {
         match self {
             Self::Overlay => "overlay.log",
             Self::BdManager => "bd_manager.log",
+            Self::CatalogDev => "catalog_dev.log",
         }
     }
 }
@@ -100,6 +102,7 @@ pub fn init_for(kind: AppLogKind, dev_mode: bool) -> Result<(), SetLoggerError> 
     let target = match kind {
         AppLogKind::Overlay => "overlay-rust-app",
         AppLogKind::BdManager => "bd-rust-app",
+        AppLogKind::CatalogDev => "catalog-dev-rust-app",
     };
     log::info!(
         target: target,

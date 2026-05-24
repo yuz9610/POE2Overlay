@@ -147,7 +147,7 @@ export function OverlayCard({
                   className={rewardClassName(reward.priority, reward.completed)}
                 >
                   {reward.completed ? "✓ " : ""}
-                  {formatRewardText(reward)}
+                  {formatRewardText(reward, area.isTown ? area.area : null)}
                 </li>
               ))}
             </ul>

@@ -16,6 +16,8 @@ pub struct AreasCatalogSummary {
 pub struct AreaCatalogEntrySummary {
     pub name: String,
     pub section: String,
+    pub section_order: usize,
+    pub order: usize,
     pub is_town: bool,
     pub hint: String,
     pub town_hint: String,
@@ -229,23 +231,27 @@ fn affix_options_by_category(modifiers: &[Value]) -> HashMap<String, Vec<GearAff
 }
 
 pub fn load_areas_catalog_summary() -> Result<AreasCatalogSummary, String> {
-    log::debug!(target: "overlay-rust-catalog", "load_areas_catalog_summary");
+    log::debug!(target: "shared-rust-catalog", "load_areas_catalog_summary");
     let catalog = read_areas_catalog().map_err(|error| error.to_string())?;
     let mut areas = Vec::new();
 
-    for section in &catalog.book.sections {
+    for (section_order, section) in catalog.book.sections.iter().enumerate() {
         areas.push(AreaCatalogEntrySummary {
             name: section.town.name.clone(),
             section: section.name.clone(),
+            section_order,
+            order: 0,
             is_town: true,
             hint: section.town.default_hint.clone(),
             town_hint: String::new(),
             rewards: Vec::new(),
         });
-        for map in &section.maps {
+        for (map_index, map) in section.maps.iter().enumerate() {
             areas.push(AreaCatalogEntrySummary {
                 name: map.name.clone(),
                 section: section.name.clone(),
+                section_order,
+                order: map_index + 1,
                 is_town: false,
                 hint: map.hint.clone(),
                 town_hint: map.town_hint.clone(),
@@ -262,9 +268,8 @@ pub fn load_areas_catalog_summary() -> Result<AreasCatalogSummary, String> {
         }
     }
 
-    areas.sort_by(|left, right| left.name.cmp(&right.name));
     log::debug!(
-        target: "overlay-rust-catalog",
+        target: "shared-rust-catalog",
         "load_areas_catalog_summary ready areas={}",
         areas.len()
     );
@@ -288,8 +293,9 @@ fn modifier_label_from_entry(entry: &Value, mod_family: &str) -> String {
 }
 
 pub fn load_modifier_families() -> Result<Vec<ModifierFamilyEntry>, String> {
-    log::debug!(target: "overlay-rust-catalog", "load_modifier_families");
-    let raw: Value = read_catalog_json(CatalogResource::Modifiers).map_err(|error| error.to_string())?;
+    log::debug!(target: "shared-rust-catalog", "load_modifier_families");
+    let raw: Value =
+        read_catalog_json(CatalogResource::Modifiers).map_err(|error| error.to_string())?;
     let Some(array) = raw.as_array() else {
         return Err("modifiers catalog is not an array".to_string());
     };
@@ -325,7 +331,7 @@ pub fn load_modifier_families() -> Result<Vec<ModifierFamilyEntry>, String> {
             .then(left.generation_type.cmp(&right.generation_type))
     });
     log::debug!(
-        target: "overlay-rust-catalog",
+        target: "shared-rust-catalog",
         "load_modifier_families ready families={}",
         families.len()
     );
@@ -333,12 +339,14 @@ pub fn load_modifier_families() -> Result<Vec<ModifierFamilyEntry>, String> {
 }
 
 pub fn load_gear_catalog() -> Result<GearCatalogSummary, String> {
-    log::debug!(target: "overlay-rust-catalog", "load_gear_catalog");
+    log::debug!(target: "shared-rust-catalog", "load_gear_catalog");
     let bases_raw: Value =
         read_catalog_json(CatalogResource::ItemBases).map_err(|error| error.to_string())?;
     let modifiers_raw: Value =
         read_catalog_json(CatalogResource::Modifiers).map_err(|error| error.to_string())?;
-    let bases = bases_raw.as_array().ok_or("item bases catalog is not an array")?;
+    let bases = bases_raw
+        .as_array()
+        .ok_or("item bases catalog is not an array")?;
     let modifiers = modifiers_raw
         .as_array()
         .ok_or("modifiers catalog is not an array")?;
@@ -357,10 +365,7 @@ pub fn load_gear_catalog() -> Result<GearCatalogSummary, String> {
             .get(&option.category)
             .map(|rows| rows.iter().map(|(name, _)| name.clone()).collect())
             .unwrap_or_default();
-        let affix_options = affix_map
-            .get(&option.category)
-            .cloned()
-            .unwrap_or_default();
+        let affix_options = affix_map.get(&option.category).cloned().unwrap_or_default();
         categories.push(GearCategoryCatalog {
             category: option.category.clone(),
             group: option.group.clone(),
@@ -370,7 +375,7 @@ pub fn load_gear_catalog() -> Result<GearCatalogSummary, String> {
     }
 
     log::debug!(
-        target: "overlay-rust-catalog",
+        target: "shared-rust-catalog",
         "load_gear_catalog ready slots={} categories={}",
         slot_options.len(),
         categories.len()

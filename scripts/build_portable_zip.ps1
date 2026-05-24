@@ -24,6 +24,7 @@ $version = Get-TauriVersion
 $productSlug = "PoE2-Overlay-Suite-$version-win64"
 $overlayExeSource = Join-Path $RepoRoot "src-tauri\target\release\poe2-area-overlay.exe"
 $managerExeSource = Join-Path $RepoRoot "src-tauri\target\release\poe2-bd-manager.exe"
+$catalogDevExeSource = Join-Path $RepoRoot "src-tauri\target\release\poe2-catalog-dev.exe"
 $stageRoot = Join-Path $RepoRoot $OutputRoot
 $stageDir = Join-Path $stageRoot $productSlug
 $zipPath = Join-Path $stageRoot "$productSlug.zip"
@@ -54,6 +55,15 @@ Close any running BD Manager, then rerun without -SkipBuild, or run:
 "@
 }
 
+if (-not (Test-Path -LiteralPath $catalogDevExeSource)) {
+    throw @"
+Release Catalog Dev exe not found:
+  $catalogDevExeSource
+Close any running Catalog Dev, then rerun without -SkipBuild, or run:
+  npm.cmd run tauri -- build
+"@
+}
+
 Write-Host "Staging portable layout in $stageDir"
 if (Test-Path -LiteralPath $stageDir) {
     Remove-Item -LiteralPath $stageDir -Recurse -Force
@@ -62,6 +72,7 @@ New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
 
 Copy-Item -LiteralPath $overlayExeSource -Destination (Join-Path $stageDir "poe2-area-overlay.exe")
 Copy-Item -LiteralPath $managerExeSource -Destination (Join-Path $stageDir "poe2-bd-manager.exe")
+Copy-Item -LiteralPath $catalogDevExeSource -Destination (Join-Path $stageDir "poe2-catalog-dev.exe")
 
 $dataDest = Join-Path $stageDir "data"
 New-Item -ItemType Directory -Force -Path $dataDest | Out-Null
@@ -88,6 +99,7 @@ $readmePath = Join-Path $stageDir "README.txt"
     "Includes:"
     "  poe2-area-overlay.exe  - in-game transparent overlay (reads Client.txt)"
     "  poe2-bd-manager.exe    - desktop app to browse/edit data/build/*.json (WIP UI)"
+    "  poe2-catalog-dev.exe   - developer catalog browser for data/catalog.db"
     ""
     "Overlay:"
     "  1. Enable game logging: Settings > Interface > Write log file"
@@ -97,9 +109,12 @@ $readmePath = Join-Path $stageDir "README.txt"
     "BD Manager:"
     "  1. Run poe2-bd-manager.exe (shares the data/ folder beside the exes)"
     ""
+    "Catalog Dev:"
+    "  1. Run poe2-catalog-dev.exe to inspect catalog.db areas data"
+    ""
     "Full guide (online): docs/USER_GUIDE.md in the source repository."
     "User settings are stored in data/settings.json (created on first save)."
-    "App logs: logs/overlay.log and logs/bd_manager.log"
+    "App logs: logs/overlay.log, logs/bd_manager.log, and logs/catalog_dev.log"
 ) | Set-Content -LiteralPath $readmePath -Encoding utf8
 
 if (Test-Path -LiteralPath $zipPath) {
@@ -119,3 +134,4 @@ Write-Host "Local test:"
 Write-Host "  cd `"$stageDir`""
 Write-Host "  .\poe2-area-overlay.exe"
 Write-Host "  .\poe2-bd-manager.exe"
+Write-Host "  .\poe2-catalog-dev.exe"

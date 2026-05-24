@@ -290,6 +290,8 @@ export interface AreaCatalogRewardSummary {
 export interface AreaCatalogEntrySummary {
   name: string;
   section: string;
+  sectionOrder: number;
+  order: number;
   isTown: boolean;
   hint: string;
   townHint: string;

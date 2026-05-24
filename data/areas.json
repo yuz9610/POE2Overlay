@@ -387,54 +387,54 @@
             {
               "label": "赛季奖励",
               "text": "輔助寶石 (lv2)",
-              "priority": ""
+              "priority": "H"
             }
           ],
-          "townHint": "對話NPC后前往叛徒之路"
+          "townHint": "對話納囌后前往叛徒之路"
         },
         {
           "name": "叛徒之路",
-          "hint": "",
+          "hint": "前往哈拉妮關口，路上叛徒芭芭拉在填滿符咒的方向，可以選擇不打之後打lv28的升華。",
           "rewards": [
             {
               "label": "赛季奖励",
               "text": "巧匠石",
-              "priority": ""
+              "priority": "O"
             },
             {
               "label": "叛徒芭芭拉",
               "text": "巨靈之幣22",
-              "priority": ""
+              "priority": "H"
             },
             {
               "label": "鳴鐘寶箱",
               "text": "技能寶石 (lv6)",
-              "priority": ""
+              "priority": "H"
             }
           ],
           "townHint": ""
         },
         {
           "name": "哈拉妮關口",
-          "hint": "打完boss下樓，順著風走，出現對話回城",
+          "hint": "召喚npc，開門之後就可以走，打boss的時候站在最右側角落可以避免很多傷害，打完boss下樓，順著風走，出現對話回城",
           "rewards": [
             {
               "label": "赛季奖励",
               "text": "崇高石",
-              "priority": ""
+              "priority": "H"
             },
             {
               "label": "前綫指揮營帳",
               "text": "近戰武器",
-              "priority": ""
+              "priority": "O"
             },
             {
-              "label": "阿杜拉車隊札卡",
+              "label": "阿杜拉車隊-札卡",
               "text": "技能寶石 (lv7)",
               "priority": ""
             }
           ],
-          "townHint": "前往乳齒象惡地"
+          "townHint": "前往乳齒象惡地或者升華1"
         },
         {
           "name": "乳齒象惡地",

@@ -13,8 +13,8 @@ use crate::client_log::{CharacterInfo, ClientLogEvent, ClientTxtActivity};
 use crate::collection_tasks::CollectionTaskTracker;
 use crate::log_parser::{
     latest_area_snapshot_from_lines_with_pending, latest_character_level_from_lines,
-    parse_character_level, parse_generated_area, parse_scene_source,
-    previous_map_before_snapshot, GeneratedAreaInfo,
+    parse_character_level, parse_generated_area, parse_scene_source, previous_map_before_snapshot,
+    GeneratedAreaInfo,
 };
 use crate::log_tail::{read_tail_snapshot, tail_new_lines};
 use crate::profiles::ProfilesStore;
@@ -165,8 +165,8 @@ impl LogWatcher {
             "cold-start scan path={} bytes={COLD_START_SCAN_BYTES}",
             file_path.display()
         );
-        let (startup_lines, tail_snapshot) =
-            read_tail_snapshot(&file_path, COLD_START_SCAN_BYTES).map_err(|error| {
+        let (startup_lines, tail_snapshot) = read_tail_snapshot(&file_path, COLD_START_SCAN_BYTES)
+            .map_err(|error| {
                 log::error!(target: "overlay-rust-watcher", "cold-start read failed: {error}");
                 error.to_string()
             })?;
@@ -181,7 +181,8 @@ impl LogWatcher {
         if !tail_snapshot.buffer.trim().is_empty() {
             startup_scan.push(tail_snapshot.buffer.as_str());
         }
-        if let Some((_, character)) = latest_character_level_from_lines(startup_scan.iter().copied())
+        if let Some((_, character)) =
+            latest_character_level_from_lines(startup_scan.iter().copied())
         {
             let (profile_changed, active_character, profiles_state) = {
                 let mut store = mutex_lock(profiles.as_ref());
@@ -207,10 +208,9 @@ impl LogWatcher {
         let mut initial_last_area = None;
         let mut initial_area_level = None;
         let mut initial_event = None;
-        if let Some((area, area_level, timestamp)) = latest_area_snapshot_from_lines_with_pending(
-            &startup_lines,
-            &tail_snapshot.buffer,
-        ) {
+        if let Some((area, area_level, timestamp)) =
+            latest_area_snapshot_from_lines_with_pending(&startup_lines, &tail_snapshot.buffer)
+        {
             if hints.is_town(&area) {
                 if let Some(log_previous) = previous_map_before_snapshot(
                     &startup_lines,
@@ -272,11 +272,8 @@ impl LogWatcher {
                     collection_tasks.rebuild_definitions(&hints);
                     if let Some(area) = last_area.clone() {
                         let timestamp = Local::now().to_rfc3339();
-                        let effective_previous = resolve_previous_map(
-                            &hints,
-                            &profiles,
-                            previous_map.as_deref(),
-                        );
+                        let effective_previous =
+                            resolve_previous_map(&hints, &profiles, previous_map.as_deref());
                         let payload = build_area_event(
                             &hints,
                             &collection_tasks,
@@ -353,11 +350,7 @@ impl LogWatcher {
                                         )
                                     })
                                 } else {
-                                    resolve_previous_map(
-                                        &hints,
-                                        &profiles,
-                                        previous_map.as_deref(),
-                                    )
+                                    resolve_previous_map(&hints, &profiles, previous_map.as_deref())
                                 };
                                 let payload = build_area_event(
                                     &hints,

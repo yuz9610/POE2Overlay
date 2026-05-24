@@ -26,8 +26,28 @@ export function formatRewardLabel(label: string) {
   return `【${trimmed}】`;
 }
 
-export function formatRewardText(reward: AreaReward) {
-  return `${formatRewardLabel(reward.label)}${reward.text}`;
+export function townRewardDisplayLabel(label: string, townName?: string | null) {
+  const town = townName?.trim();
+  const trimmed = label.trim();
+  if (!town) {
+    return trimmed;
+  }
+  if (trimmed === town) {
+    return town;
+  }
+  const dashPrefix = `${town}-`;
+  if (trimmed.startsWith(dashPrefix)) {
+    return trimmed.slice(dashPrefix.length).trim() || town;
+  }
+  const parenPrefix = `${town}(`;
+  if (trimmed.startsWith(parenPrefix) && trimmed.endsWith(")")) {
+    return trimmed.slice(parenPrefix.length, -1).trim() || town;
+  }
+  return trimmed;
+}
+
+export function formatRewardText(reward: AreaReward, townName?: string | null) {
+  return `${formatRewardLabel(townRewardDisplayLabel(reward.label, townName))}${reward.text}`;
 }
 
 export function displayableRewards(rewards: AreaReward[]) {

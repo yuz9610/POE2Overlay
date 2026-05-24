@@ -56,6 +56,7 @@ fn log_window_frame(event: &str, window: &tauri::WebviewWindow, extra: &str) {
 }
 use std::time::Duration;
 
+use crate::sync_util::mutex_lock;
 use area_hints::{AreaEvent, AreaHints};
 use build_data::{
     list_build_files as load_build_files, load_build_info as read_build_info,
@@ -75,12 +76,10 @@ use overlay_hotkey::{OverlayHotkeyManager, OverlayHotkeyStatus};
 use process_stats::{ProcessStats, SharedProcessMonitor};
 use profiles::{DismissedReminders, ProfilesState, ProfilesStore};
 use settings::{AppSettings, WindowState};
-use crate::sync_util::mutex_lock;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, State,
-    WindowEvent,
+    AppHandle, Emitter, Manager, State, WindowEvent,
 };
 use watcher::LogWatcher;
 
@@ -616,7 +615,6 @@ fn apply_startup_window_state(window: &tauri::WebviewWindow) {
     window_state::apply_window_frame(window, state, "overlay");
 }
 
-
 pub(crate) fn persist_compact_ball_state(window: &tauri::WebviewWindow) {
     if !should_persist_window_geometry() {
         log::debug!(
@@ -713,12 +711,7 @@ pub(crate) fn persist_current_window_state(window: &tauri::WebviewWindow) {
 }
 
 #[tauri::command]
-fn trace_app_log(
-    level: String,
-    target: String,
-    event: String,
-    payload: Option<serde_json::Value>,
-) {
+fn trace_app_log(level: String, target: String, event: String, payload: Option<serde_json::Value>) {
     let message = match payload {
         Some(value) => format!("{event} {value}"),
         None => event,
@@ -1104,4 +1097,33 @@ pub fn run_bd_manager() {
         })
         .run(tauri::generate_context!("tauri.bd-manager.conf.json"))
         .expect("error while running BD Manager");
+}
+
+pub fn run_catalog_dev() {
+    if let Err(message) = paths::init_data_dir() {
+        eprintln!("{message}");
+        std::process::exit(1);
+    }
+
+    if let Err(error) = app_log::init_for(app_log::AppLogKind::CatalogDev, true) {
+        eprintln!("failed to initialize logging: {error}");
+    }
+
+    log::info!(
+        target: "catalog-dev-rust-app",
+        "startup data_dir={}",
+        paths::data_dir().display()
+    );
+
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            trace_app_log,
+            load_areas_catalog_summary,
+        ])
+        .setup(|_app| {
+            log::info!(target: "catalog-dev-rust-app", "setup complete");
+            Ok(())
+        })
+        .run(tauri::generate_context!("tauri.catalog-dev.conf.json"))
+        .expect("error while running Catalog Dev");
 }

@@ -14,6 +14,7 @@ export default defineConfig({
       input: {
         main: path.resolve(repoRoot, "index.html"),
         bdManager: path.resolve(repoRoot, "bd-manager.html"),
+        catalogDev: path.resolve(repoRoot, "catalog-dev.html"),
       },
     },
   },

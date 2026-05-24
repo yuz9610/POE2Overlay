@@ -77,19 +77,17 @@ pub fn latest_area_snapshot_from_lines_with_pending(
 
     let (area, timestamp) = if scene_index < lines.len() {
         let scene_line = lines[scene_index].as_str();
-        (
-            parse_scene_source(scene_line)?,
-            line_timestamp(scene_line),
-        )
+        (parse_scene_source(scene_line)?, line_timestamp(scene_line))
     } else {
-        (
-            parse_scene_source(pending)?,
-            line_timestamp(pending),
-        )
+        (parse_scene_source(pending)?, line_timestamp(pending))
     };
 
     let search_lines: Vec<&str> = if scene_index < lines.len() {
-        lines[..scene_index].iter().rev().map(String::as_str).collect()
+        lines[..scene_index]
+            .iter()
+            .rev()
+            .map(String::as_str)
+            .collect()
     } else {
         lines.iter().rev().map(String::as_str).collect()
     };

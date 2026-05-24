@@ -254,16 +254,6 @@ impl AreaHints {
     pub fn hint_for_loaded(&self, area: &str, previous_map: Option<&str>) -> (String, bool) {
         let maps = rw_read(&self.maps);
         if let Some(map) = maps.get(area) {
-            if let Some(previous_map_name) = previous_map {
-                if let Some(previous) = maps.get(previous_map_name) {
-                    if !previous.town_hint.trim().is_empty()
-                        && previous.town == map.town
-                        && map_has_town_hub_rewards(map)
-                    {
-                        return (previous.town_hint.clone(), true);
-                    }
-                }
-            }
             if !map.hint.trim().is_empty() || !map.rewards.is_empty() {
                 return (map.hint.clone(), true);
             }
@@ -622,15 +612,4 @@ pub fn normalize_town_reward_label(town_name: &str, label: &str) -> String {
         return trimmed.to_string();
     }
     format!("{town_name}-{trimmed}")
-}
-
-/// Map lists `{section_town}-…` rewards (e.g. 奧格姆村) — treat as hub when showing return `townHint`.
-fn map_has_town_hub_rewards(map: &MapInfo) -> bool {
-    let town = map.town.trim();
-    if town.is_empty() {
-        return false;
-    }
-    map.rewards
-        .iter()
-        .any(|reward| reward_label_matches_town(reward, town))
 }

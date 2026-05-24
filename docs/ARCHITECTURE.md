@@ -24,7 +24,7 @@
 - 藥劑／技能寶石等級提醒
 - 多角色 profile 與進度持久化
 
-另規劃獨立 **PoE2 BD Manager**（第二 exe）：一般桌面視窗，瀏覽／編輯 build JSON；與 Overlay **共用同一 `data/` 目錄**。IA 見 [sprints/Sprint 1/I002-01-bd-management-ia.md](./sprints/Sprint%201/I002-01-bd-management-ia.md)。
+另有獨立 **PoE2 BD Manager**（第二 exe）：一般桌面視窗，瀏覽／編輯 build JSON；以及 **PoE2 Catalog Dev**（第三 exe）：唯讀瀏覽 `catalog.db` areas catalog，供後續 catalog 維護 UI 開發。三者 **共用同一 `data/` 目錄**。BD Manager IA 見 [sprints/Sprint 1/I002-01-bd-management-ia.md](./sprints/Sprint%201/I002-01-bd-management-ia.md)。
 
 **全部在本機執行**，Rust 層無 HTTP／shell 呼叫。
 
@@ -47,35 +47,42 @@
 
 ---
 
-## 雙應用架構（Overlay + BD Manager）
+## 多應用架構（Overlay + BD Manager + Catalog Dev）
 
 | 應用 | 可執行檔（目標） | 視窗 | 寫 `data/build/` | 選「目前角色用哪份 BD」 |
 |------|------------------|------|------------------|-------------------------|
 | **PoE2 Area Overlay** | 現有 overlay exe | 透明、穿透、可置頂 | **否（只讀）** | **否** → `profile.buildFile`（I008-02 設定頁） |
 | **PoE2 BD Manager** | `poe2-bd-manager.exe`（I002-02） | 一般桌面視窗 | **是** | **否** |
+| **PoE2 Catalog Dev** | `poe2-catalog-dev.exe` | 一般桌面視窗 | 否 | 否 |
 
-- **共用 `data/`**：兩進程皆透過 `paths.rs` 解析同一目錄（exe 同級或 dev 時 `./data`）。
-- **共用 Rust library**：`poe2_area_overlay_lib` 提供 catalog、`list_build_files`、`load_build_info`、`save_build_info`（I002-04）等；BD Manager 註冊子集 IPC（含 catalog 查詢）。
+- **共用 `data/`**：各進程皆透過 `paths.rs` 解析同一目錄（exe 同級或 dev 時 `./data`）。
+- **共用 Rust library**：`poe2_area_overlay_lib` 提供 catalog、`list_build_files`、`load_build_info`、`save_build_info`（I002-04）等；BD Manager 與 Catalog Dev 註冊子集 IPC（含 catalog 查詢）。
+- **共用 catalog 讀取層**：Overlay、BD Manager、Catalog Dev 皆透過 `storage::read_areas_catalog()` / `bd_catalog::load_areas_catalog_summary()` 讀取 `catalog.db`；前端共用 `src/api/tauri.ts` 與 `src/types.ts` 型別。Catalog Dev 不複製 DB/schema 解析邏輯，只提供 dev UI shell。
 - **跨進程同步**：BD Manager 存檔後，Overlay 的 `build_watcher` 可 emit `build-changed`，使正在使用該檔的 profile 重載 build 與 area hints。BD Manager 進程在啟動時亦會啟動 `build_watcher`（僅用於 emit `build-files-changed` 供列表刷新與詳情 `diskUpdated` 偵測；不 emit `build-changed`）。
-- **前端分離**：Overlay 用 `index.html` + `src/`；BD Manager 用 `bd-manager.html` + `src-bd-manager/`。兩者共用 `src/api/tauri.ts`、`src/types.ts`。**勿**與 `useOverlayData.buildInfo` 共用編輯 state。
+- **前端分離**：Overlay 用 `index.html` + `src/`；BD Manager 用 `bd-manager.html` + `src-bd-manager/`；Catalog Dev 用 `catalog-dev.html` + `src-catalog-dev/`。三者共用 `src/api/tauri.ts`、`src/types.ts`。**勿**與 `useOverlayData.buildInfo` 共用編輯 state。
 
 ### 開發同啟
 
 ```pwsh
 npm.cmd run tauri -- dev
-# Vite（一次）+ Overlay + BD Manager 兩個 Tauri 進程
+# Vite（一次）+ Overlay + BD Manager + Catalog Dev 三個 Tauri 進程
+
+npm.cmd run tauri -- dev --target overlay
+npm.cmd run tauri -- dev --target bd-manager
+npm.cmd run tauri -- dev --target catalog-dev
+npm.cmd run tauri -- dev --target all
 ```
 
-**Dev 編排**（`scripts/dev/tauri-dev-dual.mjs`）：以 Node 直接啟動 Vite（`vite/bin/vite.js`）與 `@tauri-apps/cli`（避免 Windows 上 `spawn npm.cmd` 的 EINVAL）；Vite 就緒後以 `--no-dev-server` 並行 `cargo run --bin poe2-area-overlay` 與 `--bin poe2-bd-manager`。兩份 `tauri.conf` 的 `beforeDevCommand` 為空（Vite 由編排腳本統一啟動）。
+**Dev 編排**（`scripts/dev/tauri-dev-dual.mjs`）：以 Node 直接啟動 Vite（`vite/bin/vite.js`）與 `@tauri-apps/cli`（避免 Windows 上 `spawn npm.cmd` 的 EINVAL）；Vite 就緒後以 `--no-dev-server` 啟動指定 target。未指定 `--target` 時預設 `all`，並行 `cargo run --bin poe2-area-overlay`、`--bin poe2-bd-manager`、`--bin poe2-catalog-dev`。三份 `tauri.conf` 的 `beforeDevCommand` 為空（Vite 由編排腳本統一啟動）。
 
 ### 發佈打包
 
 ```pwsh
 npm.cmd run tauri -- build
-# 前端 Vite 雙入口 + poe2-area-overlay.exe + poe2-bd-manager.exe
+# 前端 Vite 多入口 + cargo release --bins，一次產三個 exe
 ```
 
-便攜 ZIP：`pwsh -File scripts/build_portable_zip.ps1` → `release/PoE2-Overlay-Suite-<version>-win64/`（兩 exe + `data/`）。
+便攜 ZIP：`pwsh -File scripts/build_portable_zip.ps1` → `release/PoE2-Overlay-Suite-<version>-win64/`（三 exe + `data/`）。
 
 ### BD Manager 界面（IA 摘要）
 
@@ -86,33 +93,38 @@ npm.cmd run tauri -- build
 
 ## 目錄地圖
 
-Repo 依 **7 層** 劃分（雙 app 後）：
+Repo 依 **7 層** 劃分（多 app 後）：
 
 ```
 POE2Overlay/
 ├── index.html                 # Overlay Vite 入口
 ├── bd-manager.html            # BD Manager Vite 入口
+├── catalog-dev.html           # Catalog Dev Vite 入口
 │
 ├── src/                       # 【Overlay 前端】cards、reminders、components、app/
-│   ├── api/tauri.ts           # 【共用】invoke / listen（兩 app 皆用）
+│   ├── api/tauri.ts           # 【共用】invoke / listen（三 app 皆用）
 │   ├── types.ts               # 【共用】TS 型別
 │   └── …
 ├── src-bd-manager/            # 【BD Manager 前端】列表 + 詳情／編輯（useBuildList、BuildListView、useBuildEditor、BuildDetailView、BuildDetailForms）
+├── src-catalog-dev/           # 【Catalog Dev 前端】唯讀 catalog.db areas 瀏覽
 │
 ├── src-tauri/
-│   ├── Cargo.toml             # [[bin]] poe2-area-overlay + poe2-bd-manager
+│   ├── Cargo.toml             # [[bin]] poe2-area-overlay + poe2-bd-manager + poe2-catalog-dev
 │   ├── tauri.conf.json        # Overlay：透明、tray、穿透
 │   ├── tauri.bd-manager.conf.json
+│   ├── tauri.catalog-dev.conf.json
 │   ├── capabilities/
 │   │   ├── default.json       # Overlay
-│   │   └── bd-manager.json
+│   │   ├── bd-manager.json
+│   │   └── catalog-dev.json
 │   └── src/
 │       ├── main.rs            # → run_overlay()
 │       ├── bd_manager_main.rs # → run_bd_manager()
-│       ├── lib.rs             # 共用 IPC + 兩套 run()
+│       ├── catalog_dev_main.rs # → run_catalog_dev()
+│       ├── lib.rs             # 共用 IPC + 三套 run()
 │       └── *.rs               # watcher 等 Overlay 專用；build_data、paths 共用
 │
-├── data/                      # 【執行期資料】兩 exe 共用（exe 同級或 dev ./data）
+├── data/                      # 【執行期資料】三 exe 共用（exe 同級或 dev ./data）
 ├── scripts/
 │   ├── dev/                   # tauri-cli.mjs、tauri-dev-dual.mjs
 │   ├── build/                 # tauri-build-dual.mjs
@@ -124,13 +136,15 @@ POE2Overlay/
 
 ### 模組歸屬
 
-| 路徑 | Overlay | BD Manager |
-|------|---------|------------|
-| `src/` UI | ✓ | ✗ |
-| `src-bd-manager/` | ✗ | ✓ |
-| `src/api/`、`types.ts` | ✓ | ✓ |
-| `watcher.rs`、tray、hotkey | ✓ | ✗ |
-| `build_data.rs`、`paths.rs` | ✓ | ✓ |
+| 路徑 | Overlay | BD Manager | Catalog Dev |
+|------|---------|------------|-------------|
+| `src/` UI | ✓ | ✗ | ✗ |
+| `src-bd-manager/` | ✗ | ✓ | ✗ |
+| `src-catalog-dev/` | ✗ | ✗ | ✓ |
+| `src/api/`、`types.ts` | ✓ | ✓ | ✓ |
+| `watcher.rs`、tray、hotkey | ✓ | ✗ | ✗ |
+| `bd_catalog.rs`、`storage/catalog/`、`paths.rs` | ✓ | ✓ | ✓ |
+| `build_data.rs` | ✓ | ✓ | ✗ |
 
 ### Rust 模組對照
 
@@ -145,7 +159,7 @@ POE2Overlay/
 | `profiles.rs` | `data/profile/` 多角色、收集任務完成、提醒 dismiss |
 | `settings.rs` | `data/settings.json`、自動偵測 Client.txt 路徑 |
 | `paths.rs` | 解析 `data/` 目錄（repo / 相對 / exe 同級） |
-| `app_log.rs` | 應用 log：`logs/overlay.log`（Overlay）、`logs/bd_manager.log`（BD Manager） |
+| `app_log.rs` | 應用 log：`logs/overlay.log`（Overlay）、`logs/bd_manager.log`（BD Manager）、`logs/catalog_dev.log`（Catalog Dev） |
 | `collection_tasks.rs` | priority `M`（Must）獎勵 → 收集卡片可勾選清單 |
 | `flask_reminders.rs` / `gem_reminders.rs` | 靜態提醒配置 |
 | `gem_data.rs` / `item_mod_data.rs` | 技能索引、裝備詞綴建議 |
@@ -233,7 +247,7 @@ flowchart LR
 | `pick_client_txt_path` | Overlay 設定：**瀏覽…** 原生選檔（`rfd`，`.txt`） |
 | `list_build_files` / `load_build_info` / `save_build_info` | BD 列表、讀取、寫回（`save_build_info` 主要供 BD Manager） |
 | `list_build_drafts` / `load_build_draft` / `save_build_draft` / `import_build_json` / `pick_and_import_build_json` | BD Manager：draft 列表／讀寫；**Import**（原生檔案選擇 → draft-1 校驗並寫入 `.drafts/` 後刪除來源檔；v2／v3 略過校驗 → `data/build/`） |
-| `load_areas_catalog_summary` / `load_gear_catalog` | BD Manager：areas 輔助；裝備槽位／底材／詞綴 catalog |
+| `load_areas_catalog_summary` / `load_gear_catalog` | BD Manager / Catalog Dev：areas 輔助；裝備槽位／底材／詞綴 catalog（目前 Catalog Dev 僅註冊 areas summary） |
 | `load_flask_reminders` / `load_gem_reminders` / `load_gem_data` | 靜態提醒與寶石資料 |
 | `get_equipment_recommendation` | 裝備底材／詞綴建議 |
 | `reload_area_hints` | 依 build 檔重載 area hints |
@@ -308,6 +322,7 @@ flowchart LR
 |--------|------|-------------|
 | Overlay | `logs/overlay.log` | `app_log::init` / `AppLogKind::Overlay` |
 | BD Manager | `logs/bd_manager.log` | `app_log::init_for(BdManager, …)` |
+| Catalog Dev | `logs/catalog_dev.log` | `app_log::init_for(CatalogDev, …)` |
 
 - Level 开关：**`POE2OVERLAY_LOG`**（`error` / `warn` / `info` / `debug` / `trace`）。Release 默认 `info`；`dev_mode: true` 时 Overlay 默认 `debug`。
 - `ERROR` / `WARN` 同时写 stderr。
@@ -340,6 +355,9 @@ Step 5 Accept 后：删除一次性 trace；临时 `info` 降为 `debug`；**保
 | `overlay-ui-*` | Overlay 前端 | `overlay-ui-app`、`overlay-ui-layout`、`overlay-ui-compact`、`overlay-ui-settings`、`overlay-ui-cards`、`overlay-ui-walkthrough` |
 | `bd-rust-*` | BD Manager Rust | `bd-rust-app`、`bd-rust-watcher`、`bd-rust-build`、`bd-rust-catalog` |
 | `bd-ui-*` | BD Manager 前端 | `bd-ui-app`、`bd-ui-list`、`bd-ui-editor`、`bd-ui-catalog`、`bd-ui-gear`、`bd-ui-skill` |
+| `catalog-dev-rust-*` | Catalog Dev Rust | `catalog-dev-rust-app` |
+| `catalog-dev-ui-*` | Catalog Dev 前端 | `catalog-dev-ui-app`、`catalog-dev-ui-list` |
+| `shared-rust-*` | 共用 Rust 模組 | `shared-rust-catalog` |
 
 前端调用：`appLog.info("overlay-ui-compact", "minimize.begin", { … })`。
 
@@ -348,6 +366,7 @@ Step 5 Accept 后：删除一次性 trace；临时 `info` 降为 `debug`；**保
 ```pwsh
 Get-Content -Path logs/overlay.log -Tail 120 -Encoding utf8
 Get-Content -Path logs/bd_manager.log -Tail 80 -Encoding utf8
+Get-Content -Path logs/catalog_dev.log -Tail 80 -Encoding utf8
 $env:POE2OVERLAY_LOG='debug'; npm.cmd run tauri -- dev
 ```
 
@@ -370,12 +389,15 @@ Node 18+、Rust（Windows MSVC）、PowerShell 7+（`pwsh`）、遊戲內開啟�
 ```pwsh
 cd D:\Project\POE2Overlay
 npm.cmd install
-npm.cmd run tauri -- dev          # Vite + Overlay + BD Manager（scripts/dev/ 編排）
+npm.cmd run tauri -- dev          # Vite + Overlay + BD Manager + Catalog Dev（scripts/dev/ 編排）
+npm.cmd run tauri -- dev --target overlay
+npm.cmd run tauri -- dev --target bd-manager
+npm.cmd run tauri -- dev --target catalog-dev
 npm.cmd run format                # 文字規範 + Rust rustfmt
 npm.cmd run check:format          # 編碼／換行 + rustfmt check
-npm.cmd run build                 # 僅前端 tsc + vite build（雙 HTML 入口）
+npm.cmd run build                 # 僅前端 tsc + vite build（多 HTML 入口）
 npm.cmd run check:encoding        # UTF-8 / LF / 無 BOM 檢查
-npm.cmd run tauri -- build        # 雙 exe：poe2-area-overlay + poe2-bd-manager
+npm.cmd run tauri -- build        # 三 exe：poe2-area-overlay + poe2-bd-manager + poe2-catalog-dev
 
 cd src-tauri
 cargo clippy -- -D warnings
@@ -404,6 +426,7 @@ Idea、sprint、task 與驗收流程見 **[PROJECT_WORKFLOW.md](./PROJECT_WORKFL
 | 區域提示邏輯 | `area_hints.rs`、`data/areas.json` |
 | BD 卡片欄位（Overlay **只讀**） | `build_data.rs`、`BUILD_JSON.md`、`src/utils/buildSchema.ts`（載入 migrate、`gearPlansForStage`）、`src/cards/components/*` |
 | BD Manager UI（第二 exe） | `bd_manager_main.rs`、`run_bd_manager()`、`src-bd-manager/`、`tauri.bd-manager.conf.json` |
+| Catalog Dev UI（第三 exe） | `catalog_dev_main.rs`、`run_catalog_dev()`、`src-catalog-dev/`、`tauri.catalog-dev.conf.json`、`bd_catalog.rs` shared reader |
 | BD JSON 寫回 | `build_data.rs`（`save_build_info`）、`bd_catalog.rs`、`src-bd-manager/useBuildEditor.ts` |
 | 新 Tauri 命令 | `lib.rs` + `src/api/tauri.ts` + `types.ts` |
 | 新 UI 面板 | `CardStack.tsx`、`useCardStack.tsx` |
@@ -435,7 +458,7 @@ Idea、sprint、task 與驗收流程見 **[PROJECT_WORKFLOW.md](./PROJECT_WORKFL
 | AI agent 規則入口維護 | **AI_AGENT_SETUP.md**、**AGENTS.md**、`.cursor/rules/` |
 | 編碼或換行政策 | **ENCODING.md**、`.cursor/rules/encoding.mdc` |
 | 新增 `docs/*.md` | **docs/README.md** 索引 |
-| 雙 exe / BD Manager 行為 | 本文件「雙應用架構」、**SPRINTS I002-\***、I002-01 task doc |
+| 多 exe / BD Manager / Catalog Dev 行為 | 本文件「多應用架構」、**SPRINTS I002-\***、I002-01 task doc、I027-01 task doc |
 
 ### 原則
 

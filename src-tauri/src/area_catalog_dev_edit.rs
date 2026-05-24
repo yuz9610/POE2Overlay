@@ -201,7 +201,9 @@ fn find_or_create_map_entry(
             .position(|section| section.name == section_name)
         {
             let map_index = book.sections[section_index].maps.len();
-            book.sections[section_index].maps.push(empty_map_entry(map_name));
+            book.sections[section_index]
+                .maps
+                .push(empty_map_entry(map_name));
             return Ok((section_index, map_index, true));
         }
     }

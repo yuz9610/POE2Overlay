@@ -26,10 +26,7 @@ pub(crate) fn is_compact_ball_state(window: &WebviewWindow, state: &WindowState)
     let scale = window_scale_factor(window);
     let max = ((COMPACT_BALL_LOGICAL_SIZE + 8.0) * scale).round() as u32;
     let min = (COMPACT_BALL_MIN_LOGICAL * scale).round() as u32;
-    state.width >= min
-        && state.width <= max
-        && state.height >= min
-        && state.height <= max
+    state.width >= min && state.width <= max && state.height >= min && state.height <= max
 }
 
 pub(crate) fn valid_window_state(window: &WebviewWindow, state: &WindowState) -> bool {
@@ -73,10 +70,7 @@ fn window_intersects_work_area(
     let work_right = work_x.saturating_add(work_w as i32);
     let work_bottom = work_y.saturating_add(work_h as i32);
 
-    state.x < work_right
-        && win_right > work_x
-        && state.y < work_bottom
-        && win_bottom > work_y
+    state.x < work_right && win_right > work_x && state.y < work_bottom && win_bottom > work_y
 }
 
 fn clamp_window_state_to_work_area(
@@ -222,11 +216,7 @@ pub(crate) fn normalize_window_state(
     fallback
 }
 
-pub(crate) fn log_layout_snapshot(
-    window: &WebviewWindow,
-    event: &str,
-    compact_mode: bool,
-) {
+pub(crate) fn log_layout_snapshot(window: &WebviewWindow, event: &str, compact_mode: bool) {
     let scale = window_scale_factor(window);
     let (work_x, work_y, work_w, work_h) = window_work_area(window);
     match (window.outer_position(), window.outer_size()) {
