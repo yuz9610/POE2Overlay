@@ -158,6 +158,7 @@ const PHASE_LABELS: Record<string, string> = {
   "import-modifiers": "寫入詞綴 JSON",
   "import-areas": "比對區域",
   "json-done": "JSON 已更新",
+  "awaiting-db-reimport": "等待寫入 catalog.db",
   "db-reimport": "匯入 catalog.db",
   done: "完成",
   error: "錯誤",
@@ -1421,6 +1422,13 @@ export function PipelinePanel() {
               >
                 完整清洗／校驗
               </button>
+              <button
+                type="button"
+                disabled={isProcessRunning}
+                onClick={() => void clearNormalized()}
+              >
+                清空 normalized
+              </button>
               <button type="button" disabled={pipelineBusy} onClick={() => void refresh()}>
                 重新整理
               </button>
@@ -1699,7 +1707,7 @@ export function PipelinePanel() {
             <h2>導入</h2>
             <p className="catalog-dev-muted">
               匯入流程：normalized → staging JSON → <code>catalog.db</code>（不修改 <code>data/</code>{" "}
-              既有 JSON）。一般匯入需 validation / diff gate 通過；勾選「強制導入」僅略過 gate。
+              既有 JSON）。一般匯入需 validation / diff gate 通過；勾選「強制導入」略過 gate，缺漏 locale 以 fallback 補齊。
             </p>
             <label className="catalog-dev-pipeline-checkbox">
               <input
@@ -1708,7 +1716,7 @@ export function PipelinePanel() {
                 disabled={pipelineBusy}
                 onChange={(event) => setForceImport(event.target.checked)}
               />
-              強制導入（略過 validation / diff gate）
+              強制導入（略過 validation / diff gate；缺 locale 以 fallback 補齊）
             </label>
             <div className="catalog-dev-pipeline-actions">
               <button
@@ -1761,7 +1769,7 @@ export function PipelinePanel() {
             ) : null}
             {forceImport ? (
               <p className="catalog-dev-muted catalog-dev-warning">
-                強制導入已啟用：將略過 validation / diff gate 與 warnings 確認。
+                強制導入已啟用：將略過 validation / diff gate、warnings 確認；缺漏 locale 以既有譯文 fallback 補齊。
               </p>
             ) : null}
             <dl className="catalog-dev-pipeline-dl">

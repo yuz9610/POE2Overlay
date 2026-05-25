@@ -26,14 +26,105 @@ data/areas.json ─► read_areas_catalog() ─► catalog.db areas 表 ─► a
 
 - **Git 維護的來源**：`data/areas.json`（唯一 areas catalog JSON）。
 - **執行期讀取**：經 SQLite `read_areas_catalog()`；勿假設 overlay 直接 parse JSON（dev 編輯工具除外）。
-- **區域名**：`town.name`、每個 `maps[].name` 必須與 `Client.txt` `[SCENE] Set Source [區域名]` **UTF-8 位元組一致**（[ENCODING.md](./ENCODING.md)）。
+- **區域名**：`town.name`、每個 `maps[].name` 須與 `Client.txt` `[SCENE] Set Source [區域名]` **UTF-8 位元組一致**（[ENCODING.md](./ENCODING.md)）。與 poe2db catalog 對齊時，以 **poe2db zh-TW Area 表 displayName** 為準；可用 `npm run normalize:areas:v1-names` 將 legacy 簡稱／舊譯批量替換（見 `scripts/normalize_areas_v1_catalog_names.mjs`）。
 - **忽略區域**：日誌中的 `(null)`、`(unknown)` 不觸發提示。
 
-目前 **無** `schemaVersion` 頂層欄位；本文件描述 **areas catalog v1**（現行 repo）。多語言 vNext schema 見 [CATALOG_LOCALE_SCHEMA.md § Areas JSON vNext](./CATALOG_LOCALE_SCHEMA.md#areas-json-vnext)；I030-04 migration 前，runtime 仍使用本文件的 v1 shape。
+**Runtime 現行**：**areas catalog v1**（下方「v1 頂層結構」）；**無** `schemaVersion` 頂層欄位。I030-04 migration 前，Overlay / `catalog.db` 仍讀 v1。
+
+**目標格式**：**areas info v2**（`schemaVersion: 2`）— 以 **poe2db catalog id** 為 stable identity；**每語系一檔** `data/areasInfo_{locale}.json`（現有 [`data/areasInfo_zh-TW.json`](../data/areasInfo_zh-TW.json)）；hint / reward 為** plain string**（語系由檔名表示，無 `sourceLocale` envelope）。機器 schema 見 [`data/schemas/areasInfo.schema.json`](../data/schemas/areasInfo.schema.json)；`npm.cmd run migrate:areas:info` 可自 v1 重跑。概念契約見 [CATALOG_LOCALE_SCHEMA.md § Areas info](./CATALOG_LOCALE_SCHEMA.md#areas-info-per-locale)。**ad-hoc-010** 定案 id 欄位；**I030-04** 負責 loader。
 
 ---
 
-## 頂層結構
+## Areas info v2（per-locale file）
+
+**檔名**：`data/areasInfo_{locale}.json`（例如 `areasInfo_zh-TW.json`）。未來 `areasInfo_zh-CN.json`、`areasInfo_en.json` 結構相同，僅字串內容不同。
+
+**分工**：本檔只存 **catalog id** 與 **overlay 作者內容**（hint、townHint、rewards）。區域／章節的 **displayName**、**Client.txt lookup aliases** 由 **catalog**（poe2db → `catalog.db`）提供；loader 以 `id` join catalog 後再依 runtime locale 解析顯示名與日誌對表（I030-04）。
+
+### Identity 規則
+
+| 實體 | `id` 來源 | 範例 |
+|------|-----------|------|
+| Section | poe2db Act / Interlude 頁 slug | `Act_1`、`Interlude_Curse_of_Holten` |
+| Town | poe2db 城鎮頁 slug | `Clearfell_Encampment` |
+| Map | poe2db 地圖頁 slug | `The_Riverbank` |
+
+- **`id` 不隨語言改變**；**不在本檔重複** catalog 內已有之 displayName / clientAliases。
+- 未對上 catalog 時暫用 `_dev_pending:<slug>`，待人工改為正式 catalog id。
+
+### Legacy v1 section 名稱 ↔ catalog section id
+
+| v1 `sections[].name` | v2 `sections[].id` |
+|----------------------|---------------------|
+| `ACT1` | `Act_1` |
+| `ACT2` | `Act_2` |
+| `ACT3` | `Act_3` |
+| `ACT4` | `Act_4` |
+| `Interlude 1` | `Interlude_Curse_of_Holten` |
+| `Interlude 2` | `Interlude_The_Stolen_Barya` |
+| `Interlude 3` | `Interlude_Doryanis_Contingency` |
+
+v1 的 `town.name` / `maps[].name` 僅用於 **migration 對表** catalog id；執行期以 **`id` + catalog** 解析 `Client.txt` 與 UI 顯示名。
+
+### v2 頂層結構（示例）
+
+```json
+{
+  "schemaVersion": 2,
+  "locale": "zh-TW",
+  "sections": [
+    {
+      "id": "Act_1",
+      "order": 1,
+      "town": {
+        "id": "Clearfell_Encampment",
+        "defaultHint": ""
+      },
+      "maps": [
+        {
+          "id": "The_Riverbank",
+          "order": 1,
+          "hint": "…",
+          "townHint": "…",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "技能寶石 (lv9)",
+              "priority": "",
+              "tags": ["season"]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+### v2 欄位摘要
+
+| 路徑 | 必填 | 說明 |
+|------|------|------|
+| `schemaVersion` | 是 | 固定 `2` |
+| `locale` | 是 | 本檔字串語系，與檔名 `areasInfo_{locale}.json` 一致（如 `zh-TW`） |
+| `sections[].id` | 是 | Catalog section slug |
+| `sections[].order` | 是 | 排序 |
+| `sections[].town.id` | 是 | 城鎮 catalog id |
+| `sections[].maps[].id` | 是 | 地圖 catalog id；**全檔唯一** |
+| `town.defaultHint` | 是 | 字串；可空 |
+| `maps[].hint` / `townHint` | 是 | 字串；可空 |
+| `rewards[].id` | 是 | 穩定 reward id（如 `season`、支線 key） |
+| `rewards[].label` / `text` | 是 | 字串 |
+| `rewards[].priority` | 是 | 同 v1：`""` / `Q` / `M` / `H` / `O` |
+
+語系由 **`locale` 欄位**與檔名 `areasInfo_{locale}.json` 共同表示；**不含** LocalizedText `{ sourceLocale, values }` envelope。
+
+v2 **不含** `displayName`、`clientAliases`（見 catalog）；**不含** 執行期 `taskId` / `completed`（仍由 profile / 收集系統注入）。
+
+---
+
+## v1 頂層結構（runtime 現行）
 
 ```json
 {
@@ -249,7 +340,7 @@ npm.cmd run tauri -- dev
 | Item | 關係 |
 |------|------|
 | **I011** 區域資料 | 內容擴充；格式遵守本文件 |
-| **I029** poe2db 流水線 | 產出／清洗 JSON 後 import DB；校驗規則應引用本文件 |
+| **I029** poe2db 流水線 | 抓取／清理後生成候選 DB，經 DB 對比與 Catalog Dev 編輯後發布；areas 校驗規則應引用本文件 |
 | **I030** 多語言 | Catalog 多語 schema SOT 為 [CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)；本文件保留現行 v1 shape 與顯示語意 |
 | **ad-hoc-009** | Dev inline 編輯寫回約定見上文「維護與 dev 寫入約定」 |
 

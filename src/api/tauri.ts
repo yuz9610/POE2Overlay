@@ -44,6 +44,10 @@ import type {
   AreasCatalogSummary,
   CatalogDiffReport,
   CatalogDiffStatus,
+  CatalogDevBrowseDetail,
+  CatalogDevBrowseDetailRequest,
+  CatalogDevBrowseRequest,
+  CatalogDevBrowseSummary,
   CatalogFetchManifest,
   CatalogFetchRun,
   CatalogFetchEventsFile,
@@ -233,6 +237,22 @@ export function importBuildJson(rawJson: string) {
 
 export function pickAndImportBuildJson() {
   return invoke<ImportBuildResult | null>("pick_and_import_build_json");
+}
+
+export function loadCatalogDevBrowseSummary(request: CatalogDevBrowseRequest) {
+  return invokeWithTimeout<CatalogDevBrowseSummary>(
+    "load_catalog_dev_browse_summary",
+    { request },
+    CATALOG_INVOKE_TIMEOUT_MS,
+  );
+}
+
+export function loadCatalogDevBrowseDetail(request: CatalogDevBrowseDetailRequest) {
+  return invokeWithTimeout<CatalogDevBrowseDetail>(
+    "load_catalog_dev_browse_detail",
+    { request },
+    CATALOG_INVOKE_TIMEOUT_MS,
+  );
 }
 
 export function loadAreasCatalogSummary() {

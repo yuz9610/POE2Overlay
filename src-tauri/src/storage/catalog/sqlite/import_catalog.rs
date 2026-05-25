@@ -71,8 +71,9 @@ fn import_resource_from_path_unlocked(
     let raw = fs::read_to_string(path)?;
     let content = strip_bom(&raw);
     let document: Value = serde_json::from_str(content)?;
+    let (rows, staging_v3) = parse_import_rows(&document, resource)?;
 
-    let source_mtime = fs::metadata(&path)
+    let source_mtime = fs::metadata(path)
         .ok()
         .and_then(|meta| meta.modified().ok())
         .map(system_time_millis)
@@ -84,24 +85,9 @@ fn import_resource_from_path_unlocked(
         CatalogResource::SkillGems
         | CatalogResource::SupportGems
         | CatalogResource::LineageSupportGems
-        | CatalogResource::SpiritGems => {
-            let array = document.as_array().ok_or_else(|| {
-                StorageError::InvalidResource(format!("{}: expected JSON array", resource.label()))
-            })?;
-            import_gems(&tx, resource.label(), array)?
-        }
-        CatalogResource::ItemBases => {
-            let array = document.as_array().ok_or_else(|| {
-                StorageError::InvalidResource(format!("{}: expected JSON array", resource.label()))
-            })?;
-            import_item_bases(&tx, array)?
-        }
-        CatalogResource::Modifiers => {
-            let array = document.as_array().ok_or_else(|| {
-                StorageError::InvalidResource(format!("{}: expected JSON array", resource.label()))
-            })?;
-            import_modifiers(&tx, array)?
-        }
+        | CatalogResource::SpiritGems => import_gems(&tx, resource.label(), rows, staging_v3)?,
+        CatalogResource::ItemBases => import_item_bases(&tx, rows, staging_v3)?,
+        CatalogResource::Modifiers => import_modifiers(&tx, rows, staging_v3)?,
         CatalogResource::FlaskReminders => {
             import_flask_reminders(&tx, resource.label(), &document)?
         }
@@ -128,8 +114,84 @@ fn import_resource_from_path_unlocked(
     Ok(())
 }
 
-fn import_gems(conn: &Connection, resource: &str, rows: &[Value]) -> Result<i64, StorageError> {
+fn parse_import_rows(
+    document: &Value,
+    resource: CatalogResource,
+) -> Result<(&[Value], bool), StorageError> {
+    if let Some(rows) = document.as_array() {
+        return Ok((rows, false));
+    }
+    let Some(obj) = document.as_object() else {
+        return Err(StorageError::InvalidResource(format!(
+            "{}: expected JSON array or schemaVersion envelope",
+            resource.label()
+        )));
+    };
+    let version = obj
+        .get("schemaVersion")
+        .and_then(Value::as_i64)
+        .unwrap_or(2);
+    if version >= 3 {
+        let rows = obj.get("rows").and_then(Value::as_array).ok_or_else(|| {
+            StorageError::InvalidResource(format!(
+                "{}: schemaVersion 3 document missing rows array",
+                resource.label()
+            ))
+        })?;
+        return Ok((rows, true));
+    }
+    Err(StorageError::InvalidResource(format!(
+        "{}: unsupported schemaVersion {version}",
+        resource.label()
+    )))
+}
+
+fn clear_localized_resource(conn: &Connection, resource: &str) -> Result<(), StorageError> {
+    conn.execute(
+        "DELETE FROM catalog_localized_text WHERE resource = ?1",
+        params![resource],
+    )?;
+    Ok(())
+}
+
+fn import_localized_fields(
+    conn: &Connection,
+    resource: &str,
+    record_key: &str,
+    row: &Value,
+    fields: &[(&str, &str)],
+) -> Result<(), StorageError> {
+    for (json_key, storage_field) in fields {
+        let Some(localized) = row.get(json_key) else {
+            continue;
+        };
+        let Some(values) = localized.get("values").and_then(Value::as_object) else {
+            continue;
+        };
+        for (locale, value) in values {
+            let text = value.as_str().unwrap_or_default();
+            conn.execute(
+                "INSERT INTO catalog_localized_text (resource, record_key, field, locale, value)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(resource, record_key, field, locale) DO UPDATE SET
+                   value = excluded.value",
+                params![resource, record_key, storage_field, locale, text],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn import_gems(
+    conn: &Connection,
+    resource: &str,
+    rows: &[Value],
+    staging_v3: bool,
+) -> Result<i64, StorageError> {
     conn.execute("DELETE FROM gems WHERE resource = ?1", params![resource])?;
+    if staging_v3 {
+        clear_localized_resource(conn, resource)?;
+    }
     let mut stmt = conn.prepare(
         "INSERT INTO gems (
             resource, slug, gem_class, source_page, name, cut_level, raw_tags, source_url,
@@ -139,9 +201,10 @@ fn import_gems(conn: &Connection, resource: &str, rows: &[Value]) -> Result<i64,
         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
     )?;
     for row in rows {
+        let slug = str_field(row, "slug");
         stmt.execute(params![
             resource,
-            str_field(row, "slug"),
+            slug,
             str_field(row, "gem_class"),
             str_field(row, "source_page"),
             str_field(row, "name"),
@@ -157,12 +220,22 @@ fn import_gems(conn: &Connection, resource: &str, rows: &[Value]) -> Result<i64,
             str_field(row, "extra_reservation_text"),
             i64_field(row, "extra_reservation_spirit"),
         ])?;
+        if staging_v3 && !slug.is_empty() {
+            import_localized_fields(conn, resource, slug, row, &[("displayName", "name")])?;
+        }
     }
     Ok(rows.len() as i64)
 }
 
-fn import_item_bases(conn: &Connection, rows: &[Value]) -> Result<i64, StorageError> {
+fn import_item_bases(
+    conn: &Connection,
+    rows: &[Value],
+    staging_v3: bool,
+) -> Result<i64, StorageError> {
     conn.execute("DELETE FROM item_bases", [])?;
+    if staging_v3 {
+        clear_localized_resource(conn, "item_bases")?;
+    }
     let mut stmt = conn.prepare(
         "INSERT INTO item_bases (
             name, group_name, category, category_norm, category_root, category_slug,
@@ -174,6 +247,7 @@ fn import_item_bases(conn: &Connection, rows: &[Value]) -> Result<i64, StorageEr
     for row in rows {
         let category = str_field(row, "category");
         let attribute_category = str_field(row, "attribute_category");
+        let item_slug = str_field(row, "item_slug");
         stmt.execute(params![
             str_field(row, "name"),
             str_field(row, "group"),
@@ -189,16 +263,41 @@ fn import_item_bases(conn: &Connection, rows: &[Value]) -> Result<i64, StorageEr
             i64_field(row, "requirement_strength"),
             i64_field(row, "requirement_dexterity"),
             i64_field(row, "requirement_intelligence"),
-            str_field(row, "item_slug"),
+            item_slug,
             str_field(row, "source"),
         ])?;
+        if staging_v3 && !item_slug.is_empty() {
+            import_localized_fields(
+                conn,
+                "item_bases",
+                item_slug,
+                row,
+                &[
+                    ("displayName", "name"),
+                    ("groupName", "group"),
+                    ("categoryName", "category"),
+                ],
+            )?;
+        }
     }
     Ok(rows.len() as i64)
 }
 
-fn import_modifiers(conn: &Connection, rows: &[Value]) -> Result<i64, StorageError> {
+fn modifier_record_key(row: &Value) -> String {
+    format!(
+        "{}|{}|{}",
+        str_field(row, "mod_families"),
+        i64_field(row, "tier_number"),
+        str_field(row, "generation_type_id")
+    )
+}
+
+fn import_modifiers(conn: &Connection, rows: &[Value], staging_v3: bool) -> Result<i64, StorageError> {
     conn.execute("DELETE FROM modifier_families", [])?;
     conn.execute("DELETE FROM modifiers", [])?;
+    if staging_v3 {
+        clear_localized_resource(conn, "modifiers")?;
+    }
     let mut mod_stmt = conn.prepare(
         "INSERT INTO modifiers (
             group_name, category, category_norm, category_root, category_slug,
@@ -238,6 +337,22 @@ fn import_modifiers(conn: &Connection, rows: &[Value]) -> Result<i64, StorageErr
             if !family.is_empty() {
                 family_stmt.execute(params![modifier_id, family])?;
             }
+        }
+        if staging_v3 {
+            let record_key = modifier_record_key(row);
+            import_localized_fields(
+                conn,
+                "modifiers",
+                &record_key,
+                row,
+                &[
+                    ("displayName", "name"),
+                    ("modText", "mod_text"),
+                    ("groupName", "group"),
+                    ("categoryName", "category"),
+                    ("generationType", "generation_type"),
+                ],
+            )?;
         }
     }
     Ok(rows.len() as i64)

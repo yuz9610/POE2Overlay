@@ -3,8 +3,15 @@ use rusqlite::Connection;
 use crate::storage::error::StorageError;
 
 const SCHEMA_V2: i64 = 2;
+const SCHEMA_V3: i64 = 3;
 
 pub fn ensure_migrated(conn: &Connection) -> Result<(), StorageError> {
+    ensure_v2(conn)?;
+    ensure_v3(conn)?;
+    Ok(())
+}
+
+fn ensure_v2(conn: &Connection) -> Result<(), StorageError> {
     let version = current_version(conn);
     if version >= SCHEMA_V2 {
         return Ok(());
@@ -33,6 +40,33 @@ pub fn ensure_migrated(conn: &Connection) -> Result<(), StorageError> {
     }
 
     log::info!(target: "overlay-rust-catalog", "catalog.db migrated to schema v{SCHEMA_V2}");
+    Ok(())
+}
+
+fn ensure_v3(conn: &Connection) -> Result<(), StorageError> {
+    if current_version(conn) >= SCHEMA_V3 {
+        return Ok(());
+    }
+
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS catalog_localized_text (
+            resource TEXT NOT NULL,
+            record_key TEXT NOT NULL,
+            field TEXT NOT NULL,
+            locale TEXT NOT NULL,
+            value TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (resource, record_key, field, locale)
+        );
+        CREATE INDEX IF NOT EXISTS idx_catalog_localized_resource
+            ON catalog_localized_text (resource);",
+    )?;
+
+    conn.execute(
+        "INSERT OR REPLACE INTO schema_version (id, version) VALUES (1, ?1)",
+        [SCHEMA_V3],
+    )?;
+
+    log::info!(target: "overlay-rust-catalog", "catalog.db migrated to schema v{SCHEMA_V3}");
     Ok(())
 }
 

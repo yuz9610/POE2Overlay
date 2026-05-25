@@ -140,7 +140,37 @@ impl CatalogImportRunner {
     }
 
     pub fn is_running(&self) -> bool {
-        self.current_status().state == "running"
+        self.import_thread_active()
+    }
+
+    fn import_thread_active(&self) -> bool {
+        self.thread
+            .lock()
+            .ok()
+            .and_then(|guard| {
+                guard
+                    .as_ref()
+                    .map(|handle| !handle.is_finished())
+            })
+            .unwrap_or(false)
+    }
+
+    fn try_spawn_thread<F>(&self, job: F) -> Result<(), String>
+    where
+        F: FnOnce() + Send + 'static,
+    {
+        let mut guard = self
+            .thread
+            .lock()
+            .map_err(|_| "catalog import runner lock poisoned".to_string())?;
+        if guard
+            .as_ref()
+            .is_some_and(|handle| !handle.is_finished())
+        {
+            return Err("catalog import is already running".to_string());
+        }
+        *guard = Some(thread::spawn(job));
+        Ok(())
     }
 
     fn clear_finished_thread(&self) {
@@ -256,6 +286,168 @@ fn patch_import_report(
     }
     let text = serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?;
     fs::write(path, format!("{text}\n")).map_err(|error| error.to_string())
+}
+
+fn is_pending_db_reimport_phase(phase: &str) -> bool {
+    matches!(
+        phase,
+        "json-done" | "awaiting-db-reimport" | "db-reimport"
+    )
+}
+
+fn db_reimport_target(smoke: bool) -> (&'static str, Option<PathBuf>) {
+    if smoke {
+        (
+            "data/poe2db-test/catalog.db",
+            Some(ensure_pipeline_path(poe2db_test_catalog_db_path())),
+        )
+    } else {
+        ("data/catalog.db", None)
+    }
+}
+
+fn run_db_reimport_job(
+    app: AppHandle,
+    runner: Arc<CatalogImportRunner>,
+    import_dir: PathBuf,
+    smoke: bool,
+    mut prior: CatalogImportStatus,
+    domains: Vec<String>,
+) {
+    let (db_target_label, catalog_db_path) = db_reimport_target(smoke);
+    prior.state = "running".to_string();
+    prior.phase = "db-reimport".to_string();
+    prior.message = format!(
+        "Re-importing {db_target_label} from staging JSON (may take 1–2 minutes for large catalogs)"
+    );
+    prior.updated_at = now_timestamp();
+    prior.selected_domains = domains.clone();
+    prior.error_count = 0;
+    runner.set_status(prior.clone());
+    emit_status(&app, &prior);
+    let _ = write_import_status_file(&import_dir, &prior);
+
+    log::info!(
+        target: "catalog-dev-rust-import",
+        "starting db reimport target={db_target_label} domains={}",
+        domains.join(",")
+    );
+
+    let staging_dir = import_dir.join("staging-json");
+    match catalog_json_reimport::reimport_catalog_domains(
+        &domains,
+        Some(&staging_dir),
+        catalog_db_path.as_deref(),
+    ) {
+        Ok(summary) => {
+            let _ = patch_import_report(
+                &import_dir,
+                summary,
+                catalog_db_path.as_deref(),
+            );
+            let mut final_status = read_import_status_file(&import_dir).unwrap_or(prior);
+            final_status.state = "completed".to_string();
+            final_status.phase = "done".to_string();
+            final_status.message = format!("Catalog import finished → {db_target_label}");
+            final_status.updated_at = now_timestamp();
+            runner.set_status(final_status.clone());
+            emit_status(&app, &final_status);
+            let _ = write_import_status_file(&import_dir, &final_status);
+            log::info!(
+                target: "catalog-dev-rust-import",
+                "import finished state={} domains={}",
+                final_status.state,
+                domains.join(",")
+            );
+        }
+        Err(message) => {
+            log::error!(
+                target: "catalog-dev-rust-import",
+                "db reimport failed: {message}"
+            );
+            let mut failed = read_import_status_file(&import_dir).unwrap_or(prior);
+            failed.state = "failed".to_string();
+            failed.phase = "error".to_string();
+            failed.message = message;
+            failed.updated_at = now_timestamp();
+            failed.error_count = 1;
+            runner.set_status(failed.clone());
+            emit_status(&app, &failed);
+            let _ = write_import_status_file(&import_dir, &failed);
+        }
+    }
+}
+
+fn maybe_resume_pending_db_reimport(app: &AppHandle, runner: &Arc<CatalogImportRunner>) {
+    if runner.import_thread_active() {
+        return;
+    }
+
+    let import_dir = poe2db_import_dir();
+    let Some(status) = read_import_status_file(&import_dir) else {
+        return;
+    };
+    if status.state != "running" || !is_pending_db_reimport_phase(&status.phase) {
+        return;
+    }
+
+    let report_path = import_dir.join(IMPORT_REPORT_FILE);
+    let report: CatalogImportReport = match read_json_file(&report_path) {
+        Ok(report) => report,
+        Err(error) => {
+            log::warn!(
+                target: "catalog-dev-rust-import",
+                "orphan import status without report: {error}"
+            );
+            return;
+        }
+    };
+    if !report.db_reimport_pending {
+        return;
+    }
+
+    let staging_dir = import_dir.join("staging-json");
+    if !staging_dir.is_dir() {
+        log::warn!(
+            target: "catalog-dev-rust-import",
+            "orphan import status without staging-json"
+        );
+        return;
+    }
+
+    let domains = if status.selected_domains.is_empty() {
+        report.selected_domains.clone()
+    } else {
+        status.selected_domains.clone()
+    };
+    if domains.is_empty() {
+        return;
+    }
+
+    let smoke = report.smoke;
+    let prior = status;
+    let app_for_thread = app.clone();
+    let runner_for_thread = Arc::clone(runner);
+    if runner
+        .try_spawn_thread(move || {
+            run_db_reimport_job(
+                app_for_thread,
+                runner_for_thread,
+                import_dir,
+                smoke,
+                prior,
+                domains,
+            );
+        })
+        .is_err()
+    {
+        return;
+    }
+
+    log::info!(
+        target: "catalog-dev-rust-import",
+        "resumed pending catalog.db reimport"
+    );
 }
 
 fn run_import_job(
@@ -412,11 +604,6 @@ fn run_import_job(
         return;
     }
 
-    let catalog_db_path = if request.smoke {
-        Some(ensure_pipeline_path(poe2db_test_catalog_db_path()))
-    } else {
-        None
-    };
     let db_target_label = if request.smoke {
         "data/poe2db-test/catalog.db"
     } else {
@@ -428,7 +615,7 @@ fn run_import_job(
         mode: mode.to_string(),
         phase: "db-reimport".to_string(),
         message: format!(
-            "Re-importing {db_target_label} from staging JSON (legacy JSON unchanged)"
+            "Re-importing {db_target_label} from staging JSON (may take 1–2 minutes for large catalogs)"
         ),
         started_at: initial.started_at.clone(),
         updated_at: now_timestamp(),
@@ -445,52 +632,25 @@ fn run_import_job(
         confirm_warnings: request.confirm_warnings,
         force_import: request.force,
     };
-    runner.set_status(db_status.clone());
-    emit_status(&app, &db_status);
-    let _ = write_import_status_file(&import_dir, &db_status);
-
-    let staging_dir = import_dir.join("staging-json");
-    match catalog_json_reimport::reimport_catalog_domains(
-        &domains,
-        Some(&staging_dir),
-        catalog_db_path.as_deref(),
-    ) {
-        Ok(summary) => {
-            let _ = patch_import_report(
-                &import_dir,
-                summary,
-                catalog_db_path.as_deref(),
-            );
-            let mut final_status = read_import_status_file(&import_dir).unwrap_or(db_status);
-            final_status.state = "completed".to_string();
-            final_status.phase = "done".to_string();
-            final_status.message = format!("Catalog import finished → {db_target_label}");
-            final_status.updated_at = now_timestamp();
-            runner.set_status(final_status.clone());
-            emit_status(&app, &final_status);
-            let _ = write_import_status_file(&import_dir, &final_status);
-            log::info!(
-                target: "catalog-dev-rust-import",
-                "import finished state={} domains={}",
-                final_status.state,
-                domains.join(",")
-            );
-        }
-        Err(message) => {
-            fail(&runner, message.clone());
-            let failed = runner.current_status();
-            let _ = write_import_status_file(&import_dir, &failed);
-        }
-    }
+    run_db_reimport_job(
+        app,
+        runner,
+        import_dir,
+        request.smoke,
+        db_status,
+        domains,
+    );
 }
 
 #[tauri::command]
 pub fn get_catalog_import_status(
+    app: AppHandle,
     runner: State<'_, Arc<CatalogImportRunner>>,
 ) -> Result<CatalogImportStatus, String> {
     runner.clear_finished_thread();
+    maybe_resume_pending_db_reimport(&app, &runner);
     let import_dir = poe2db_import_dir();
-    if runner.is_running() {
+    if runner.import_thread_active() {
         return Ok(runner.current_status());
     }
 
@@ -521,7 +681,8 @@ pub fn start_catalog_import(
     request: StartCatalogImportRequest,
 ) -> Result<CatalogImportStatus, String> {
     runner.clear_finished_thread();
-    if runner.is_running() {
+    maybe_resume_pending_db_reimport(&app, &runner);
+    if runner.import_thread_active() {
         return Err("catalog import is already running".to_string());
     }
     if fetch_runner.is_running() {
@@ -538,7 +699,8 @@ pub fn start_catalog_import(
         .thread
         .lock()
         .map_err(|_| "catalog import runner lock poisoned".to_string())?
-        .is_some()
+        .as_ref()
+        .is_some_and(|handle| !handle.is_finished())
     {
         return Err("catalog import is already running".to_string());
     }
@@ -546,14 +708,9 @@ pub fn start_catalog_import(
     let runner_for_thread = Arc::clone(&runner);
     let app_for_thread = app.clone();
     let request_for_thread = request.clone();
-    let handle = thread::spawn(move || {
+    runner.try_spawn_thread(move || {
         run_import_job(app_for_thread, runner_for_thread, request_for_thread)
-    });
-
-    *runner
-        .thread
-        .lock()
-        .map_err(|_| "catalog import runner lock poisoned".to_string())? = Some(handle);
+    })?;
 
     let mode = if request.smoke { "smoke" } else { "full" };
     let domains = normalize_domains(request.domains.as_deref());

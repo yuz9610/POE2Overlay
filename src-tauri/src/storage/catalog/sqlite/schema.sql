@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS schema_version (
     version INTEGER NOT NULL
 );
 
-INSERT OR IGNORE INTO schema_version (id, version) VALUES (1, 2);
+INSERT OR IGNORE INTO schema_version (id, version) VALUES (1, 3);
 
 CREATE TABLE IF NOT EXISTS catalog_imports (
     resource TEXT PRIMARY KEY,
@@ -160,3 +160,17 @@ CREATE TABLE IF NOT EXISTS gem_reminders (
     skill_level INTEGER NOT NULL,
     message TEXT NOT NULL
 );
+
+-- ── Localized catalog text (import schemaVersion 3 staging) ─────────────────
+
+CREATE TABLE IF NOT EXISTS catalog_localized_text (
+    resource TEXT NOT NULL,
+    record_key TEXT NOT NULL,
+    field TEXT NOT NULL,
+    locale TEXT NOT NULL,
+    value TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (resource, record_key, field, locale)
+);
+
+CREATE INDEX IF NOT EXISTS idx_catalog_localized_resource
+    ON catalog_localized_text (resource);

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://poe2overlay.local/schemas/areasInfo.schema.json",
+  "title": "PoE2 Overlay areas info (per-locale)",
+  "description": "Overlay-authored hints and rewards keyed by catalog id. Locale is encoded in the filename (areasInfo_{locale}.json). Display names and Client.txt aliases live in catalog, not here.",
+  "type": "object",
+  "required": ["schemaVersion", "locale", "sections"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "locale": {
+      "type": "string",
+      "enum": ["zh-TW", "zh-CN", "en"],
+      "description": "Locale of hint/reward strings in this file; should match the filename suffix areasInfo_{locale}.json."
+    },
+    "sections": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/section" }
+    }
+  },
+  "$defs": {
+    "reward": {
+      "type": "object",
+      "required": ["id", "label", "text", "priority"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string" },
+        "text": { "type": "string" },
+        "priority": {
+          "type": "string",
+          "enum": ["", "Q", "M", "H", "O"]
+        },
+        "completionKey": { "type": "string" },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "town": {
+      "type": "object",
+      "required": ["id", "defaultHint"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable catalog id (poe2db slug when matched)."
+        },
+        "defaultHint": { "type": "string" }
+      }
+    },
+    "map": {
+      "type": "object",
+      "required": ["id", "order", "hint", "townHint", "rewards"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable catalog id; equals poe2db map page slug (e.g. The_Riverbank)."
+        },
+        "order": { "type": "integer", "minimum": 0 },
+        "hint": { "type": "string" },
+        "townHint": { "type": "string" },
+        "rewards": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reward" }
+        }
+      }
+    },
+    "section": {
+      "type": "object",
+      "required": ["id", "order", "town", "maps"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable section id; poe2db Act/Interlude slug (e.g. Act_1)."
+        },
+        "order": { "type": "integer", "minimum": 0 },
+        "town": { "$ref": "#/$defs/town" },
+        "maps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/map" }
+        }
+      }
+    }
+  }
+}

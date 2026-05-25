@@ -64,6 +64,9 @@ fn resource_path(resource: CatalogResource) -> Result<PathBuf, StorageError> {
 fn count_json_rows(resource: CatalogResource, path: &PathBuf) -> Result<i64, StorageError> {
     let raw = fs::read_to_string(path)?;
     let value: serde_json::Value = serde_json::from_str(raw.trim_start_matches('\u{feff}'))?;
+    if let Ok(rows) = parse_import_rows_for_count(&value, resource) {
+        return Ok(rows.len() as i64);
+    }
     Ok(match resource {
         CatalogResource::FlaskReminders | CatalogResource::GemReminders => value
             .get("reminders")
@@ -74,7 +77,40 @@ fn count_json_rows(resource: CatalogResource, path: &PathBuf) -> Result<i64, Sto
     })
 }
 
-fn staging_resource_path(staging_dir: &PathBuf, resource: CatalogResource) -> PathBuf {
+fn parse_import_rows_for_count(
+    document: &serde_json::Value,
+    resource: CatalogResource,
+) -> Result<&[serde_json::Value], StorageError> {
+    if let Some(rows) = document.as_array() {
+        return Ok(rows);
+    }
+    let obj = document.as_object().ok_or_else(|| StorageError::InvalidResource(format!(
+        "{}: expected JSON array or schemaVersion envelope",
+        resource.label()
+    )))?;
+    let version = obj
+        .get("schemaVersion")
+        .and_then(serde_json::Value::as_i64)
+        .unwrap_or(2);
+    if version >= 3 {
+        return obj
+            .get("rows")
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(|| {
+                StorageError::InvalidResource(format!(
+                    "{}: schemaVersion 3 document missing rows array",
+                    resource.label()
+                ))
+            })
+            .map(|rows| rows.as_slice());
+    }
+    Err(StorageError::InvalidResource(format!(
+        "{}: unsupported schemaVersion {version}",
+        resource.label()
+    )))
+}
+
+fn staging_resource_path(staging_dir: &Path, resource: CatalogResource) -> PathBuf {
     match resource {
         CatalogResource::SkillGems => staging_dir.join("skills/poe2_skill_gems_tw.json"),
         CatalogResource::SupportGems => staging_dir.join("skills/poe2_support_gems_tw.json"),

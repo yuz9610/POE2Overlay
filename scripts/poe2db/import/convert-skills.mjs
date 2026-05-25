@@ -1,16 +1,29 @@
 import fs from "node:fs";
 import path from "node:path";
 import { mapGemClassToResource, readJsonFile, writeJsonFile } from "../../poe2db_catalog_util.mjs";
-import { atomicWriteJson, localeValue } from "./import-util.mjs";
+import {
+  atomicWriteJson,
+  IMPORT_LOCALES,
+  localeValue,
+  prepareLocaleValuesForImport,
+  writeLocaleCatalogDocument,
+} from "./import-util.mjs";
 import { resolveSkillsOutputDir, SKILL_RESOURCE_FILES } from "./staging-paths.mjs";
 
-function convertSkillGem(gem) {
+function convertSkillGem(gem, { locales, force = false } = {}) {
+  gem.displayName = prepareLocaleValuesForImport(gem.displayName, {
+    fieldLabel: "skills.displayName",
+    recordId: gem.slug,
+    locales,
+    force,
+  });
   const zhTw = gem.rawByLocale?.["zh-TW"] ?? {};
   return {
     gem_class: zhTw.gem_class ?? "",
     source_page: zhTw.source_page ?? gem.slug ?? "",
     slug: gem.slug ?? "",
     name: localeValue(gem.displayName, "zh-TW") || zhTw.name || "",
+    displayName: gem.displayName,
     cut_level: zhTw.cut_level ?? 0,
     raw_tags: zhTw.raw_tags ?? "",
     source_url: gem.source?.sourceUrl ?? zhTw.source_url ?? "",
@@ -26,18 +39,30 @@ function convertSkillGem(gem) {
   };
 }
 
-function readLegacyGems(skillsDir, fileName) {
+function readLegacyGemsDocument(skillsDir, fileName) {
   const filePath = path.join(skillsDir, fileName);
   if (!fs.existsSync(filePath)) {
     return [];
   }
-  return readJsonFile(filePath);
+  const parsed = readJsonFile(filePath);
+  if (Array.isArray(parsed)) {
+    return parsed;
+  }
+  if (parsed && Array.isArray(parsed.rows)) {
+    return parsed.rows;
+  }
+  return [];
 }
 
-export function applySkillsImport(repoRoot, skills, { smoke = false, dbOnly = false, stagingRoot } = {}) {
+export function applySkillsImport(
+  repoRoot,
+  skills,
+  { smoke = false, dbOnly = false, stagingRoot, locales = IMPORT_LOCALES, force = false } = {},
+) {
   const skillsDir = resolveSkillsOutputDir(repoRoot, { dbOnly, stagingRoot });
   fs.mkdirSync(skillsDir, { recursive: true });
 
+  const convertOptions = { locales, force };
   const byResource = new Map();
   for (const gem of skills.gems ?? []) {
     const resource = gem.resource ?? mapGemClassToResource(gem.rawByLocale?.["zh-TW"]?.gem_class);
@@ -47,7 +72,7 @@ export function applySkillsImport(repoRoot, skills, { smoke = false, dbOnly = fa
     if (!byResource.has(resource)) {
       byResource.set(resource, []);
     }
-    byResource.get(resource).push(convertSkillGem(gem));
+    byResource.get(resource).push(convertSkillGem(gem, convertOptions));
   }
 
   const written = [];
@@ -62,13 +87,17 @@ export function applySkillsImport(repoRoot, skills, { smoke = false, dbOnly = fa
     let nextRows = converted;
 
     if (smoke && !dbOnly) {
-      const existing = readLegacyGems(skillsDir, fileName);
+      const existing = readLegacyGemsDocument(skillsDir, fileName);
       const slugs = new Set(converted.map((row) => row.slug));
       nextRows = [...existing.filter((row) => !slugs.has(row.slug)), ...converted];
       nextRows.sort((a, b) => String(a.slug ?? "").localeCompare(String(b.slug ?? "")));
+      atomicWriteJson(filePath, nextRows, writeJsonFile);
+    } else if (dbOnly) {
+      writeLocaleCatalogDocument(filePath, nextRows, writeJsonFile, { locales });
+    } else {
+      atomicWriteJson(filePath, nextRows, writeJsonFile);
     }
 
-    atomicWriteJson(filePath, nextRows, writeJsonFile);
     written.push({ resource, fileName, rowCount: nextRows.length, updated: converted.length });
   }
   return written;

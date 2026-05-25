@@ -6,6 +6,7 @@ mod build_data;
 mod build_draft;
 mod build_watcher;
 pub mod catalog_baseline_export;
+mod catalog_dev_browse;
 mod catalog_diff_runner;
 mod catalog_fetch_runner;
 mod catalog_import_runner;
@@ -335,6 +336,20 @@ fn import_build_json(raw_json: String) -> Result<ImportBuildResult, String> {
 #[tauri::command]
 fn pick_and_import_build_json() -> Result<Option<ImportBuildResult>, String> {
     build_draft::pick_and_import_build_json()
+}
+
+#[tauri::command]
+fn load_catalog_dev_browse_summary(
+    request: catalog_dev_browse::CatalogDevBrowseRequest,
+) -> Result<catalog_dev_browse::CatalogDevBrowseSummary, String> {
+    catalog_dev_browse::load_catalog_dev_browse_summary(request)
+}
+
+#[tauri::command]
+fn load_catalog_dev_browse_detail(
+    request: catalog_dev_browse::CatalogDevBrowseDetailRequest,
+) -> Result<catalog_dev_browse::CatalogDevBrowseDetail, String> {
+    catalog_dev_browse::load_catalog_dev_browse_detail(request)
 }
 
 #[tauri::command]
@@ -1130,7 +1145,8 @@ pub fn run_catalog_dev() {
         .manage(Arc::new(catalog_import_runner::CatalogImportRunner::new()))
         .invoke_handler(tauri::generate_handler![
             trace_app_log,
-            load_areas_catalog_summary,
+            load_catalog_dev_browse_summary,
+            load_catalog_dev_browse_detail,
             catalog_fetch_runner::get_catalog_fetch_status,
             catalog_fetch_runner::get_catalog_fetch_manifest,
             catalog_fetch_runner::list_poe2db_staging_domains,

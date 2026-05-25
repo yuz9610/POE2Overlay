@@ -20,6 +20,8 @@
     "export:catalog-baseline": "cargo run --manifest-path src-tauri/Cargo.toml --bin catalog_baseline_export",
     "diff:poe2db": "npm run export:catalog-baseline && node scripts/diff_poe2db_catalog.mjs",
     "diff:poe2db:smoke": "npm run export:catalog-baseline && node scripts/diff_poe2db_catalog.mjs --smoke --normalized-dir data/poe2db-test/normalized --output-dir data/poe2db-test/diff",
+    "migrate:areas:info": "node scripts/migrate_areas_info.mjs --locale zh-TW",
+    "normalize:areas:v1-names": "node scripts/normalize_areas_v1_catalog_names.mjs",
     "preview": "vite preview",
     "tauri": "node scripts/dev/tauri-cli.mjs"
   },

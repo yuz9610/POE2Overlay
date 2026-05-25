@@ -74,20 +74,28 @@ Review 只看兩件事：
 
 ---
 
-## Catalog 資料管線（2026-05-22 決策）
+## Catalog 資料管線（2026-05-22 初版；2026-05-24 改為 6 步 + `data/stage/`）
 
 ```text
-poe2db 抓取 (I029)  →  JSON（中間結果 / input）
-       → 清洗、校驗、schema diff
-       → 導入 catalog.db（執行期 SOT）
-       → Overlay / BD Manager 讀 DB
+1 抓取  data/stage/fetch/        poe2db → raw HTML / staging JSON
+2 清理  data/stage/clean/         normalized records + validation summary（不作 gate；只診斷）
+3 生成  data/stage/catalog-dev/   候選 catalog.db（不 replace runtime）
+4 對比  data/stage/diff/          候選 DB ↔ runtime data/catalog.db（DB-only diff）
+5 編輯  Catalog Dev UI            就地修候選 DB（I027-04；補譯、欄位修正）
+6 發布  data/stage/publish/       通過對比後 replace data/catalog.db；發布前自動備份至 data/stage/backup/
 
-Catalog Dev UI (I027，第三 exe，不發布)  →  直接瀏覽／編輯 catalog.db
+Catalog Dev UI (I027，第三 exe，不發布)  →  瀏覽（I027-03）／編輯（後續）／發布候選 DB
 Build JSON (data/build/)  →  仍為獨立檔案；不由 catalog 流水線覆寫
 settings / profile JSON  →  維持各模組直接讀寫
 ```
 
-- **JSON 角色**：抓取產物，供清洗與 import；**不是**執行期維護者手改的主文件（與現行「改 JSON 觸發 re-import」方向相反，實作 I027/I029 時須同步 [ARCHITECTURE.md](./ARCHITECTURE.md)、[CATALOG_SQLITE.md](./CATALOG_SQLITE.md)）。
+- **流水線命名（2026-05-24）**：抓取 → 清理 → 生成候選 DB → 對比 → 編輯 → 發布。所有中間產物統一在 `data/stage/<step>/`；舊 `data/poe2db-*/` 為 transitional path，待 task 拆分後遷移。
+- **生成（原 import）**：產出 `data/stage/catalog-dev/catalog.db`，**不**自動 replace runtime；強制模式以 fallback 補齊缺 locale（ad-hoc-012）。
+- **對比範圍**：只比候選 DB 與 runtime `data/catalog.db`（DB-only），不再對 normalized JSON；對比是發布唯一 gate。
+- **清理**：validation 仍計算錯誤／警告，但**只供診斷顯示**，不阻擋生成或發布。
+- **編輯**：在 Catalog Dev 內直接寫候選 DB（補譯 / 欄位修正）；操作寫 `data/stage/edit/edit-log.jsonl` 供審計。
+- **發布**：替換 `data/catalog.db` 前自動備份舊檔至 `data/stage/backup/catalog-{ISO}.db`；emit `catalog-published` 觸發 Overlay / BD 重讀；保留最近 N 份備份。
+- **JSON 角色**：抓取／清理產物，供生成 candidate DB 使用；**不是**執行期維護者手改的主文件（與現行「改 JSON 觸發 re-import」方向相反，實作 I027/I029 時須同步 [ARCHITECTURE.md](./ARCHITECTURE.md)、[CATALOG_SQLITE.md](./CATALOG_SQLITE.md)）。
 - **I013-01** 原 `check:data` 全資料夾 scope **維持 Deferred 且不 reopen**；catalog 驗證 **併入 I029**（I013 parent 保留 Deferred 紀錄）；build 用 `npm run check:build-schema`。
 
 ---
@@ -154,3 +162,4 @@ settings / profile JSON  →  維持各模組直接讀寫
 | 2026-05-22 | Sprint 4 收尾：I002 Done（I002-04/05）；I013-01 Deferred（`data/` 遷 DB）；見 [Sprint 4 SUMMARY](./sprints/Sprint%204/SUMMARY.md) |
 | 2026-05-22 | Brainstorm 新增 **I027** Catalog Dev UI（第三 exe、寫 DB）、**I029** poe2db→JSON→DB 流水線、**I030** 全鏈路多語言、**I031** Act／地圖計時（I031-01 定義）、**I032** AI build 入庫；JSON 為抓取 input；I032 發布=寫入 `data/build/` + BD Manager 列表 |
 | 2026-05-22 | **Step 2 review**：I031 定案（Act1=首次進 Act2 map；重訪 map 累計）；I013 catalog 併入 I029；I032 草稿 `.drafts/`；I027-01 含 dev `--target`（overlay／bd-manager／catalog-dev／all）；SPRINTS 新增 I027–I032 tasks |
+| 2026-05-24 | I029 Catalog 流水線改為 6 步：抓取 → 清理 → 生成候選 DB → 對比 → 編輯 → 發布；所有產物收歸 `data/stage/<step>/`；清理不作 gate、對比只比 DB、發布前自動備份。Sprint 7 描述、ARCHITECTURE.md、I029-04 / I027-03 task doc 同步；後續 task（生成/對比 DB-only、編輯、發布備份）待 sprint planning 拆分 |

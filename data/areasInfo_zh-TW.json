@@ -1,0 +1,2021 @@
+{
+  "schemaVersion": 2,
+  "locale": "zh-TW",
+  "sections": [
+    {
+      "id": "Act_1",
+      "order": 1,
+      "town": {
+        "id": "Clearfell_Encampment",
+        "defaultHint": ""
+      },
+      "maps": [
+        {
+          "id": "The_Riverbank",
+          "order": 1,
+          "hint": "順著河流越過小怪直接擊殺boss，攻击职业普攻更效率\n\n遠離入口打boss可以不受障礙物阻擋回城",
+          "townHint": "看看有没有33金币的魔符，如果有掉落传奇/金装可以考虑更新装备",
+          "rewards": [
+            {
+              "id": "reward-皆伐營地-倫利",
+              "label": "皆伐營地-倫利",
+              "text": "技能寶石 (lv1)",
+              "priority": "H"
+            }
+          ]
+        },
+        {
+          "id": "Clearfell",
+          "order": 2,
+          "hint": "路上多开蓝色以上箱子，拾取装备，击杀腐败兽群之后前往葛瑞爾林\n\n泥沼陋居可选，攻击类或者辅助宝石需求多的bd推荐打",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "蛻變石",
+              "priority": "H",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-神秘營地",
+              "label": "神秘營地",
+              "text": "技能寶石 (lv1)",
+              "priority": "H"
+            },
+            {
+              "id": "reward-腐敗獸群",
+              "label": "腐敗獸群",
+              "text": "10冰抗",
+              "priority": "M"
+            }
+          ]
+        },
+        {
+          "id": "Mud_Burrow",
+          "order": 3,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "增幅石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-吞噬者",
+              "label": "吞噬者",
+              "text": "技能寶石 (lv2)",
+              "priority": "H"
+            },
+            {
+              "id": "reward-皆伐營地-倫利",
+              "label": "皆伐營地-倫利",
+              "text": "輔助寶石 (lv1)",
+              "priority": "H"
+            }
+          ]
+        },
+        {
+          "id": "The_Grelwood",
+          "order": 4,
+          "hint": "找到小屋后先不打boss也许路上可以可以拿到更好的武器，尋找攝魂之樹（傳送點），赤谷，纏縛陰林的路上回頭打。打小屋之前可以重置來移除附近的小怪",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "蛻變石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-忘卻女巫",
+              "label": "忘卻女巫",
+              "text": "輔助寶石 (lv1)",
+              "priority": "H"
+            },
+            {
+              "id": "reward-荊棘懼獸",
+              "label": "荊棘懼獸",
+              "text": "技能寶石 (lv2)",
+              "priority": "O"
+            }
+          ]
+        },
+        {
+          "id": "The_Red_Vale",
+          "order": 5,
+          "hint": "三個方尖碑大多數情況為三角形分佈，攻击类bd翻找武器架找新的武器base，lv4換藥之後打boss，打完boss后回城",
+          "townHint": "對話倫利拿任務物品，傳送到葛瑞爾林，解除攝魂之樹之後，進入纏縛陰林",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "技能寶石 (lv2)",
+              "priority": "Q",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-鐵鏽之王",
+              "label": "鐵鏽之王",
+              "text": "技能寶石 (lv3)",
+              "priority": "Q"
+            },
+            {
+              "id": "reward-皆伐營地-倫利",
+              "label": "皆伐營地-倫利",
+              "text": "魔符尖刺",
+              "priority": "Q"
+            }
+          ]
+        },
+        {
+          "id": "The_Grim_Tangle",
+          "order": 6,
+          "hint": "回城對話烏娜，回纏縛陰林召喚再次對話烏娜，翻滾回記錄點之後可以不受障礙物阻擋。可以lv6使用lv3技能石之後再打德魯伊，完成地圖后前往不朽帝國之墓",
+          "townHint": "對話烏娜然後返回",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "技能寶石 (lv3)",
+              "priority": "H",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-腐敗的德魯伊",
+              "label": "腐敗的德魯伊",
+              "text": "輔助寶石 (lv1)",
+              "priority": "H"
+            }
+          ]
+        },
+        {
+          "id": "Cemetery_of_the_Eternals",
+          "order": 7,
+          "hint": "踩傳送點，先找戒指，進入男墓，再去打女墓，ctrl點擊重置之後再打男墓。打開紀念之門之後在記錄點重生跳過動畫，打boss的時候可以站在boss和墓碑中間的角落，不會被打到。打完boss之後不需要撿戒指直接回城",
+          "townHint": "傳送去獵場",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "富豪石",
+              "priority": "H",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-古老遺跡",
+              "label": "古老遺跡",
+              "text": "戒指",
+              "priority": "H"
+            }
+          ]
+        },
+        {
+          "id": "Tomb_of_the_Consort",
+          "order": 8,
+          "hint": "戰爭的寶庫先打完精英怪再開箱子，打完boss后從記錄點到門口，通過傳送陣重新開男墓",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "項鍊",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-戰爭的寶庫",
+              "label": "戰爭的寶庫",
+              "text": "輔助寶石 (lv1)",
+              "priority": "H"
+            }
+          ]
+        },
+        {
+          "id": "Mausoleum_of_the_Praetor",
+          "order": 9,
+          "hint": "踩傳送點，先去打女墓再回來打，打完boss后返回不朽帝國之墓",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "次級符文",
+              "priority": "H",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-被隱藏的錢財",
+              "label": "被隱藏的錢財",
+              "text": "輔助寶石 (lv1)",
+              "priority": "O"
+            }
+          ]
+        },
+        {
+          "id": "Hunting_Grounds",
+          "order": 10,
+          "hint": "貼邊找鴉鈴，樹靈祭祀，弗雷索恩和奧格姆農",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "崇高石",
+              "priority": "H",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-鴉鈴",
+              "label": "鴉鈴",
+              "text": "2 武器套裝天賦",
+              "priority": "M"
+            },
+            {
+              "id": "reward-樹靈祭祀",
+              "label": "樹靈祭祀",
+              "text": "輔助寶石",
+              "priority": "H"
+            },
+            {
+              "id": "reward-祭祀儀式",
+              "label": "祭祀儀式",
+              "text": "技能寶石 (lv4)",
+              "priority": "O"
+            }
+          ]
+        },
+        {
+          "id": "Freythorn",
+          "order": 11,
+          "hint": "打完第二個祭壇和第三個祭壇之後在記錄點重生降低怪物數量",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "輔助寶石 (lv1)",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-迷霧之王",
+              "label": "迷霧之王",
+              "text": "30精魂",
+              "priority": "M"
+            },
+            {
+              "id": "reward-迷霧之王",
+              "label": "迷霧之王",
+              "text": "精魂寶石 (lv4)",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Ogham_Farmlands",
+          "order": 12,
+          "hint": "去小屋拿烏娜的琴，然後進入奧格姆村",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "技能寶石 (lv4)",
+              "priority": "O",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-烏娜的小屋",
+              "label": "烏娜的小屋",
+              "text": "2 武器套裝天賦",
+              "priority": "M"
+            },
+            {
+              "id": "reward-麥田怪圈",
+              "label": "麥田怪圈",
+              "text": "技能寶石 (lv4)",
+              "priority": "O"
+            }
+          ]
+        },
+        {
+          "id": "Ogham_Village",
+          "order": 13,
+          "hint": "先去工作坊拿工具，回城提交工具和烏娜的琴；返回后擊殺boss，點擊把手，對話蕾堤絲后進入宅第壁壘",
+          "townHint": "對話倫利，選擇閃電符文，提交鍛造工具；對話烏娜拿天賦點；對話費恩拿藍玉護符，如果沒有lv10藥劑購買藥劑；返回奧格姆村",
+          "rewards": [
+            {
+              "id": "reward-皆伐營地-倫利",
+              "label": "皆伐營地-倫利",
+              "text": "閃電符文",
+              "priority": "Q"
+            },
+            {
+              "id": "reward-皆伐營地-烏娜",
+              "label": "皆伐營地-烏娜",
+              "text": "天賦點",
+              "priority": "Q"
+            },
+            {
+              "id": "reward-皆伐營地-費恩",
+              "label": "皆伐營地-費恩",
+              "text": "藍玉護符",
+              "priority": "Q"
+            },
+            {
+              "id": "reward-皆伐營地-蕾堤斯",
+              "label": "皆伐營地-蕾堤斯",
+              "text": "技能寶石 (lv5)",
+              "priority": "H"
+            },
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "巧匠石",
+              "priority": "H",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-倫利的工作坊",
+              "label": "倫利的工作坊",
+              "text": "鍛造工具",
+              "priority": "Q"
+            },
+            {
+              "id": "reward-鐵匠的箱子",
+              "label": "鐵匠的箱子",
+              "text": "空白符文",
+              "priority": "H"
+            },
+            {
+              "id": "reward-鐵匠的箱子",
+              "label": "鐵匠的箱子",
+              "text": "巧匠石",
+              "priority": "H"
+            }
+          ]
+        },
+        {
+          "id": "The_Manor_Ramparts",
+          "order": 14,
+          "hint": "前往奧格姆宅第，路上可以回城對話蕾緹絲拿技能寶石lv5",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "reward-皆伐營地-蕾緹絲",
+              "label": "皆伐營地-蕾緹絲",
+              "text": "技能寶石lv5",
+              "priority": ""
+            },
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "技能寶石 (lv5)",
+              "priority": "H",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-絞刑架",
+              "label": "絞刑架",
+              "text": "輔助寶石 (lv1)",
+              "priority": "O"
+            }
+          ]
+        },
+        {
+          "id": "Ogham_Manor",
+          "order": 15,
+          "hint": "存活儀式在第一層，最好14級換技能之後打終章boss",
+          "townHint": "對話黑衣幽魂前往第二章",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "點金石",
+              "priority": "H",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-存活儀式",
+              "label": "存活儀式",
+              "text": "20最大生命",
+              "priority": "M"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Act_2",
+      "order": 2,
+      "town": {
+        "id": "The_Ardura_Caravan",
+        "defaultHint": ""
+      },
+      "maps": [
+        {
+          "id": "Vastiri_Outskirts",
+          "order": 1,
+          "hint": "在路邊的營地有輔助寶石，boss地形可以直接撲殺跳上去，在最下面打boss不會有小怪上來，打完boss回城和札卡對話之後去車上",
+          "townHint": "對話斯克馬兩次，移動去哈拉妮關口，出現對話回城去莫頓挖石",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "崇高石",
+              "priority": "H",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-營地箱子",
+              "label": "營地箱子",
+              "text": "輔助寶石 (lv2)",
+              "priority": "H"
+            },
+            {
+              "id": "reward-札卡",
+              "label": "札卡",
+              "text": "技能寶石 (lv5)",
+              "priority": "Q"
+            }
+          ]
+        },
+        {
+          "id": "Mawdun_Quarry",
+          "order": 2,
+          "hint": "攻擊bd在這個區域多收集護甲片和磨刀石",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "精魂寶石 (lv5)",
+              "priority": "O",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-法里登戰爭密令第一個記錄點之後貼邊",
+              "label": "法里登戰爭密令第一個記錄點之後貼邊",
+              "text": "巧匠石",
+              "priority": "O"
+            }
+          ]
+        },
+        {
+          "id": "Mawdun_Mine",
+          "order": 3,
+          "hint": "打完boss后對話npc回城",
+          "townHint": "對話納囌后前往叛徒之路",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "輔助寶石 (lv2)",
+              "priority": "H",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Traitors_Passage",
+          "order": 4,
+          "hint": "前往哈拉妮關口，路上叛徒芭芭拉在填滿符咒的方向，可以選擇不打之後打lv28的升華。",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "巧匠石",
+              "priority": "O",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-叛徒芭芭拉",
+              "label": "叛徒芭芭拉",
+              "text": "巨靈之幣22",
+              "priority": "H"
+            },
+            {
+              "id": "reward-鳴鐘寶箱",
+              "label": "鳴鐘寶箱",
+              "text": "技能寶石 (lv6)",
+              "priority": "H"
+            }
+          ]
+        },
+        {
+          "id": "The_Halani_Gates",
+          "order": 5,
+          "hint": "召喚npc，開門之後就可以走，打boss的時候站在最右側角落可以避免很多傷害，打完boss下樓，順著風走，出現對話回城",
+          "townHint": "前往乳齒象惡地或者升華1",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "崇高石",
+              "priority": "H",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-前綫指揮營帳",
+              "label": "前綫指揮營帳",
+              "text": "近戰武器",
+              "priority": "O"
+            },
+            {
+              "id": "reward-阿杜拉車隊-札卡",
+              "label": "阿杜拉車隊-札卡",
+              "text": "技能寶石 (lv7)",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Mastodon_Badlands",
+          "order": 6,
+          "hint": "找到無光通道踩傳送點",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "富豪石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-骸骨神殿",
+              "label": "骸骨神殿",
+              "text": "輔助寶石 (lv2)",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Lightless_Passage",
+          "order": 7,
+          "hint": "",
+          "townHint": "",
+          "rewards": []
+        },
+        {
+          "id": "The_Bone_Pits",
+          "order": 8,
+          "hint": "",
+          "townHint": "前往凱斯城",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "崇高石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-地圖小屋",
+              "label": "地圖小屋",
+              "text": "太陽部落聖物",
+              "priority": "M"
+            },
+            {
+              "id": "reward-阿杜拉車隊札卡",
+              "label": "阿杜拉車隊札卡",
+              "text": "輔助寶石 (lv2)",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Keth",
+          "order": 9,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "寶石匠的稜鏡",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-廢棄神殿_入口在大型建築的地方",
+              "label": "廢棄神殿 入口在大型建築的地方",
+              "text": "項鏈",
+              "priority": ""
+            },
+            {
+              "id": "reward-異界干擾女王",
+              "label": "異界干擾女王",
+              "text": "2 武器套裝天賦",
+              "priority": "M"
+            },
+            {
+              "id": "reward-地圖小屋",
+              "label": "地圖小屋",
+              "text": "卡巴拉部落聖物",
+              "priority": "M"
+            }
+          ]
+        },
+        {
+          "id": "The_Lost_City",
+          "order": 10,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "點金石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-耀金墓兩圈正方形的地方",
+              "label": "耀金墓兩圈正方形的地方",
+              "text": "精魂寶石 (lv7)",
+              "priority": ""
+            },
+            {
+              "id": "reward-畫廊",
+              "label": "畫廊",
+              "text": "隨機珠寶",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Buried_Shrines",
+          "order": 11,
+          "hint": "打boss的時候站在boss和門中間，不會亂跑，打完先燒女神在拿掉落",
+          "townHint": "前往泰坦之谷",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "低階工匠石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-元素奉獻",
+              "label": "元素奉獻",
+              "text": "閃電抗性戒指",
+              "priority": ""
+            },
+            {
+              "id": "reward-阿杜拉車隊札卡",
+              "label": "阿杜拉車隊札卡",
+              "text": "輔助寶石 (lv2)",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Valley_of_the_Titans",
+          "order": 12,
+          "hint": "踩傳送點，踩泰坦石窟，踩三個遠古封印",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "傳奇物品",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-獎章",
+              "label": "獎章",
+              "text": "護符充能獲取",
+              "priority": "M"
+            }
+          ]
+        },
+        {
+          "id": "The_Titan_Grotto",
+          "order": 13,
+          "hint": "",
+          "townHint": "回城對話拿號角去叛徒之路吹響，然後去戴斯哈",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "機率碎片",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-泰坦之隕_躺倒的巨人",
+              "label": "泰坦之隕 躺倒的巨人",
+              "text": "低階鍛鉄符文",
+              "priority": ""
+            },
+            {
+              "id": "reward-阿杜拉車隊札卡",
+              "label": "阿杜拉車隊札卡",
+              "text": "輔助寶石 (lv2)",
+              "priority": ""
+            },
+            {
+              "id": "reward-阿杜拉車隊札卡",
+              "label": "阿杜拉車隊札卡",
+              "text": "瓦斯提裏里的戰角",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Deshar",
+          "order": 14,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "次級符文",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-遺書",
+              "label": "遺書",
+              "text": "2 武器套裝天賦",
+              "priority": ""
+            },
+            {
+              "id": "reward-遺忘之谷_三個突襲",
+              "label": "遺忘之谷 三個突襲",
+              "text": "巧匠石",
+              "priority": ""
+            },
+            {
+              "id": "reward-警惕的雙子",
+              "label": "警惕的雙子",
+              "text": "巨靈之幣28",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Path_of_Mourning",
+          "order": 15,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "reward-變換的花瓶",
+              "label": "變換的花瓶",
+              "text": "輔助寶石 (lv2)",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "The_Spires_of_Deshar",
+          "order": 16,
+          "hint": "打完 boss 之後回城",
+          "townHint": "前往無畏隊",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "寶石匠的稜鏡",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-卡洛翰的姐妹",
+              "label": "卡洛翰的姐妹",
+              "text": "10閃電抗",
+              "priority": "M"
+            },
+            {
+              "id": "reward-阿杜拉車隊-夏布林",
+              "label": "阿杜拉車隊-夏布林",
+              "text": "2 武器套裝天賦點",
+              "priority": "M"
+            }
+          ]
+        },
+        {
+          "id": "The_Dreadnought",
+          "order": 17,
+          "hint": "",
+          "townHint": "",
+          "rewards": []
+        },
+        {
+          "id": "Dreadnought_Vanguard",
+          "order": 18,
+          "hint": "打完boss對話npc撿掉落",
+          "townHint": "左上角對話黑袍人，出現任務提示后重新選擇角色，對話斯克馬去第三章",
+          "rewards": []
+        }
+      ]
+    },
+    {
+      "id": "Act_3",
+      "order": 3,
+      "town": {
+        "id": "Ziggurat_Encampment",
+        "defaultHint": ""
+      },
+      "maps": [
+        {
+          "id": "Sandswept_Marsh",
+          "order": 1,
+          "hint": "收集完前往高地神塔營地",
+          "townHint": "對話奧斯瓦德，前往叢林遺跡",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "輔助寶石 (lv3)",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-根淤",
+              "label": "根淤",
+              "text": "技能寶石 (lv9)",
+              "priority": ""
+            },
+            {
+              "id": "reward-歐洛克營火",
+              "label": "歐洛克營火",
+              "text": "低階工匠石",
+              "priority": ""
+            },
+            {
+              "id": "reward-吊樹",
+              "label": "吊樹",
+              "text": "戒指",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Jungle_Ruins",
+          "order": 2,
+          "hint": "收集完前往劇毒墓穴",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "點金石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-神威銀瓶",
+              "label": "神威銀瓶",
+              "text": "技能寶石 (lv9)",
+              "priority": ""
+            },
+            {
+              "id": "reward-神威銀瓶",
+              "label": "神威銀瓶",
+              "text": "2 武器套裝天賦",
+              "priority": ""
+            },
+            {
+              "id": "reward-動亂營地",
+              "label": "動亂營地",
+              "text": "手套",
+              "priority": ""
+            },
+            {
+              "id": "reward-叢林墓園",
+              "label": "叢林墓園",
+              "text": "腰帶",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "The_Venom_Crypts",
+          "order": 3,
+          "hint": "收集完前回城",
+          "townHint": "前往感染荒地",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "戒指",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-祭祀墓穴_單獨記錄點",
+              "label": "祭祀墓穴 單獨記錄點",
+              "text": "輔助寶石 (lv3)",
+              "priority": ""
+            },
+            {
+              "id": "reward-毒蛇藥劑_地圖中間",
+              "label": "毒蛇藥劑 地圖中間",
+              "text": "毒蛇藥劑",
+              "priority": ""
+            },
+            {
+              "id": "reward-高地神塔營地-瑟維",
+              "label": "高地神塔營地-瑟維",
+              "text": "眩暈門檻",
+              "priority": ""
+            },
+            {
+              "id": "reward-高地神塔營地-瑟維",
+              "label": "高地神塔營地-瑟維",
+              "text": "巧匠石",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Infested_Barrens",
+          "order": 4,
+          "hint": "踩龍蜥濕地傳送點后去阿札克泥沼",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "崇高石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-動亂營地",
+              "label": "動亂營地",
+              "text": "鞋子",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "The_Azak_Bog",
+          "order": 5,
+          "hint": "打完回城",
+          "townHint": "傳送龍蜥濕地",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "符文",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-女妖",
+              "label": "女妖",
+              "text": "解凍/暈眩護符",
+              "priority": ""
+            },
+            {
+              "id": "reward-高地神塔營地-瑟維",
+              "label": "高地神塔營地-瑟維",
+              "text": "解凍/暈眩護符",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Chimeral_Wetlands",
+          "order": 6,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "技能寶石 (lv9)",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-劇毒之花",
+              "label": "劇毒之花",
+              "text": "項鏈",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Jiquanis_Machinarium",
+          "order": 7,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "巧匠石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-遺忘的黑顎",
+              "label": "遺忘的黑顎",
+              "text": "10火焰抗",
+              "priority": "M"
+            }
+          ]
+        },
+        {
+          "id": "Jiquanis_Sanctum",
+          "order": 8,
+          "hint": "從兩邊走，完成一個之後回初始點換另外一邊，打完boss回城",
+          "townHint": "傳送感染荒地進入瑪特蘭水道",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "崇高石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "The_Matlan_Waterways",
+          "order": 9,
+          "hint": "",
+          "townHint": "淹沒之城門口對話艾瓦",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "精魂寶石 (lv10)",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-那瑞格的小屋",
+              "label": "那瑞格的小屋",
+              "text": "近戰武器",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "The_Drowned_City",
+          "order": 10,
+          "hint": "踩傳送點，踩污垢頂峰，先打熔岩寶石",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "輔助寶石 (lv3)",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "The_Molten_Vault",
+          "order": 11,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "傳奇物品",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Apex_of_Filth",
+          "order": 12,
+          "hint": "打完boss后記錄點傳送到門口通過傳送點去淹沒支城，出圖進入科佩克神殿",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "瓦爾寶珠",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Temple_of_Kopec",
+          "order": 13,
+          "hint": "打完boss召喚對話艾瓦，説到獻祭的時候回城",
+          "townHint": "進入傳送門前往奧札爾",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "精魂寶石 (lv11)",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-艷陽神聖主教",
+              "label": "艷陽神聖主教",
+              "text": "技能寶石 (lv11)",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Utzaal",
+          "order": 14,
+          "hint": "踩傳送點",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "隨機珠寶或者時迭珠寶",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-獻祭之心",
+              "label": "獻祭之心",
+              "text": "2 武器套裝天賦",
+              "priority": ""
+            },
+            {
+              "id": "reward-邪魔毒蛇納普阿茲",
+              "label": "邪魔毒蛇．納普阿茲",
+              "text": "輔助寶石 (lv3)",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Aggorat",
+          "order": 15,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "技能寶石 (lv11)",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "The_Black_Chambers",
+          "order": 16,
+          "hint": "",
+          "townHint": "對話多里亞尼，對話艾瓦，進入金司馬區",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "瓦爾寶珠",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Act_4",
+      "order": 4,
+      "town": {
+        "id": "Kingsmarch",
+        "defaultHint": "對話多里亞尼，對話艾瓦，拿到船隻特許證，去船上對話瑪寇魯前往凱吉灣"
+      },
+      "maps": [
+        {
+          "id": "Kedge_Bay",
+          "order": 1,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "崇高石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Journeys_End",
+          "order": 2,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "點金石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-眼盲巨獸",
+              "label": "眼盲巨獸",
+              "text": "2 天賦點數",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Isle_of_Kin",
+          "order": 3,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "寶石匠的稜鏡",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-外牆的化石",
+              "label": "外牆的化石",
+              "text": "低階工匠石",
+              "priority": ""
+            },
+            {
+              "id": "reward-獸欄",
+              "label": "獸欄",
+              "text": "輔助寶石 (lv4)",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Volcanic_Warrens",
+          "order": 4,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "輔助寶石 (lv4)",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-岩漿雙靈",
+              "label": "岩漿雙靈",
+              "text": "抗性戒指屬性等於後死的",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Whakapanu_Island",
+          "order": 5,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "巧匠石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Singing_Caverns",
+          "order": 6,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "護符",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-呼喚之蚌",
+              "label": "呼喚之蚌",
+              "text": "項鍊",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Abandoned_Prison",
+          "order": 7,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "崇高石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-正義女神",
+              "label": "正義女神",
+              "text": "提高血/藍回復速度",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Solitary_Confinement",
+          "order": 8,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "符文",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Shrike_Island",
+          "order": 9,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "輔助寶石 (lv4)",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Eye_of_Hinekora",
+          "order": 10,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "點金石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-圖騰",
+              "label": "圖騰",
+              "text": "5元素抗",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Halls_of_the_Dead",
+          "order": 11,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "隨機物品",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Arastas",
+          "order": 12,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "技能寶石 (lv12)",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-獎勵",
+              "label": "獎勵",
+              "text": "3 崇高石",
+              "priority": ""
+            },
+            {
+              "id": "reward-獎勵",
+              "label": "獎勵",
+              "text": "3 富豪石",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "The_Excavation",
+          "order": 13,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "項鍊",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Ngakanu",
+          "order": 14,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "高階工匠石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Heart_of_the_Tribe",
+          "order": 15,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "精魂寶石 (lv12)",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Interlude_Curse_of_Holten",
+      "order": 5,
+      "town": {
+        "id": "The_Refuge",
+        "defaultHint": ""
+      },
+      "maps": [
+        {
+          "id": "Scorched_Farmlands",
+          "order": 1,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "輔助寶石 (lv4)",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Stones_of_Serle",
+          "order": 2,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "崇高石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "The_Blackwood",
+          "order": 3,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "高階蛻變石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Holten",
+          "order": 4,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "高階符文",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-商人",
+              "label": "商人",
+              "text": "高階符文",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Wolvenhold",
+          "order": 5,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "高階增幅石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-2",
+              "label": "",
+              "text": "2 天賦點",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Holten_Estate",
+          "order": 6,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "巧匠石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Interlude_The_Stolen_Barya",
+      "order": 6,
+      "town": {
+        "id": "The_Khari_Bazaar",
+        "defaultHint": ""
+      },
+      "maps": [
+        {
+          "id": "The_Khari_Crossing",
+          "order": 1,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "寶石匠的稜鏡",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-熔岩神殿",
+              "label": "熔岩神殿",
+              "text": "5%最大生命",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Pools_of_Khatal",
+          "order": 2,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "點金石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Sel_Khari_Sanctuary_",
+          "order": 3,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "機會石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-巨靈幣",
+              "label": "巨靈幣",
+              "text": "項鍊",
+              "priority": ""
+            },
+            {
+              "id": "reward-巨靈幣",
+              "label": "巨靈幣",
+              "text": "戒指",
+              "priority": ""
+            },
+            {
+              "id": "reward-Elzarah",
+              "label": "Elzarah",
+              "text": "升華3",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "The_Galai_Gates",
+          "order": 4,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "高階增幅石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Qimah",
+          "order": 5,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "崇高石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-2",
+              "label": "",
+              "text": "元素抗",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Qimah_Reservoir",
+          "order": 6,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "高階蛻變石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-聖水",
+              "label": "聖水",
+              "text": "高階通貨",
+              "priority": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Interlude_Doryanis_Contingency",
+      "order": 7,
+      "town": {
+        "id": "The_Glade",
+        "defaultHint": ""
+      },
+      "maps": [
+        {
+          "id": "Ashen_Forest",
+          "order": 1,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "腰帶",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Kriar_Village",
+          "order": 2,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "高階符文",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-2",
+              "label": "",
+              "text": "40精髓",
+              "priority": ""
+            },
+            {
+              "id": "reward-3",
+              "label": "",
+              "text": "精魂技能寶石lv14",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Glacial_Tarn",
+          "order": 3,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "高階增幅石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Howling_Caves",
+          "order": 4,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "點金石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            },
+            {
+              "id": "reward-2",
+              "label": "",
+              "text": "2 天賦點",
+              "priority": ""
+            }
+          ]
+        },
+        {
+          "id": "Kriar_Peaks",
+          "order": 5,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "高階蛻變石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "Etched_Ravine",
+          "order": 6,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "崇高石",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "The_Cuachic_Vault",
+          "order": 7,
+          "hint": "",
+          "townHint": "",
+          "rewards": [
+            {
+              "id": "season",
+              "label": "赛季奖励",
+              "text": "瓦爾寶珠",
+              "priority": "",
+              "tags": [
+                "season"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

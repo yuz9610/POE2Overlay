@@ -24,7 +24,7 @@
 - 藥劑／技能寶石等級提醒
 - 多角色 profile 與進度持久化
 
-另有獨立 **PoE2 BD Manager**（第二 exe）：一般桌面視窗，瀏覽／編輯 build JSON；以及 **PoE2 Catalog Dev**（第三 exe）：**catalog 運營維護控制台**（瀏覽 `catalog.db`、觸發 poe2db pipeline fetch、檢視 staging 狀態；後續 I029-02～04 / I027-02 擴充 clean / import / 編輯）。三者 **共用同一 `data/` 目錄**。BD Manager IA 見 [sprints/Sprint 1/I002-01-bd-management-ia.md](./sprints/Sprint%201/I002-01-bd-management-ia.md)。
+另有獨立 **PoE2 BD Manager**（第二 exe）：一般桌面視窗，瀏覽／編輯 build JSON；以及 **PoE2 Catalog Dev**（第三 exe）：**catalog 運營維護控制台**（瀏覽 `catalog.db`、觸發 poe2db pipeline、檢視 `data/stage/` 各步產物；後續擴充 clean / generate / diff / edit / publish）。三者 **共用同一 `data/` 目錄**。BD Manager IA 見 [sprints/Sprint 1/I002-01-bd-management-ia.md](./sprints/Sprint%201/I002-01-bd-management-ia.md)。
 
 **全部在本機執行**，Rust 層無 HTTP／shell 呼叫。
 
@@ -57,9 +57,9 @@
 
 - **共用 `data/`**：各進程皆透過 `paths.rs` 解析同一目錄（exe 同級或 dev 時 `./data`）。
 - **共用 Rust library**：`poe2_area_overlay_lib` 提供 catalog、`list_build_files`、`load_build_info`、`save_build_info`（I002-04）等；BD Manager 與 Catalog Dev 註冊子集 IPC（含 catalog 查詢）。
-- **共用 catalog 讀取層**：Overlay、BD Manager、Catalog Dev 皆透過 `storage::read_areas_catalog()` / `bd_catalog::load_areas_catalog_summary()` 讀取 `catalog.db`；前端共用 `src/api/tauri.ts` 與 `src/types.ts` 型別。Catalog Dev 不複製 DB/schema 解析邏輯，只提供 dev UI shell。
+- **共用 catalog 讀取層**：Overlay、BD Manager 仍用 `storage::read_areas_catalog()` / `bd_catalog::load_areas_catalog_summary()`（legacy v1 areas 表）。**Catalog Dev**（I027-03）改讀 `catalog_dev_browse.rs`：`areasInfo_{locale}.json` + `catalog.db`（gems / item_bases / modifiers + `catalog_localized_text`）；前端共用 `src/api/tauri.ts` 與 `src/types.ts`。
 - **跨進程同步**：BD Manager 存檔後，Overlay 的 `build_watcher` 可 emit `build-changed`，使正在使用該檔的 profile 重載 build 與 area hints。BD Manager 進程在啟動時亦會啟動 `build_watcher`（僅用於 emit `build-files-changed` 供列表刷新與詳情 `diskUpdated` 偵測；不 emit `build-changed`）。
-- **Catalog Dev 維護控制台**：`src-catalog-dev/` 提供 areas 瀏覽與 **資料管理** 面板（Tab：抓取 / 清洗 / 對比 / 導入）；Rust `catalog_fetch_runner.rs` spawn `scripts/fetch_poe2db_catalog.ps1`（**pwsh 7+**）→ `data/poe2db-staging/`；`catalog_process_runner.rs` spawn `scripts/process_poe2db_catalog.mjs`（**node**）→ `data/poe2db-normalized/`；`catalog_diff_runner.rs` 匯出 baseline 後 spawn `scripts/diff_poe2db_catalog.mjs` → `data/poe2db-diff/`；`catalog_import_runner.rs` spawn `scripts/import_poe2db_catalog.mjs` → staging JSON + `catalog_json_reimport` → `catalog.db`（不寫 `data/` legacy JSON）。四步 fetch / process / diff / import **互斥**背景 job。Overlay / BD Manager **仍禁止** HTTP／shell。
+- **Catalog Dev 維護控制台**：`src-catalog-dev/` 提供 **四 domain 瀏覽**（areas / skills / item-bases / modifiers，locale 切換）與 **資料管理** 面板。新資料流程命名為 **抓取 → 清理 → 生成候選 catalog.db → DB 對比 → 編輯 → 發布**：所有中間產物放在 `data/stage/`；生成步只寫候選 DB，**不 replace** runtime `data/catalog.db`；對比只比較候選 DB 與既有 `data/catalog.db`，不直接比較 raw / cleaned JSON；清理結果只提供 report / diagnostics，**不作 gate**；候選 DB 可在 Catalog Dev 內編輯；發布才 replace `data/catalog.db`，且發布前自動備份舊 DB。現有 runner / IPC 名稱可逐步沿用或改名，但 UI 與文檔語意以這套流程為準。Overlay / BD Manager **仍禁止** HTTP／shell。
 - **前端分離**：Overlay 用 `index.html` + `src/`；BD Manager 用 `bd-manager.html` + `src-bd-manager/`；Catalog Dev 用 `catalog-dev.html` + `src-catalog-dev/`。三者共用 `src/api/tauri.ts`、`src/types.ts`。**勿**與 `useOverlayData.buildInfo` 共用編輯 state。
 
 ### 開發同啟
@@ -107,7 +107,7 @@ POE2Overlay/
 │   ├── types.ts               # 【共用】TS 型別
 │   └── …
 ├── src-bd-manager/            # 【BD Manager 前端】列表 + 詳情／編輯（useBuildList、BuildListView、useBuildEditor、BuildDetailView、BuildDetailForms）
-├── src-catalog-dev/           # 【Catalog Dev 前端】唯讀 catalog.db areas 瀏覽
+├── src-catalog-dev/           # 【Catalog Dev 前端】catalog.db 全 domain 瀏覽 + pipeline
 │
 ├── src-tauri/
 │   ├── Cargo.toml             # [[bin]] poe2-area-overlay + poe2-bd-manager + poe2-catalog-dev
@@ -274,11 +274,12 @@ flowchart LR
 | `pick_client_txt_path` | Overlay 設定：**瀏覽…** 原生選檔（`rfd`，`.txt`） |
 | `list_build_files` / `load_build_info` / `save_build_info` | BD 列表、讀取、寫回（`save_build_info` 主要供 BD Manager） |
 | `list_build_drafts` / `load_build_draft` / `save_build_draft` / `import_build_json` / `pick_and_import_build_json` | BD Manager：draft 列表／讀寫；**Import**（原生檔案選擇 → draft-1 校驗並寫入 `.drafts/` 後刪除來源檔；v2／v3 略過校驗 → `data/build/`） |
-| `load_areas_catalog_summary` / `load_gear_catalog` | BD Manager / Catalog Dev：areas 輔助；裝備槽位／底材／詞綴 catalog（Catalog Dev 目前註冊 areas summary + pipeline fetch） |
-| `start_catalog_fetch` / `stop_catalog_fetch` / `clear_poe2db_staging` / `get_catalog_fetch_status` / `get_catalog_fetch_manifest` / `get_catalog_fetch_run` / `get_catalog_fetch_events` / `list_poe2db_staging_domains` | **Catalog Dev only**：背景 thread 觸發 poe2db fetch（`start_catalog_fetch` 接受 `{ smoke, retryFailed?, domains?, locales? }`；`retryFailed` 只重試 `fetch-events.json` 中失敗項，累計數字寫入 `fetch-run.json`）；`stop_catalog_fetch` 終止 pwsh 子程序並寫 `cancelled`；`clear_poe2db_staging` 清空 `data/poe2db-staging/`（fetch 執行中拒絕）；讀 staging status / manifest / run / events；staging domain 列表含 `summaryLabel` / `localeCount` / `stats`；與 process 互斥 |
-| `start_catalog_process` / `clear_poe2db_normalized` / `get_catalog_process_status` / `get_catalog_validation_summary` / `list_poe2db_normalized_domains` | **Catalog Dev only**：背景 thread 觸發 staging 清洗／校驗（`start_catalog_process` 接受 `{ smoke, domains?, locales? }`，只覆寫勾選 domain）；`clear_poe2db_normalized` 清空 `data/poe2db-normalized/`（process 執行中拒絕）；讀 status / validation summary；normalized domain 列表；與 fetch / diff 互斥 |
-| `start_catalog_diff` / `clear_poe2db_diff` / `get_catalog_diff_status` / `get_catalog_diff_report` | **Catalog Dev only**：匯出 `catalog.db` baseline → `scripts/diff_poe2db_catalog.mjs`（`start_catalog_diff` 接受 `{ smoke, domains?, locales? }`）；`clear_poe2db_diff` 清空 `data/poe2db-diff/`（diff 執行中拒絕）；讀 `diff-report.json`；event `catalog-diff-status-changed`；與 fetch / process / import 互斥 |
-| `start_catalog_import` / `clear_poe2db_import` / `get_catalog_import_status` / `get_catalog_import_report` | **Catalog Dev only**：gate 檢查（`force: true` 可略過）→ `scripts/import_poe2db_catalog.mjs` 寫 staging JSON → Rust 更新 `catalog.db`（`{ smoke, confirmWarnings, force?, domains?, locales? }`；不修改 `data/` legacy JSON）；`clear_poe2db_import` **只**清空 `data/poe2db-import/`（不修改 `catalog.db`）；讀 `import-report.json`；event `catalog-import-status-changed`；與 fetch / process / diff 互斥 |
+| `load_catalog_dev_browse_summary` / `load_catalog_dev_browse_detail` | **Catalog Dev only**：讀 `areasInfo_{locale}.json` + `catalog.db`（I027-03；domains: areas/skills/item-bases/modifiers） |
+| `load_areas_catalog_summary` / `load_gear_catalog` | BD Manager（及 Overlay 輔助）：legacy areas / 裝備 catalog |
+| `start_catalog_fetch` / `stop_catalog_fetch` / `clear_poe2db_staging` / `get_catalog_fetch_status` / `get_catalog_fetch_manifest` / `get_catalog_fetch_run` / `get_catalog_fetch_events` / `list_poe2db_staging_domains` | **Catalog Dev only**：資料管理 **抓取**。背景 thread 觸發 poe2db fetch（`start_catalog_fetch` 接受 `{ smoke, retryFailed?, domains?, locales? }`；`retryFailed` 只重試 `fetch-events.json` 中失敗項，累計數字寫入 `fetch-run.json`）；產物歸檔到 `data/stage/fetch/`（舊名 `data/poe2db-staging/` 僅作 transitional path）；與其他 pipeline job 互斥 |
+| `start_catalog_process` / `clear_poe2db_normalized` / `get_catalog_process_status` / `get_catalog_validation_summary` / `list_poe2db_normalized_domains` | **Catalog Dev only**：資料管理 **清理**。讀抓取產物後輸出 cleaned records、manifest、validation summary 到 `data/stage/clean/`；清理 report 只供診斷與後續生成參考，**不作 gate**；與其他 pipeline job 互斥 |
+| `start_catalog_diff` / `clear_poe2db_diff` / `get_catalog_diff_status` / `get_catalog_diff_report` | **Catalog Dev only**：資料管理 **DB 對比**。只比較候選 DB（`data/stage/catalog-dev/catalog.db` 或 smoke 對應 DB）與既有 runtime `data/catalog.db`；輸出 `data/stage/diff/diff-report.json`；event `catalog-diff-status-changed`；與其他 pipeline job 互斥 |
+| `start_catalog_import` / `clear_poe2db_import` / `get_catalog_import_status` / `get_catalog_import_report` | **Catalog Dev only**：資料管理 **生成候選 DB / 發布** 的 transitional IPC。生成階段把 cleaned records 轉成 staging JSON 並寫入候選 DB（`data/stage/catalog-dev/catalog.db`），**不修改** runtime `data/catalog.db`；發布階段才 replace `data/catalog.db`，且先把舊 DB 備份到 `data/stage/backup/`；event `catalog-import-status-changed` 後續可改名為 publish/generate 狀態事件 |
 | `load_flask_reminders` / `load_gem_reminders` / `load_gem_data` | 靜態提醒與寶石資料 |
 | `get_equipment_recommendation` | 裝備底材／詞綴建議 |
 | `reload_area_hints` | 依 build 檔重載 area hints |
@@ -337,11 +338,13 @@ flowchart LR
 | `data/skills/*.json` | `gem_data.rs` | `SkillGems` / `SupportGems` / …（同上） |
 | `data/poe2_item_bases_tw.json` | `item_mod_data.rs` | `ItemBases`（同上） |
 | `data/poe2_modifiers_tw.json` | `item_mod_data.rs` | `Modifiers`（同上） |
-| `data/poe2db-staging/` | —（pipeline raw；I029-01） | — 非 runtime；`fetch_poe2db_catalog.ps1` 寫入 |
-| `data/poe2db-test/` | —（smoke test only；I029） | — 非 runtime；含 `staging/`、`normalized/`、`diff/`、`import/`、`catalog.db`（smoke 導入產物；不覆寫 runtime `catalog.db`） |
-| `data/poe2db-normalized/` | —（pipeline normalized；I029-02） | — 非 runtime；`process_poe2db_catalog.mjs` 寫入；I029-03 diff candidate |
-| `data/poe2db-diff/` | —（pipeline diff；I029-03） | — 非 runtime；baseline snapshot + `diff-report.json`；I029-04 import gate 輸入 |
-| `data/poe2db-import/` | —（pipeline import；I029-04） | — 非 runtime；`import-report.json` + `import-status.json` |
+| `data/stage/fetch/` | —（pipeline raw） | — 非 runtime；抓取產物、manifest、events |
+| `data/stage/clean/` | —（pipeline cleaned records） | — 非 runtime；清理後資料與 validation summary；清理本身不作 gate |
+| `data/stage/catalog-dev/catalog.db` | Catalog Dev 可讀寫候選 DB | — 非 runtime；生成的新 `catalog.db`，供對比與人工編輯；不自動 replace `data/catalog.db` |
+| `data/stage/diff/` | —（pipeline DB diff） | — 非 runtime；只保存候選 DB vs runtime DB 的 diff report |
+| `data/stage/publish/` | —（publish report） | — 非 runtime；發布狀態、發布報告與 replace 記錄 |
+| `data/stage/backup/` | —（publish backup） | — 非 runtime；發布前自動備份舊 `data/catalog.db` |
+| `data/poe2db-*` | —（legacy stage paths） | — transitional；新流程統一搬到 `data/stage/` |
 | `data/build/*.json` | `build_data.rs`、`area_hints.rs`（覆寫） | — 非 Catalog |
 | `data/settings.example.json` | 文件／範例 | — |
 | `data/settings.json` | `settings.rs` | —（gitignore） |
@@ -463,7 +466,7 @@ Idea、sprint、task 與驗收流程見 **[PROJECT_WORKFLOW.md](./PROJECT_WORKFL
 | 區域提示邏輯 | `area_hints.rs`、`data/areas.json` |
 | BD 卡片欄位（Overlay **只讀**） | `build_data.rs`、`BUILD_JSON.md`、`src/utils/buildSchema.ts`（載入 migrate、`gearPlansForStage`）、`src/cards/components/*` |
 | BD Manager UI（第二 exe） | `bd_manager_main.rs`、`run_bd_manager()`、`src-bd-manager/`、`tauri.bd-manager.conf.json` |
-| Catalog Dev UI（第三 exe） | `catalog_dev_main.rs`、`run_catalog_dev()`、`catalog_fetch_runner.rs`、`catalog_process_runner.rs`、`src-catalog-dev/`、`tauri.catalog-dev.conf.json`、`bd_catalog.rs` shared reader |
+| Catalog Dev UI（第三 exe） | `catalog_dev_main.rs`、`catalog_dev_browse.rs`、`run_catalog_dev()`、pipeline runners、`src-catalog-dev/` |
 | BD JSON 寫回 | `build_data.rs`（`save_build_info`）、`bd_catalog.rs`、`src-bd-manager/useBuildEditor.ts` |
 | 新 Tauri 命令 | `lib.rs` + `src/api/tauri.ts` + `types.ts` |
 | 新 UI 面板 | `CardStack.tsx`、`useCardStack.tsx` |

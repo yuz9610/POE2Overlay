@@ -175,6 +175,8 @@ function main() {
       smoke: options.smoke,
       dbOnly: true,
       stagingRoot,
+      locales,
+      force: options.force,
     };
 
     const candidate = loadCandidateNormalized(options.normalizedDir, { smoke: options.smoke });
@@ -243,10 +245,10 @@ function main() {
     writeJsonFile(path.join(options.outputDir, IMPORT_REPORT_FILE), report);
     writeImportStatus(options.outputDir, {
       state: "running",
-      phase: "json-done",
+      phase: "awaiting-db-reimport",
       message: options.smoke
-        ? "Staging JSON ready; re-importing data/poe2db-test/catalog.db"
-        : "Staging JSON ready; re-importing data/catalog.db",
+        ? "Staging JSON ready; waiting for data/poe2db-test/catalog.db re-import"
+        : "Staging JSON ready; waiting for data/catalog.db re-import",
       importGate,
       warningCount,
       errorCount: 0,

@@ -5,15 +5,38 @@ import {
   readJsonFile,
   writeJsonFile,
 } from "../../poe2db_catalog_util.mjs";
-import { atomicWriteJson, localeValue } from "./import-util.mjs";
+import {
+  atomicWriteJson,
+  IMPORT_LOCALES,
+  localeValue,
+  prepareLocaleValuesForImport,
+  writeLocaleCatalogDocument,
+} from "./import-util.mjs";
 import { resolveItemBasesOutputPath } from "./staging-paths.mjs";
 
-function convertItemBase(base) {
+function convertItemBase(base, { locales, force = false } = {}) {
+  const recordId = base.id ?? base.sourceIds?.poe2dbItemSlug ?? "?";
+  const localeOptions = { recordId, locales, force };
+  base.displayName = prepareLocaleValuesForImport(base.displayName, {
+    ...localeOptions,
+    fieldLabel: "item-bases.displayName",
+  });
+  base.groupName = prepareLocaleValuesForImport(base.groupName, {
+    ...localeOptions,
+    fieldLabel: "item-bases.groupName",
+  });
+  base.category = prepareLocaleValuesForImport(base.category, {
+    ...localeOptions,
+    fieldLabel: "item-bases.category",
+  });
   return {
     group: localeValue(base.groupName, "zh-TW"),
+    groupName: base.groupName,
     category: localeValue(base.category, "zh-TW"),
+    categoryName: base.category,
     category_slug: base.categorySlug ?? base.sourceIds?.poe2dbCategorySlug ?? "",
     name: localeValue(base.displayName, "zh-TW"),
+    displayName: base.displayName,
     requirement_level: base.requirements?.level ?? 0,
     requirement_strength: base.requirements?.strength ?? 0,
     requirement_dexterity: base.requirements?.dexterity ?? 0,
@@ -25,14 +48,31 @@ function convertItemBase(base) {
   };
 }
 
+function readLegacyItemBases(filePath) {
+  if (!fs.existsSync(filePath)) {
+    return [];
+  }
+  const parsed = readJsonFile(filePath);
+  if (Array.isArray(parsed)) {
+    return parsed;
+  }
+  if (parsed && Array.isArray(parsed.rows)) {
+    return parsed.rows;
+  }
+  return [];
+}
+
 export function applyItemBasesImport(
   repoRoot,
   itemBases,
-  { smoke = false, dbOnly = false, stagingRoot } = {},
+  { smoke = false, dbOnly = false, stagingRoot, locales = IMPORT_LOCALES, force = false } = {},
 ) {
   const filePath = resolveItemBasesOutputPath(repoRoot, { dbOnly, stagingRoot });
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const converted = (itemBases.bases ?? []).map(convertItemBase).filter((row) => row.item_slug);
+  const convertOptions = { locales, force };
+  const converted = (itemBases.bases ?? [])
+    .map((base) => convertItemBase(base, convertOptions))
+    .filter((row) => row.item_slug);
   let nextRows = converted;
 
   if (smoke && !dbOnly) {
@@ -41,7 +81,7 @@ export function applyItemBasesImport(
       categories.add(category);
     }
     const slugs = new Set(converted.map((row) => row.item_slug));
-    const existing = fs.existsSync(filePath) ? readJsonFile(filePath) : [];
+    const existing = readLegacyItemBases(filePath);
     nextRows = [
       ...existing.filter(
         (row) => !categories.has(row.category_slug) && !slugs.has(row.item_slug),
@@ -55,9 +95,13 @@ export function applyItemBasesImport(
       }
       return String(a.item_slug ?? "").localeCompare(String(b.item_slug ?? ""));
     });
+    atomicWriteJson(filePath, nextRows, writeJsonFile);
+  } else if (dbOnly) {
+    writeLocaleCatalogDocument(filePath, nextRows, writeJsonFile, { locales });
+  } else {
+    atomicWriteJson(filePath, nextRows, writeJsonFile);
   }
 
-  atomicWriteJson(filePath, nextRows, writeJsonFile);
   return {
     fileName: path.basename(filePath),
     rowCount: nextRows.length,

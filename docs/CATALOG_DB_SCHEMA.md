@@ -51,6 +51,7 @@ erDiagram
 | 區塊 | 表 | 來源 JSON |
 |------|-----|-----------|
 | Meta | `schema_version`, `catalog_imports` | — |
+| Localized (schema v3) | `catalog_localized_text` | poe2db generated staging schemaVersion 3 |
 | Areas | `area_sections` … `area_map_rewards` | `areas.json` |
 | Gems | `gems` | `data/skills/poe2_*_gems_tw.json`（4 檔） |
 | Item bases | `item_bases` | `poe2_item_bases_tw.json` |
@@ -68,9 +69,10 @@ erDiagram
 | 欄位 | 型別 | 說明 |
 |------|------|------|
 | `id` | `INTEGER PK CHECK (id = 1)` | 固定單列 |
-| `version` | `INTEGER NOT NULL` | 目前 `2` |
+| `version` | `INTEGER NOT NULL` | 目前 **`3`**（v3 新增 `catalog_localized_text`） |
 
-v1 → v2：Rust [`migrate.rs`](../src-tauri/src/storage/catalog/sqlite/migrate.rs) 刪除舊表 `catalog_documents`、更新版本列。
+v1 → v2：Rust [`migrate.rs`](../src-tauri/src/storage/catalog/sqlite/migrate.rs) 刪除舊表 `catalog_documents`、更新版本列。  
+v2 → v3：新增 `catalog_localized_text`（poe2db generated **schemaVersion 3** staging 全語系）。
 
 ### `catalog_imports`
 
@@ -259,6 +261,20 @@ v1 → v2：Rust [`migrate.rs`](../src-tauri/src/storage/catalog/sqlite/migrate.
 | `message` | `TEXT NOT NULL` | 橫幅提示文字 |
 
 讀取：`load_flask_reminders` / `load_gem_reminders` → `read_catalog_json` → 自表重建 `{ source, reminders }` 再反序列化。
+
+### `catalog_localized_text`（schema v3）
+
+poe2db generated **schemaVersion 3** staging 寫入；runtime loader 仍讀 v2 繁中欄位，I030-04 將消費此表。
+
+| 欄位 | 型別 | 說明 |
+|------|------|------|
+| `resource` | `TEXT NOT NULL` | 如 `skill_gems`、`item_bases`、`modifiers` |
+| `record_key` | `TEXT NOT NULL` | slug / `item_slug` / modifier row key |
+| `field` | `TEXT NOT NULL` | 邏輯欄位名（`name`、`mod_text`、`group`…） |
+| `locale` | `TEXT NOT NULL` | `zh-TW` / `zh-CN` / `en` |
+| `value` | `TEXT NOT NULL` | 該語系顯示字串 |
+
+PK：`(resource, record_key, field, locale)`。
 
 ---
 

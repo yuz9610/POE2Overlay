@@ -109,6 +109,22 @@ Non-goals：
 - 根因：刪 DB 後 parallel lazy import 留下不完整 `catalog.db`（`gems` 為 0），開 build 詳情時 catalog IPC 長時間阻塞
 - 修復：`catalog_import_lock.rs` 串行 import、`busy_timeout(60s)`、BD Manager 詳情 loading 提示
 
+**Accept 後 hotfix（強制導入卡 running；ad-hoc-012）：**
+
+- 根因 1：勾選強制導入時，validation/diff gate 雖略過，但 convert 階段 `requireAllLocaleValues` 仍會在缺 locale 時拋錯（ad-hoc-011 引入）。
+- 根因 2：`is_running()` 以 `state == "running"` 判斷，Node 寫完 staging JSON（`phase: json-done`）後若 app 重啟，db reimport 不會接續，UI 永久停在 running。
+- 根因 3：清理（清洗）tab 沒有清空按鈕，後端 `clear_poe2db_normalized` 早就存在。
+- 修復（ad-hoc-012）：
+  - `import-util.mjs` 新增 `prepareLocaleValuesForImport`，強制模式用 `sourceLocale → zh-TW → 任一` fallback 補齊；三支 convert 接 `force` 參數。
+  - `catalog_import_runner.rs` `is_running` 改看 thread；`maybe_resume_pending_db_reimport` 在 `get_catalog_import_status` / `start_catalog_import` 偵測 orphan running 並自動續跑；新階段 `awaiting-db-reimport`。
+  - `catalog_json_reimport` CLI 加 `--staging-dir` / `--catalog-db`。
+  - 清理 tab 加「清空 normalized」按鈕。
+- 詳見 [ad-hoc-012](./ad-hoc-012-force-import-and-resume.md)。
+
+**Pipeline 命名後續：**
+
+- 2026-05-24 決策將 I029 流水線改為 6 步：抓取 → 清理 → 生成候選 DB → 對比 → 編輯 → 發布；產物統一 `data/stage/<step>/`。本 task 已 Accept，相關後續工作（生成寫 stage candidate DB、對比改 DB-only、編輯 IPC、發布備份）由後續 task 拆分；本 doc 僅作為舊命名的歷史紀錄。
+
 **驗證命令：**
 
 - `npm.cmd run check:encoding` — OK

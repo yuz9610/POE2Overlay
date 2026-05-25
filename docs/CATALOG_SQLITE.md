@@ -49,9 +49,22 @@ cargo clippy -- -D warnings
 npm.cmd run tauri -- dev
 ```
 
-### poe2db 匯入前 diff（I029-03）
+### poe2db stage pipeline
 
-Catalog Dev pipeline 在導入前可對比 **baseline `catalog.db`** 與 **candidate `data/poe2db-normalized/`**，產出 `data/poe2db-diff/diff-report.json`。`importGate: passed` 表示無 blocking errors；warnings 需人工確認後才進 I029-04 導入。命令：
+Catalog Dev pipeline 的新命名是 **抓取 → 清理 → 生成候選 catalog.db → DB 對比 → 編輯 → 發布**。所有步驟產物統一放在 `data/stage/`：
+
+| Step | 產物 | Gate |
+|------|------|------|
+| 抓取 | `data/stage/fetch/` raw artifacts、manifest、events | 抓取失敗只影響後續可生成範圍 |
+| 清理 | `data/stage/clean/` cleaned records、validation summary | **不作 gate**；只作診斷與人工修正參考 |
+| 生成 | `data/stage/catalog-dev/catalog.db` 候選 DB | 不 replace runtime DB |
+| 對比 | `data/stage/diff/diff-report.json` | 只比較候選 DB 與 `data/catalog.db` |
+| 編輯 | Catalog Dev 直接編輯候選 DB | 編輯後可重新對比 |
+| 發布 | `data/stage/publish/` report；`data/stage/backup/` backup | 發布前自動備份，再 replace `data/catalog.db` |
+
+對比範圍只看 DB：baseline 是目前 runtime **`data/catalog.db`**，candidate 是 **`data/stage/catalog-dev/catalog.db`**（smoke 可使用獨立 stage DB）。raw / cleaned JSON 不直接參與 diff gate。
+
+舊 I029 命令仍可作 transitional helper：
 
 ```pwsh
 npm.cmd run export:catalog-baseline
@@ -59,9 +72,9 @@ npm.cmd run diff:poe2db
 npm.cmd run diff:poe2db:smoke
 ```
 
-Import 僅透過 Catalog Dev **資料管理 → 導入** Tab（無 npm CLI）。
+發布僅透過 Catalog Dev **資料管理 → 發布**（或 transitional 導入 tab）觸發；不得由清理步直接更新 runtime DB。
 
-Contract 見 [CATALOG_LOCALE_SCHEMA.md § Diff contract](./CATALOG_LOCALE_SCHEMA.md#poe2db-diff-contract-i029-03) 與 [Import contract](./CATALOG_LOCALE_SCHEMA.md#poe2db-import-contract-i029-04)。
+Contract 見 [CATALOG_LOCALE_SCHEMA.md § Diff contract](./CATALOG_LOCALE_SCHEMA.md#poe2db-diff-contract-i029-03) 與 [Publish contract](./CATALOG_LOCALE_SCHEMA.md#poe2db-publish-contract-i029-04-successor)。
 
 - 區域提示、赛季奖励（`areas.json`）、提醒、BD Skills 卡片、Equipment 推薦與 JSON 來源一致。
 - 修改 `areas.json` 後，overlay 日誌監聽迴圈會偵測 **areas.json mtime** 變更 → re-import `catalog.db` → 若已在某區域會重發 `area-changed`（無須重啟）。若未自動更新，可刪除 `data/catalog.db` 後重啟。

@@ -304,14 +304,60 @@ export interface AreasCatalogSummary {
 
 export type CatalogFetchDomainId = "areas" | "skills" | "item-bases" | "modifiers";
 
+export type CatalogLocaleId = "zh-TW" | "zh-CN" | "en";
+
+export type CatalogDevBrowseDomainId = CatalogFetchDomainId;
+
+export interface CatalogDevBrowseRequest {
+  domain: CatalogDevBrowseDomainId;
+  locale: CatalogLocaleId;
+}
+
+export interface CatalogDevBrowseEntry {
+  id: string;
+  displayName: string;
+  sectionId?: string;
+  sectionLabel?: string;
+  subtitle?: string;
+  order: number;
+  isTown: boolean;
+  pending: boolean;
+}
+
+export interface CatalogDevBrowseSummary {
+  domain: CatalogDevBrowseDomainId;
+  locale: CatalogLocaleId;
+  entries: CatalogDevBrowseEntry[];
+}
+
+export interface CatalogDevBrowseDetailRequest {
+  domain: CatalogDevBrowseDomainId;
+  locale: CatalogLocaleId;
+  entryId: string;
+  sectionId?: string;
+}
+
+export interface CatalogDevBrowseField {
+  key: string;
+  label: string;
+  value: string;
+}
+
+export interface CatalogDevBrowseDetail {
+  domain: CatalogDevBrowseDomainId;
+  locale: CatalogLocaleId;
+  entryId: string;
+  displayName: string;
+  fields: CatalogDevBrowseField[];
+  localized: Record<string, Record<string, string>>;
+}
+
 export interface StartCatalogFetchRequest {
   smoke: boolean;
   retryFailed?: boolean;
   domains?: CatalogFetchDomainId[];
   locales?: CatalogLocaleId[];
 }
-
-export type CatalogLocaleId = "zh-TW" | "zh-CN" | "en";
 
 export interface CatalogFetchStatus {
   state: string;
