@@ -52,6 +52,7 @@
 2. 最後一行 co-author trailer（無 email）：
    - Cursor → `Co-authored-by: CursorAgent`
    - Codex → `Co-authored-by: CodexAgent`
+   - Claude / Claude Code → `Co-authored-by: ClaudeAgent`
 3. Windows：用 `git commit -F` 寫入 UTF-8 無 BOM message 檔；勿依賴 Shell 自動注入含 `<email>` 的 trailer。見 PROJECT_WORKFLOW § Windows / Cursor agent 建議 commit 方式。
 
 若使用的 AI 工具不會讀取 repo 文件，請手動複製下方對應 prompt。

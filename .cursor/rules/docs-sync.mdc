@@ -20,7 +20,7 @@ Docs ownership / target architecture: [`docs/README.md` § 目標信息架構](d
 | Build JSON AI workflow or prompt template | **CREATE_BUILD.md**; **BUILD_JSON.md** if schema changes |
 | New Rust module or major frontend folder | **ARCHITECTURE.md** directory / module tables |
 | Dev workflow (scripts, npm/cargo commands) | **ARCHITECTURE.md**, **README.md**, **PROJECT_WORKFLOW.md**, **AGENTS.md** if agent-facing |
-| Task / sprint / commit workflow | **先 PROJECT_WORKFLOW.md**；再 **AI_AGENT_PROMPTS.md** 開頭、**AGENTS.md**、**AI_AGENT_SETUP.md**、**workflow.mdc**；**SPRINTS.md**、**sprints/README.md**（SUMMARY 模板）、task docs |
+| Task / sprint / commit workflow | **先 PROJECT_WORKFLOW.md**；再 **AI_AGENT_PROMPTS.md** 開頭、**AGENTS.md**、**CLAUDE.md**、**AI_AGENT_SETUP.md**、**workflow.mdc**；**SPRINTS.md**、**sprints/README.md**（SUMMARY 模板）、task docs |
 | Encoding / tooling policy | **ENCODING.md**, `.cursor/rules/encoding.mdc` |
 | New doc file under `docs/` | **docs/README.md** index / target architecture; new file starts with `文檔目的` / `不負責` |
 | Docs information architecture / SOT ownership | **先 docs/README.md § 目標信息架構**；再 **AGENTS.md**、`.cursor/rules/architecture.mdc`、this file if agent-facing |

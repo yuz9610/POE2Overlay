@@ -1,7 +1,8 @@
 # AI Agent 指南
 
 > **人類開發者**請改讀 [docs/README.md](docs/README.md) → [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。本頁供 Codex / Cursor 等工具自動載入。  
-> **Workflow 人類速查**（短命令、跳過確認、恢復 session）：[docs/AI_AGENT_SETUP.md](docs/AI_AGENT_SETUP.md)。
+> **Workflow 人類速查**（短命令、跳過確認、恢復 session）：[docs/AI_AGENT_SETUP.md](docs/AI_AGENT_SETUP.md)。  
+> **Claude / Claude Code 入口**：根目錄 [CLAUDE.md](CLAUDE.md)（co-author: `ClaudeAgent`）。
 
 本 repo 的 **文檔目標架構** 在 [`docs/README.md`](docs/README.md#目標信息架構)；**技術總覽** 在 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。開始改碼前請先讀對應文件；本頁為精簡入口，不承載長篇規則。
 
@@ -55,7 +56,7 @@ Tauri 2 桌面：**PoE2 Area Overlay**（Rust 讀 `Client.txt` → 區域／BD �
 2. **跳過確認** — 僅當使用者**同一則訊息**明確說 `跳过确认` / `跳過確認` / `skip confirmation` / `直接执行` / `直接修改` 等；`快点做`、`In progress` **不算**。
 3. **`執行 task` = 兩階段** — 第一次只出 execution plan；確認後才實作；**Step 4 不 commit**。
 4. **`驗收 task` = 先 review** — 第一次只给 Accept / Needs changes / Blocked；agent **自行读** `logs/*.log` 对照 task doc；人类确认 Accept 后才标 Done、downgrade log、commit。
-5. **改 workflow 規則** — 先改 `PROJECT_WORKFLOW.md`，再同步 `AI_AGENT_PROMPTS.md` 開頭、`AI_AGENT_SETUP.md`、本檔、`.cursor/rules/workflow.mdc`。
+5. **改 workflow 規則** — 先改 `PROJECT_WORKFLOW.md`，再同步 `AI_AGENT_PROMPTS.md` 開頭、`AI_AGENT_SETUP.md`、本檔（`AGENTS.md`）、`CLAUDE.md`、`.cursor/rules/workflow.mdc`。
 
 | 短命令 | 第一次回覆 |
 |--------|------------|

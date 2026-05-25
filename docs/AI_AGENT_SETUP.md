@@ -59,6 +59,7 @@ $env:POE2OVERLAY_LOG='debug'   # 需要更细 log 时
 | 入口 | 讀者／工具 | 用途 |
 |------|------------|------|
 | [AGENTS.md](../AGENTS.md) | Codex、其他支援 `AGENTS.md` 的工具 | 自動載入的 agent 精簡入口 |
+| [CLAUDE.md](../CLAUDE.md) | Claude / Claude Code | 自動載入的 agent 精簡入口（co-author: `ClaudeAgent`） |
 | [.cursor/rules/](../.cursor/rules/) | Cursor | Cursor 自動注入規則 |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | 人類開發者、AI agent | 技術單一真相來源：架構、IPC、資料流、常見修改入口 |
 | [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) | 人類維護者、AI agent | idea、task、sprint、commit 與驗收流程 |
@@ -83,7 +84,7 @@ $env:POE2OVERLAY_LOG='debug'   # 需要更细 log 时
 
 本專案採用「**workflow 規則以 PROJECT_WORKFLOW 為單一真相；入口只放 ≤5 條硬規則與連結**」。
 
-1. **Workflow gate、狀態轉移、commit** — 先改 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)，再同步 [AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md) 開頭、[AGENTS.md](../AGENTS.md)、[workflow.mdc](../.cursor/rules/workflow.mdc)、本檔「人類速查」。
+1. **Workflow gate、狀態轉移、commit** — 先改 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)，再同步 [AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md) 開頭、[AGENTS.md](../AGENTS.md)、[CLAUDE.md](../CLAUDE.md)、[workflow.mdc](../.cursor/rules/workflow.mdc)、本檔「人類速查」。
 2. **架構、IPC、編碼** — 以 [ARCHITECTURE.md](./ARCHITECTURE.md) / [ENCODING.md](./ENCODING.md) 為準；`AGENTS.md` 與 `.mdc` 只摘要。
 3. 勿在 `AGENTS.md` 或 `.mdc` 單獨新增與 PROJECT_WORKFLOW 矛盾的長篇規則。
 4. Sprint 收尾 handoff 只引用 [SPRINTS.md](./SPRINTS.md) Task List 中存在的 task ID；見 [sprints/README.md § Handoff](./sprints/README.md#handoff與-task-list)。
@@ -179,6 +180,7 @@ Sprint summary：
 | 編碼、換行、PowerShell、工具政策 | `docs/ENCODING.md`；同步 `.cursor/rules/encoding.mdc`；若是硬規則也同步 `AGENTS.md` |
 | 新功能或行為變更要同步哪些文檔 | `docs/ARCHITECTURE.md` 的「文檔同步」；同步 `.cursor/rules/docs-sync.mdc`；必要時同步 `AGENTS.md` |
 | Codex / 通用 agent 啟動時必須知道的短規則 | `AGENTS.md` |
+| Claude / Claude Code 啟動時必須知道的短規則 | `CLAUDE.md` |
 | Cursor 專用提示或 Cursor 自動規則 | `.cursor/rules/*.mdc` |
 | 新增人類閱讀的 docs 文件 | 新增 `docs/*.md`，並更新 `docs/README.md` 索引 |
 | 新增 AI prompt、資料生成流程 | 對應流程文件，例如 `CREATE_BUILD.md`；必要時在 `AGENTS.md` 或 Cursor rules 加摘要 |
@@ -243,8 +245,8 @@ npm.cmd run check:encoding
 
 ## 避免的做法
 
-- 不要只改 `AGENTS.md`，卻讓 Cursor rules 保留舊規則。
-- 不要只改 `.cursor/rules/`，卻讓 Codex 看不到同樣重要的硬規則。
+- 不要只改 `AGENTS.md`，卻讓 `CLAUDE.md` 或 Cursor rules 保留舊規則。
+- 不要只改 `.cursor/rules/`，卻讓 Codex / Claude 看不到同樣重要的硬規則。
 - 不要把長篇架構說明複製到多個 agent 入口；請放在 docs，再用摘要連結。
 - 不要新增 docs 後忘記更新 `docs/README.md`。
 - 不要讓 IPC、資料 schema、使用者操作說明只存在於 agent 規則裡。

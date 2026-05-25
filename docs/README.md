@@ -93,7 +93,7 @@
 
 這份文件是參考材料，不是本 repo 日常開發必讀；若只是在 POE2Overlay 內改功能，通常讀 ARCHITECTURE / PROJECT_WORKFLOW 即可。
 
-想了解本專案的 Codex / Cursor agent 規則入口、如何新增或修改：
+想了解本專案的 Codex / Claude / Cursor agent 規則入口、如何新增或修改：
 
 → **[AI_AGENT_SETUP.md](./AI_AGENT_SETUP.md)**
 
@@ -147,7 +147,8 @@
 | [CATALOG_SQLITE.md](./CATALOG_SQLITE.md) | 開發者 | Catalog SQLite 啟用、匯入、驗證 |
 | [CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md) | 開發者 | **`catalog.db` 表結構（schema 文件）** |
 | [../README.md](../README.md) | 所有人 | 安裝、執行、打包、areas 示例 |
-| [../AGENTS.md](../AGENTS.md) | AI 工具 | Agent 精簡入口（人類可略讀） |
+| [../AGENTS.md](../AGENTS.md) | Codex 等 AI 工具 | Agent 精簡入口（人類可略讀） |
+| [../CLAUDE.md](../CLAUDE.md) | Claude / Claude Code | Claude 專用 agent 精簡入口（co-author: `ClaudeAgent`） |
 
 ---
 
@@ -158,6 +159,7 @@
 - **人類**：從本頁或 README 的「文檔導航」進入，按角色選章節
 - **Cursor**：`.cursor/rules/architecture.mdc` 自動注入摘要
 - **Codex**：根目錄 `AGENTS.md` 自動載入後指向 ARCHITECTURE
+- **Claude / Claude Code**：根目錄 `CLAUDE.md` 自動載入後指向 ARCHITECTURE
 
 你不需要為了「給 agent 看」而避開 ARCHITECTURE；表格與 IPC 清單對排查問題同樣有用。
 
