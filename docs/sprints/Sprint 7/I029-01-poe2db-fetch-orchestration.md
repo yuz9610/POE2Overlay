@@ -23,7 +23,7 @@
   - `zh-TW` → `/tw/`
   - `zh-CN` → `/cn/`
   - `en` → `/us/`
-- 擴展或新增 `collect_poe2db_*.ps1` / scripts orchestration，能抓取 I030 catalog locale schema 需要的來源頁。
+- 使用 Catalog Dev pipeline 的 fetch orchestration（`scripts/poe2db/fetch_poe2db_catalog.ps1` + `scripts/poe2db/Fetch-*.ps1`），能抓取 I030 catalog locale schema 需要的來源頁。
 - 產出約定 staging 目錄與檔名規則，讓 I029-02 可以接續清洗與 schema validation。
 - 覆蓋至少下列 domain source：
   - areas / sections：`/tw/Act` 與 area pages。
@@ -81,8 +81,8 @@ Non-goals：
 
 ### Step 4 execution plan（2026-05-24）
 
-- **PS1 引擎**：`scripts/poe2db/*` + `scripts/fetch_poe2db_catalog.ps1`；預設 `-SmokeTest`，`-Full` 全量。
-- **Staging**：`data/poe2db-staging/`（gitignore）；artifact envelope + `fetch-status.json` / `fetch-manifest.json`。
+- **PS1 引擎**：`scripts/poe2db/*` + `scripts/poe2db/fetch_poe2db_catalog.ps1`；預設 `-SmokeTest`，`-Full` 全量。
+- **Staging**：`data/stage/fetch/`（gitignore）；artifact envelope + `fetch-status.json` / `fetch-manifest.json`。
 - **Catalog Dev 控制台**：`catalog_fetch_runner.rs` 背景 thread spawn `pwsh`；Pipeline 面板 + IPC / event；**僅 catalog-dev** 允許 shell，Overlay / BD Manager 仍禁止。
 - **I029-02 handoff**：staging contract 寫入 [CATALOG_LOCALE_SCHEMA.md § Poe2DB Staging Contract](../../CATALOG_LOCALE_SCHEMA.md#poe2db-staging-contract-i029-01)。
 
@@ -100,9 +100,9 @@ Non-goals：
 
 - 新增 poe2db orchestration：
   - `scripts/poe2db/Poe2DbCommon.ps1`、`Fetch-Areas.ps1`、`Fetch-Skills.ps1`、`Fetch-ItemBases.ps1`、`Fetch-Modifiers.ps1`
-  - `scripts/fetch_poe2db_catalog.ps1`
+  - `scripts/poe2db/fetch_poe2db_catalog.ps1`
   - `npm run fetch:poe2db:smoke` / `fetch:poe2db:full`
-- Staging contract：`data/poe2db-staging/` + envelope JSON + status / manifest；`check:encoding` 跳過 staging 目錄。
+- Staging contract：`data/stage/fetch/` + envelope JSON + status / manifest；`check:encoding` 跳過 `data/stage/`。
 - Catalog Dev 整合：
   - Rust `catalog_fetch_runner.rs`：background thread + `start_catalog_fetch` / status / manifest / staging domain IPC
   - Event `catalog-fetch-status-changed`
@@ -113,7 +113,7 @@ Non-goals：
 
 | 手動步驟 | 預期結果 |
 |----------|----------|
-| `npm.cmd run fetch:poe2db:smoke` | exit 0；`data/poe2db-staging/` 含 areas / skills / item-bases / modifiers 代表 artifact（三語 where applicable） |
+| `npm.cmd run fetch:poe2db:smoke` | exit 0；`data/stage/fetch-smoke/` 含 areas / skills / item-bases / modifiers 代表 artifact（三語 where applicable） |
 | 檢查 `The_Riverbank.*.json`、`Boneshatter.*.json`、`Claws.*.json` | `meta.sourceUrl` / `locale` / `fetchedAt` 正確 |
 | `npm.cmd run tauri -- dev --target catalog-dev` → Pipeline → Smoke fetch | UI 顯示 running → completed；`logs/catalog_dev.log` 有 `catalog-dev-rust-fetch` |
 | `npm.cmd run check:encoding` / `npm.cmd run build` / `cargo clippy -- -D warnings` | pass |

@@ -49,6 +49,7 @@ import type {
   CatalogDevBrowseRequest,
   CatalogDevBrowseSummary,
   CatalogFetchManifest,
+  ClearPoe2dbStagingRequest,
   CatalogFetchRun,
   CatalogFetchEventsFile,
   CatalogFetchStagingDomainSummary,
@@ -283,8 +284,8 @@ export function stopCatalogFetch() {
   return invoke<CatalogFetchStatus>("stop_catalog_fetch");
 }
 
-export function clearPoe2dbStaging() {
-  return invoke<CatalogFetchStatus>("clear_poe2db_staging");
+export function clearPoe2dbStaging(request?: ClearPoe2dbStagingRequest) {
+  return invoke<CatalogFetchStatus>("clear_poe2db_staging", { request });
 }
 export function getCatalogFetchRun() {
   return invoke<CatalogFetchRun | null>("get_catalog_fetch_run");

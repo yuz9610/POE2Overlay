@@ -9,7 +9,7 @@ import {
   readJsonFile,
   setLocalizedValue,
   LOCALES,
-} from "../poe2db_catalog_util.mjs";
+} from "./poe2db_catalog_util.mjs";
 
 function pickFirstLocaleField(rawByLocale, field, localeOrder) {
   for (const locale of localeOrder) {
@@ -35,6 +35,15 @@ function pickTagKeywords(rawByLocale) {
   return [];
 }
 
+function pickLocalizedText(rawByLocale, field, locale) {
+  return rawByLocale[locale]?.[field] ?? "";
+}
+
+function mergeRequirementValue(current, incoming) {
+  const next = Number(incoming ?? 0);
+  return next > 0 ? next : current;
+}
+
 function parseSkillPageArtifact(filePath) {
   const base = path.basename(filePath, ".json");
   const dot = base.lastIndexOf(".");
@@ -51,9 +60,56 @@ function parseSkillPageArtifact(filePath) {
   return { slug, locale, row, meta: json.meta ?? {} };
 }
 
+function gemClassPriority(gemClass) {
+  const value = String(gemClass ?? "").toLowerCase();
+  if (value.includes("spirit")) {
+    return 4;
+  }
+  if (value.includes("lineage")) {
+    return 3;
+  }
+  if (value.includes("support")) {
+    return 2;
+  }
+  return 1;
+}
+
+function loadSkillIndexMeta(stagingDir, locales) {
+  const indexesDir = path.join(stagingDir, "skills", "indexes");
+  const bySlugLocale = new Map();
+  for (const filePath of listFilesRecursive(indexesDir)) {
+    if (!filePath.endsWith(".json")) {
+      continue;
+    }
+    const base = path.basename(filePath, ".json");
+    const dot = base.lastIndexOf(".");
+    if (dot <= 0) {
+      continue;
+    }
+    const locale = base.slice(dot + 1);
+    if (!localeEnabled(locale, locales)) {
+      continue;
+    }
+    const json = readJsonFile(filePath);
+    for (const row of json.rows ?? []) {
+      const slug = row.slug;
+      if (!slug) {
+        continue;
+      }
+      const key = `${slug}|${locale}`;
+      const current = bySlugLocale.get(key);
+      if (!current || gemClassPriority(row.gem_class) > gemClassPriority(current.gem_class)) {
+        bySlugLocale.set(key, row);
+      }
+    }
+  }
+  return bySlugLocale;
+}
+
 export function cleanSkills(stagingDir, { smoke = false, locales = LOCALES } = {}) {
   const pagesDir = path.join(stagingDir, "skills", "pages");
   const gemsBySlug = new Map();
+  const indexMeta = loadSkillIndexMeta(stagingDir, locales);
 
   for (const filePath of listFilesRecursive(pagesDir)) {
     if (!filePath.endsWith(".json")) {
@@ -63,7 +119,8 @@ export function cleanSkills(stagingDir, { smoke = false, locales = LOCALES } = {
     if (!parsed) {
       continue;
     }
-    const { slug, locale, row } = parsed;
+    const { slug, locale } = parsed;
+    const row = { ...parsed.row, ...(indexMeta.get(`${slug}|${locale}`) ?? {}) };
     if (!localeEnabled(locale, locales)) {
       continue;
     }
@@ -120,11 +177,33 @@ export function cleanSkills(stagingDir, { smoke = false, locales = LOCALES } = {
     if (row.extra_reservation_spirit != null) {
       gem.extraReservationSpirit = row.extra_reservation_spirit;
     }
+    gem.requirements.strength = mergeRequirementValue(
+      gem.requirements.strength,
+      row.support_required_strength,
+    );
+    gem.requirements.dexterity = mergeRequirementValue(
+      gem.requirements.dexterity,
+      row.support_required_dexterity,
+    );
+    gem.requirements.intelligence = mergeRequirementValue(
+      gem.requirements.intelligence,
+      row.support_required_intelligence,
+    );
   }
 
   for (const gem of gemsBySlug.values()) {
     gem.cutLevel = pickFirstLocaleField(gem.rawByLocale, "cut_level", ["zh-TW", "en", "zh-CN"]);
     gem.tags = pickTagKeywords(gem.rawByLocale);
+    gem.rawTags = emptyLocalizedText("zh-TW");
+    gem.supportRequirement = emptyLocalizedText("zh-TW");
+    for (const locale of LOCALES) {
+      setLocalizedValue(gem.rawTags, locale, pickLocalizedText(gem.rawByLocale, "raw_tags", locale));
+      setLocalizedValue(
+        gem.supportRequirement,
+        locale,
+        pickLocalizedText(gem.rawByLocale, "support_requirement_text", locale),
+      );
+    }
   }
 
   const gems = [...gemsBySlug.values()].sort((a, b) => a.slug.localeCompare(b.slug));

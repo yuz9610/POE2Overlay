@@ -1,4 +1,4 @@
-import { SMOKE_SKILL_SLUGS } from "../../poe2db_catalog_util.mjs";
+import { SMOKE_SKILL_SLUGS } from "../poe2db_catalog_util.mjs";
 import {
   createChange,
   displayNameForLocale,

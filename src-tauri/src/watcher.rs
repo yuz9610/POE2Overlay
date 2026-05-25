@@ -52,7 +52,7 @@ fn log_unknown_area(hints: &AreaHints, area: &str) {
     }
     log::error!(
         target: "overlay-rust-watcher",
-        "area not found in areas.json: {area}"
+        "area not found in catalog.db areas: {area}"
     );
 }
 

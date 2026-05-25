@@ -2,8 +2,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadCandidateNormalized } from "./poe2db/diff/load-candidate-normalized.mjs";
-import { validateCatalog } from "./poe2db/validate-catalog.mjs";
+import { loadCandidateNormalized } from "./diff/load-candidate-normalized.mjs";
+import { validateCatalog } from "./validate-catalog.mjs";
 import {
   LOCALES,
   readJsonFile,
@@ -13,13 +13,13 @@ import {
 } from "./poe2db_catalog_util.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, "..");
+const repoRoot = path.resolve(__dirname, "../..");
 const VALIDATION_SUMMARY_FILE = "validation-summary.json";
 const PROCESS_STATUS_FILE = "process-status.json";
 
 function parseArgs(argv) {
   const options = {
-    normalizedDir: path.join(repoRoot, "data", "poe2db-normalized"),
+    normalizedDir: path.join(repoRoot, "data", "stage", "clean"),
     domain: "",
     recordId: "",
     field: "",

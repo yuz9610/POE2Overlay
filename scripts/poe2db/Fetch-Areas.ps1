@@ -289,6 +289,8 @@ function Invoke-Poe2DbFetchAreas {
     }
 
     Update-Poe2DbAreasMapPageUnion -Context $Context
+    Sync-Poe2DbFetchProgressFromDisk -Context $Context | Out-Null
+    Update-Poe2DbFetchProgress -Context $Context -ForceFlush
 
     foreach ($plan in $Context.Plans.areas) {
         $locale = [string]$plan.locale

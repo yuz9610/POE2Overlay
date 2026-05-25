@@ -244,13 +244,6 @@ impl AreaHints {
         }
     }
 
-    pub fn active_build_file(&self) -> String {
-        rw_read(&self.files)
-            .as_ref()
-            .map(|files| files.build_file.clone())
-            .unwrap_or_default()
-    }
-
     pub fn hint_for_loaded(&self, area: &str, previous_map: Option<&str>) -> (String, bool) {
         let maps = rw_read(&self.maps);
         if let Some(map) = maps.get(area) {
@@ -258,7 +251,7 @@ impl AreaHints {
                 return (map.hint.clone(), true);
             }
             return (
-                format!("No hint configured for {area}. Add one in data/areas.json."),
+                format!("No hint configured for {area}. Update data/catalog.db in Catalog Dev."),
                 false,
             );
         }
@@ -282,13 +275,13 @@ impl AreaHints {
                 return (town.default_hint.clone(), true);
             }
             return (
-                format!("Entered {area}. Add town hints in data/areas.json."),
+                format!("Entered {area}. Update town hints in Catalog Dev."),
                 false,
             );
         }
 
         (
-            format!("No hint configured for {area}. Add one in data/areas.json."),
+            format!("No hint configured for {area}. Update data/catalog.db in Catalog Dev."),
             false,
         )
     }
@@ -598,18 +591,4 @@ pub fn reward_label_matches_town_name(label: &str, town_name: &str) -> bool {
     }
 
     label.starts_with(&format!("{town}-")) || label.starts_with(&format!("{town}("))
-}
-
-pub fn normalize_town_reward_label(town_name: &str, label: &str) -> String {
-    let trimmed = label.trim();
-    if trimmed.is_empty() {
-        return format!("{town_name}-");
-    }
-    if reward_label_matches_town_name(trimmed, town_name) {
-        return trimmed.to_string();
-    }
-    if trimmed.starts_with(&format!("{town_name}-")) {
-        return trimmed.to_string();
-    }
-    format!("{town_name}-{trimmed}")
 }

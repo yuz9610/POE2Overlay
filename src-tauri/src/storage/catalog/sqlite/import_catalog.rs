@@ -26,6 +26,12 @@ pub fn ensure_resource_imported(
 }
 
 pub fn needs_import(db: &CatalogDb, resource: CatalogResource) -> Result<bool, StorageError> {
+    if !matches!(
+        resource,
+        CatalogResource::FlaskReminders | CatalogResource::GemReminders
+    ) {
+        return Ok(false);
+    }
     let path = JsonCatalogStore::resolve_path(resource)?;
     if !path.is_file() {
         return Ok(false);
@@ -43,6 +49,15 @@ pub fn needs_import(db: &CatalogDb, resource: CatalogResource) -> Result<bool, S
 }
 
 pub fn import_resource(db: &CatalogDb, resource: CatalogResource) -> Result<(), StorageError> {
+    if !matches!(
+        resource,
+        CatalogResource::FlaskReminders | CatalogResource::GemReminders
+    ) {
+        return Err(StorageError::InvalidResource(format!(
+            "{} is catalog.db-only in schema 1.0; import from an explicit Catalog Dev staging path",
+            resource.label()
+        )));
+    }
     let path = JsonCatalogStore::resolve_path(resource)?;
     import_resource_from_path(db, resource, &path)
 }
@@ -221,7 +236,17 @@ fn import_gems(
             i64_field(row, "extra_reservation_spirit"),
         ])?;
         if staging_v3 && !slug.is_empty() {
-            import_localized_fields(conn, resource, slug, row, &[("displayName", "name")])?;
+            import_localized_fields(
+                conn,
+                resource,
+                slug,
+                row,
+                &[
+                    ("displayName", "name"),
+                    ("rawTags", "raw_tags"),
+                    ("supportRequirement", "support_requirement_text"),
+                ],
+            )?;
         }
     }
     Ok(rows.len() as i64)
@@ -284,15 +309,23 @@ fn import_item_bases(
 }
 
 fn modifier_record_key(row: &Value) -> String {
+    // category_slug 必須納入 key，因為同一個 (mod_families, tier_number, generation_type_id)
+    // 在 poe2db 會跨多個 category_slug 出現（同 affix 可掛多種裝備），collide 後
+    // catalog_localized_text 會被 ON CONFLICT 覆寫，導致 Catalog Dev browse 樹折錯。
     format!(
-        "{}|{}|{}",
+        "{}|{}|{}|{}",
+        str_field(row, "category_slug"),
         str_field(row, "mod_families"),
         i64_field(row, "tier_number"),
         str_field(row, "generation_type_id")
     )
 }
 
-fn import_modifiers(conn: &Connection, rows: &[Value], staging_v3: bool) -> Result<i64, StorageError> {
+fn import_modifiers(
+    conn: &Connection,
+    rows: &[Value],
+    staging_v3: bool,
+) -> Result<i64, StorageError> {
     conn.execute("DELETE FROM modifier_families", [])?;
     conn.execute("DELETE FROM modifiers", [])?;
     if staging_v3 {

@@ -1,4 +1,4 @@
--- Catalog DB schema v2 (normalized gems / item bases / modifiers + areas).
+-- Catalog DB schema v5 (normalized gems / item bases / modifiers + stable-id areas).
 -- Area names MUST match Client.txt UTF-8 bytes (see docs/ENCODING.md).
 -- Human-readable doc: docs/CATALOG_DB_SCHEMA.md
 
@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS schema_version (
     version INTEGER NOT NULL
 );
 
-INSERT OR IGNORE INTO schema_version (id, version) VALUES (1, 3);
+INSERT OR IGNORE INTO schema_version (id, version) VALUES (1, 5);
 
 CREATE TABLE IF NOT EXISTS catalog_imports (
     resource TEXT PRIMARY KEY,
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS catalog_imports (
     row_count INTEGER NOT NULL DEFAULT 0
 );
 
--- ── Areas (areas.json) ──────────────────────────────────────────────────────
+-- ── Areas legacy (schema 1.0 runtime does not read these tables) ────────────
 
 CREATE TABLE IF NOT EXISTS area_sections (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -55,7 +55,39 @@ CREATE INDEX IF NOT EXISTS idx_area_maps_section ON area_maps (section_id);
 CREATE INDEX IF NOT EXISTS idx_area_maps_town ON area_maps (town_name);
 CREATE INDEX IF NOT EXISTS idx_area_map_rewards_map ON area_map_rewards (map_name);
 
--- ── Gems (data/skills/poe2_*_gems_tw.json) ──────────────────────────────────
+-- ── Areas 1.0 (stable ids + localized text) ────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS catalog_area_sections (
+    section_id TEXT PRIMARY KEY,
+    sort_order INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS catalog_area_entries (
+    area_id TEXT PRIMARY KEY,
+    section_id TEXT NOT NULL REFERENCES catalog_area_sections (section_id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('town', 'map')),
+    sort_order INTEGER NOT NULL,
+    town_id TEXT NOT NULL DEFAULT '',
+    pending INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS catalog_area_rewards (
+    area_id TEXT NOT NULL REFERENCES catalog_area_entries (area_id) ON DELETE CASCADE,
+    reward_id TEXT NOT NULL,
+    sort_order INTEGER NOT NULL,
+    priority TEXT NOT NULL DEFAULT '',
+    tags_json TEXT NOT NULL DEFAULT '[]',
+    PRIMARY KEY (area_id, sort_order)
+);
+
+CREATE INDEX IF NOT EXISTS idx_catalog_area_entries_section
+    ON catalog_area_entries (section_id, sort_order);
+CREATE INDEX IF NOT EXISTS idx_catalog_area_entries_kind
+    ON catalog_area_entries (kind);
+CREATE INDEX IF NOT EXISTS idx_catalog_area_rewards_area
+    ON catalog_area_rewards (area_id, sort_order);
+
+-- ── Gems (Catalog Dev pipeline) ─────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS gems (
     resource TEXT NOT NULL,
@@ -79,7 +111,7 @@ CREATE TABLE IF NOT EXISTS gems (
 
 CREATE INDEX IF NOT EXISTS idx_gems_resource ON gems (resource);
 
--- ── Item bases (data/poe2_item_bases_tw.json) ───────────────────────────────
+-- ── Item bases (Catalog Dev pipeline) ───────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS item_bases (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -106,7 +138,7 @@ CREATE INDEX IF NOT EXISTS idx_item_bases_group_root ON item_bases (group_name, 
 CREATE INDEX IF NOT EXISTS idx_item_bases_group_norm ON item_bases (group_name, category_norm);
 CREATE INDEX IF NOT EXISTS idx_item_bases_group_level ON item_bases (group_name, requirement_level);
 
--- ── Modifiers (data/poe2_modifiers_tw.json) ─────────────────────────────────
+-- ── Modifiers (Catalog Dev pipeline) ────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS modifiers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

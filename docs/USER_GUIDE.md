@@ -96,7 +96,7 @@ PoE2 Area Overlay 是一個 **疊在遊戲上的透明視窗**。它讀取遊戲
 | **─** | 最小化為右下角 **POE 浮球**（頂欄區域 **無需按 Alt** 即可點擊） |
 | **×** | 關閉並退出程式（頂欄區域 **無需按 Alt** 即可點擊） |
 
-點 **POE 浮球** 可還原視窗（**Alt+點擊**）；**Alt+Ctrl+拖曳** 可移動浮球。點 **─** 最小化時，浮球仍出現在該按鈕位置（若靠螢幕邊緣會略為平移，使浮球完整留在工作區內）。浮球與完整 overlay 在拖曳、還原後皆會限制在螢幕工作區內。浮球模式下，若偵測到換區，overlay 會依浮球在螢幕上的位置，向內側短暫弹出目前區域提示（預設右下錨點，並智能選擇左上／左下／右上／右下）；提示尺寸會依內容自適應，過長時可在提示框內捲動。完整視窗展開時不會重複彈出。提示是否顯示與顯示秒數可在設定頁調整；內容與展開 overlay 時的**區域卡**一致：一般 hint、BD `extraHints`（若已選 BD）、以及 `areas.json` 的**本區獎勵**列表（Must／High 等顏色與區域卡相同）。若關閉「未配置提示時也顯示區域名」，沒有一般提示也沒有可顯示 BD 提示的區域不會彈出浮球提示（僅有獎勵而無 hint 時亦同）。
+點 **POE 浮球** 可還原視窗（**Alt+點擊**）；**Alt+Ctrl+拖曳** 可移動浮球。點 **─** 最小化時，浮球仍出現在該按鈕位置（若靠螢幕邊緣會略為平移，使浮球完整留在工作區內）。浮球與完整 overlay 在拖曳、還原後皆會限制在螢幕工作區內。浮球模式下，若偵測到換區，overlay 會依浮球在螢幕上的位置，向內側短暫弹出目前區域提示（預設右下錨點，並智能選擇左上／左下／右上／右下）；提示尺寸會依內容自適應，過長時可在提示框內捲動。完整視窗展開時不會重複彈出。提示是否顯示與顯示秒數可在設定頁調整；內容與展開 overlay 時的**區域卡**一致：一般 hint、BD `extraHints`（若已選 BD）、以及 `catalog.db` 的**本區獎勵**列表（Must／High 等顏色與區域卡相同）。若關閉「未配置提示時也顯示區域名」，沒有一般提示也沒有可顯示 BD 提示的區域不會彈出浮球提示（僅有獎勵而無 hint 時亦同）。
 
 ---
 
@@ -146,7 +146,7 @@ PoE2 Area Overlay 是一個 **疊在遊戲上的透明視窗**。它讀取遊戲
 
 | 部分 | 含義 |
 |------|------|
-| 左側章節 | 如 **第一章**，對應 `areas.json` 的 section（ACT1 等） |
+| 左側章節 | 對應 `catalog.db` areas section |
 | 區域名 | 與遊戲日誌 `[SCENE] Set Source [區域名]` **完全一致** 的中文名 |
 | **Lv N** | 該區域怪物等級（日誌有則顯示） |
 
@@ -154,13 +154,13 @@ PoE2 Area Overlay 是一個 **疊在遊戲上的透明視窗**。它讀取遊戲
 
 | 內容 | 樣式／來源 |
 |------|------------|
-| **一般提示** | 第一段文字，來自 `data/areas.json` 中該地圖的 `hint` 或城鎮的 `defaultHint` |
+| **一般提示** | 第一段文字，來自 `data/catalog.db` 中該地圖的 `hint` 或城鎮的 `defaultHint` |
 | **BD 額外提示** | 第二段文字（若與一般提示不同），來自所選 Build 檔的 `extraHints`；進城時也可能沿用 **上一張地圖** 的 BD 提示 |
 | **獎勵列表** | 該區域配置的 `rewards`，格式 `【標籤】說明文字` |
 
 ### 獎勵優先級顏色
 
-在 `areas.json` 的 `rewards[].priority` 設定：
+在 `catalog.db` areas rewards 的 `priority` 設定：
 
 | 代碼 | 含義 | 列表樣式 |
 |------|------|----------|
@@ -170,7 +170,7 @@ PoE2 Area Overlay 是一個 **疊在遊戲上的透明視窗**。它讀取遊戲
 | **O** | Optional，可選 | 較淡 |
 | （其他或空） | 可略過；區域列表以一般樣式顯示 | 預設 |
 
-赛季奖励写在 `maps[].rewards` 中，`label` 为 **`赛季奖励`**（每图至多一条）。旧 sidecar `season_rewards.json` 已合并入 `areas.json` 并移除。
+赛季奖励写在 areas rewards 中，`label` 为 **`赛季奖励`**（每图至多一条）。
 
 已完成的 Must 收集任務在區域列表會顯示 **✓**（與收集卡片勾選狀態同步）。
 
@@ -264,7 +264,7 @@ PoE2 Area Overlay 是一個 **疊在遊戲上的透明視窗**。它讀取遊戲
 
 不依 BD，只要有區域資料且進入遊戲就會出現（預設收合在底部）。
 
-列出所有在 `areas.json` 中標記 **priority: M**（Must）的收集任務，按 Act 分組。
+列出所有在 `catalog.db` areas rewards 中標記 **priority: M**（Must）的收集任務，按 Act 分組。
 
 | 元素 | 含義 |
 |------|------|
@@ -287,7 +287,7 @@ Client.txt 偵測到新角色會自動切 profile；也可在設定中手動切�
 | **Client.txt 路徑** | 日誌檔位置；**瀏覽…** 以系統檔案對話框選取；**自動偵測** 可嘗試搜尋預設路徑 |
 | **Client.txt 連線狀態** | 顯示連線是否正常與可行動原因；正常時極簡，有問題時顯示建議；見下方說明 |
 | **未配置提示時也顯示區域名** | 關閉時，沒有 hint／extraHint 的區域可能不弹出卡片 |
-| **Dev 模式** | 在視窗底部顯示最新 `Client.txt` 原文，方便除錯；區域卡 header **編輯** 可 inline 修改 catalog hint／rewards 并自动写入 `data/areas.json`（见 [AREAS_JSON.md](./AREAS_JSON.md)） |
+| **Dev 模式** | 在視窗底部顯示最新 `Client.txt` 原文，方便除錯；schema 1.0 catalog 資料請在 Catalog Dev 資料管理中編輯候選 DB 後發布 |
 | **透明度** | 20%–100%，影響卡片背景透明度 |
 | **浮球模式換區時顯示提示** | 最小化為 **POE 浮球** 時，換區後短暫彈出目前區域 hint、BD `extraHints`（若已選 BD）與本區 **rewards**；排版與區域卡一致 |
 | **浮球提示時長** | 控制浮球換區提示自動消失時間 |
@@ -329,13 +329,13 @@ Client.txt 偵測到新角色會自動切 profile；也可在設定中手動切�
 
 | 你看到的內容 | 資料來源 |
 |--------------|----------|
-| 區域提示、獎勵、收集任務 | `data/areas.json`（社群／作者維護） |
+| 區域提示、獎勵、收集任務 | `data/catalog.db`（Catalog Dev 發布；areas 結構基準為 `data/areasInfo_zh-TW.json`） |
 | BD 裝備／技能／轉換 | 目前 profile 的 `buildFile` 對應 `data/build/*.json` |
 | BD 額外區域一句話 | 同上 Build 檔的 `extraHints` |
 | 藥劑提醒 | `data/flask_reminders.json` |
 | 技能 gem 等級提醒 | `data/gem_reminders.json` |
-| 寶石繁中名、屬性需求 | `data/skills/*.json` |
-| 裝備 tier 計算 | `data/poe2_item_bases_tw.json`、`data/poe2_modifiers_tw.json` |
+| 寶石繁中名、屬性需求 | `data/catalog.db` gems tables |
+| 裝備 tier 計算 | `data/catalog.db` item_bases / modifiers tables |
 | 角色等級、區域名 | 遊戲 `Client.txt` |
 
 打包版請確保 **exe 同目錄下有完整 `data/` 資料夾**。
@@ -350,8 +350,8 @@ Client.txt 偵測到新角色會自動切 profile；也可在設定中手動切�
 | 只有區域、沒有 Build 卡片 | 目前 profile 未選 BD |
 | 啟動後提示 BD 檔案缺失 | profile 仍保留原檔名；補回 `data/build/` 檔案或於設定重新選擇 |
 | 換角後 Build 卡片變了 | 正常；每個 profile 有獨立 BD 綁定 |
-| 區域名對但提示不對 | `areas.json` 未配置該區；或 Build 的 `extraHints` 名稱與遊戲不一致 |
-| 技能顯示英文 | `data/skills` 缺資料或 gem 名拼寫與 slug 不符（屬資料問題） |
+| 區域名對但提示不對 | `catalog.db` 未配置該區；或 Build 的 `extraHints` 名稱與遊戲不一致 |
+| 技能顯示英文 | `catalog.db` 缺資料或 gem 名拼寫與 slug 不符（屬資料問題） |
 | 裝備 tier 空白 | 詞綴 family 或底材名與 poe2db 資料不匹配 |
 | 換角後收集任務進度變了 | 正常；每個 profile 獨立，會自動切換 |
 | 點不到 overlay | 需 **按住 Alt** 再操作 |
@@ -381,5 +381,5 @@ Client.txt 偵測到新角色會自動切 profile；也可在設定中手動切�
 
 - [BUILD_JSON.md](./BUILD_JSON.md) — Build 檔字段說明（維護 BD 用）
 - [CREATE_BUILD.md](./CREATE_BUILD.md) — 用 AI 從攻略生成 build.json
-- [README.md](../README.md) — 安裝、打包、`areas.json` 編輯格式
+- [README.md](../README.md) — 安裝、打包、Catalog Dev 資料來源
 - [ENCODING.md](./ENCODING.md) — 中文資料檔編碼注意事項

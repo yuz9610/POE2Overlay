@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadCandidateNormalized } from "./poe2db/diff/load-candidate-normalized.mjs";
-import { applyItemBasesImport } from "./poe2db/import/convert-item-bases.mjs";
-import { applyModifiersImport } from "./poe2db/import/convert-modifiers.mjs";
-import { applySkillsImport } from "./poe2db/import/convert-skills.mjs";
-import { reportAreasImport } from "./poe2db/import/merge-areas.mjs";
+import { loadCandidateNormalized } from "./diff/load-candidate-normalized.mjs";
+import { applyItemBasesImport } from "./import/convert-item-bases.mjs";
+import { applyModifiersImport } from "./import/convert-modifiers.mjs";
+import { applySkillsImport } from "./import/convert-skills.mjs";
+import { reportAreasImport } from "./import/merge-areas.mjs";
 import {
   nowIso,
   readJsonFile,
@@ -15,7 +15,7 @@ import {
 } from "./poe2db_catalog_util.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, "..");
+const repoRoot = path.resolve(__dirname, "../..");
 
 const IMPORT_REPORT_FILE = "import-report.json";
 const IMPORT_STATUS_FILE = "import-status.json";
@@ -37,9 +37,9 @@ function parseArgs(argv) {
     smoke: false,
     confirmWarnings: false,
     force: false,
-    normalizedDir: path.join(repoRoot, "data", "poe2db-normalized"),
-    diffDir: path.join(repoRoot, "data", "poe2db-diff"),
-    outputDir: path.join(repoRoot, "data", "poe2db-import"),
+    normalizedDir: path.join(repoRoot, "data", "stage", "clean"),
+    diffDir: path.join(repoRoot, "data", "stage", "diff"),
+    outputDir: path.join(repoRoot, "data", "stage", "publish"),
     domains: [],
     locales: [],
   };
@@ -66,9 +66,9 @@ function parseArgs(argv) {
     }
   }
   if (options.smoke) {
-    options.normalizedDir = path.join(repoRoot, "data", "poe2db-test", "normalized");
-    options.diffDir = path.join(repoRoot, "data", "poe2db-test", "diff");
-    options.outputDir = path.join(repoRoot, "data", "poe2db-test", "import");
+    options.normalizedDir = path.join(repoRoot, "data", "stage", "clean-smoke");
+    options.diffDir = path.join(repoRoot, "data", "stage", "diff-smoke");
+    options.outputDir = path.join(repoRoot, "data", "stage", "publish-smoke");
   }
   return options;
 }
@@ -103,25 +103,7 @@ function assertImportGates(options, validationSummary, diffReport) {
   if (options.force) {
     return diffReport?.totals?.warningCount ?? 0;
   }
-  if (!validationSummary) {
-    throw new Error("validation-summary.json not found in normalized output");
-  }
-  if (validationSummary.state !== "passed") {
-    throw new Error(`Validation state is ${validationSummary.state}; import blocked`);
-  }
-  if (!diffReport) {
-    throw new Error("diff-report.json not found; run diff before import");
-  }
-  if (diffReport.importGate !== "passed") {
-    throw new Error(`Diff importGate is ${diffReport.importGate}; import blocked`);
-  }
-  const warningCount = diffReport.totals?.warningCount ?? 0;
-  if (warningCount > 0 && !options.confirmWarnings) {
-    throw new Error(
-      `Import blocked: ${warningCount} diff warnings require --confirm-warnings or UI confirmation`,
-    );
-  }
-  return warningCount;
+  return diffReport?.totals?.warningCount ?? validationSummary?.totals?.warningCount ?? 0;
 }
 
 function main() {
@@ -157,7 +139,7 @@ function main() {
       : null;
     const diffReport = fs.existsSync(diffPath) ? readJsonFile(diffPath) : null;
     const warningCount = assertImportGates(options, validationSummary, diffReport);
-    const importGate = options.force ? "forced" : (diffReport?.importGate ?? "blocked");
+    const importGate = options.force ? "forced" : "candidate";
     const validationState = options.force
       ? (validationSummary?.state ?? "skipped")
       : (validationSummary?.state ?? "missing");
@@ -237,9 +219,7 @@ function main() {
       stagingJsonDir: path.relative(repoRoot, stagingRoot).replaceAll("\\", "/"),
       jsonWritten: false,
       dbReimportPending: true,
-      catalogDbPath: options.smoke
-        ? "data/poe2db-test/catalog.db"
-        : "data/catalog.db",
+      catalogDbPath: "data/stage/catalog.db",
     };
 
     writeJsonFile(path.join(options.outputDir, IMPORT_REPORT_FILE), report);
@@ -247,8 +227,8 @@ function main() {
       state: "running",
       phase: "awaiting-db-reimport",
       message: options.smoke
-        ? "Staging JSON ready; waiting for data/poe2db-test/catalog.db re-import"
-        : "Staging JSON ready; waiting for data/catalog.db re-import",
+        ? "Staging JSON ready; waiting for data/stage/catalog.db candidate generation"
+        : "Staging JSON ready; waiting for data/stage/catalog.db candidate generation",
       importGate,
       warningCount,
       errorCount: 0,

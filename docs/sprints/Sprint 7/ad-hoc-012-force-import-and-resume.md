@@ -25,7 +25,7 @@ ad-hoc-011 將 import staging 升級為 schemaVersion 3 + zh-TW/zh-CN/en 全語�
 
 - `scripts/poe2db/import/import-util.mjs`：新增 `fillMissingLocaleValues` / `prepareLocaleValuesForImport`；強制模式下以 `sourceLocale → zh-TW → 任一已有譯文` fallback 補齊缺 locale。
 - `convert-skills.mjs` / `convert-item-bases.mjs` / `convert-modifiers.mjs`：改走 `prepareLocaleValuesForImport`，接收 `force` 參數。
-- `scripts/import_poe2db_catalog.mjs`：把 `options.force` 傳入 `importOptions`；Node 結束狀態改為 `phase: awaiting-db-reimport`。
+- `scripts/poe2db/import_poe2db_catalog.mjs`：把 `options.force` 傳入 `importOptions`；Node 結束狀態改為 `phase: awaiting-db-reimport`。
 - `src-tauri/src/catalog_import_runner.rs`：
   - `is_running()` 改為以背景 thread 是否在跑為準（不再因 `state == "running"` 永久 true）。
   - 新增 `maybe_resume_pending_db_reimport`：`get_catalog_import_status` / `start_catalog_import` 進入時若偵測 `running` + `phase ∈ { json-done, awaiting-db-reimport, db-reimport }` 且 staging JSON 完整，自動再 spawn 一條 thread 接續 db reimport。
@@ -39,7 +39,7 @@ ad-hoc-011 將 import staging 升級為 schemaVersion 3 + zh-TW/zh-CN/en 全語�
 
 Non-goals：
 
-- 不重新命名整個流水線、不搬遷 `data/poe2db-*/` → `data/stage/`（後續 task）。
+- 不重新命名整個流水線；I027-04 後 staging 產物已統一搬到 `data/stage/`。
 - 不改候選 DB 路徑（仍寫 runtime `data/catalog.db`；待後續 task 切換到 stage candidate）。
 - 不改 areas import 行為。
 
@@ -49,7 +49,7 @@ Non-goals：
 - `npm.cmd run check:encoding`
 - `cargo clippy --bin poe2-catalog-dev -- -D warnings`
 - 手動：勾選強制導入 + 完整導入 → Node 寫完 staging → 等待 db reimport completed；若中途重啟 app，`get_catalog_import_status` 會自動續跑。
-- `node scripts/import_poe2db_catalog.mjs --force --domains modifiers --locales zh-TW zh-CN en`：驗 `importGate: forced`、`forceImport: true`、`warningCount: 10828`，不再拋 `Import blocked: modifiers.modText missing locales`。
+- `node scripts/poe2db/import_poe2db_catalog.mjs --force --domains modifiers --locales zh-TW zh-CN en`：驗 `importGate: forced`、`forceImport: true`、`warningCount: 10828`，不再拋 `Import blocked: modifiers.modText missing locales`。
 
 ## 成功標準
 
@@ -105,7 +105,7 @@ Non-goals：
 | `npm run build` | Pass | tsc + Vite 全綠 |
 | `cargo clippy --bin poe2-catalog-dev -- -D warnings` | Pass | `catalog_import_runner` resume 機制、`catalog_json_reimport` CLI flags |
 | `npm run check:encoding` | Pass | 395 files |
-| `node scripts/import_poe2db_catalog.mjs --force --domains modifiers --locales zh-TW zh-CN en` | Pass | `importGate: forced`、`forceImport: true`、warning 10828；不再拋 `Import blocked: modifiers.modText missing locales` |
+| `node scripts/poe2db/import_poe2db_catalog.mjs --force --domains modifiers --locales zh-TW zh-CN en` | Pass | `importGate: forced`、`forceImport: true`、warning 10828；不再拋 `Import blocked: modifiers.modText missing locales` |
 | UI **強制完整導入** 端到端 → completed | Conditional | log 尚未紀錄；human 已 Conditional Accept |
 | UI **清理 → 清空 normalized** 按鈕 | Conditional | log 尚未紀錄 `cleared normalized`；human 已 Conditional Accept |
 | Orphan running auto-resume（重啟 app 後續跑 db-reimport） | Conditional | log 尚未紀錄 `resumed pending catalog.db reimport`；human 已 Conditional Accept |

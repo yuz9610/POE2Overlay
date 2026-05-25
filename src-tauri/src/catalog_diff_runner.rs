@@ -1,25 +1,22 @@
 use std::fs;
-use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
 use crate::catalog_baseline_export;
-use crate::catalog_pipeline_util::{normalize_domains, normalize_locales};
 use crate::catalog_pipeline_util::{
-    clear_pipeline_dir_pair, ensure_pipeline_path, poe2db_diff_dir, poe2db_diff_dir_for,
-    poe2db_normalized_dir_for, pipeline_data_dir, resolve_repo_root,
+    catalog_candidate_db_path, clear_pipeline_dir_pair, ensure_pipeline_path, poe2db_diff_dir,
+    poe2db_diff_dir_for, runtime_catalog_db_path,
 };
+use crate::catalog_pipeline_util::{normalize_domains, normalize_locales};
 
 const DIFF_STATUS_FILE: &str = "diff-status.json";
 const DIFF_REPORT_FILE: &str = "diff-report.json";
 const BASELINE_SNAPSHOT_FILE: &str = "baseline-snapshot.json";
-const DIFF_SCRIPT: &str = "scripts/diff_poe2db_catalog.mjs";
+const CANDIDATE_SNAPSHOT_FILE: &str = "candidate-snapshot.json";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -153,30 +150,25 @@ impl CatalogDiffRunner {
             Ok(guard) => guard,
             Err(_) => return,
         };
-        if guard
-            .as_ref()
-            .is_some_and(|handle| handle.is_finished())
-        {
+        if guard.as_ref().is_some_and(|handle| handle.is_finished()) {
             *guard = None;
         }
     }
 }
 
-
-fn resolve_diff_paths(smoke: bool) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf, PathBuf), String> {
-    let repo_root = resolve_repo_root();
-    let data_dir = pipeline_data_dir();
-
+fn resolve_diff_paths(smoke: bool) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), String> {
     let diff_dir = ensure_pipeline_path(poe2db_diff_dir_for(smoke));
     fs::create_dir_all(&diff_dir).map_err(|error| error.to_string())?;
 
-    let normalized_dir = ensure_pipeline_path(poe2db_normalized_dir_for(smoke));
-    let script_path = ensure_pipeline_path(repo_root.join(DIFF_SCRIPT));
-    if !script_path.is_file() {
-        return Err(format!("diff script not found: {}", script_path.display()));
-    }
+    let runtime_db = ensure_pipeline_path(runtime_catalog_db_path());
+    let candidate_db = ensure_pipeline_path(catalog_candidate_db_path());
 
-    Ok((repo_root, diff_dir, normalized_dir, script_path, data_dir))
+    Ok((
+        diff_dir.clone(),
+        runtime_db,
+        candidate_db,
+        diff_dir.join(CANDIDATE_SNAPSHOT_FILE),
+    ))
 }
 
 fn read_json_file<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
@@ -210,34 +202,54 @@ fn emit_status(app: &AppHandle, status: &CatalogDiffStatus) {
     let _ = app.emit("catalog-diff-status-changed", status);
 }
 
-fn poll_status_file(
-    diff_dir: &Path,
-    runner: &CatalogDiffRunner,
-    app: &AppHandle,
-    last_mtime: &mut Option<std::time::SystemTime>,
-) {
-    let path = diff_dir.join(DIFF_STATUS_FILE);
-    let Ok(metadata) = fs::metadata(&path) else {
-        return;
+fn relative_path(path: &Path) -> String {
+    let root = crate::catalog_pipeline_util::resolve_repo_root();
+    path.strip_prefix(root)
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+fn domain_value(snapshot: &serde_json::Value, domain: &str) -> serde_json::Value {
+    let key = if domain == "item-bases" {
+        "itemBases"
+    } else {
+        domain
     };
-    let Ok(modified) = metadata.modified() else {
-        return;
-    };
-    if *last_mtime == Some(modified) {
-        return;
-    }
-    *last_mtime = Some(modified);
-    if let Some(status) = read_diff_status_file(diff_dir) {
-        runner.set_status(status.clone());
-        emit_status(app, &status);
+    snapshot
+        .get("domains")
+        .and_then(|domains| domains.get(key))
+        .cloned()
+        .unwrap_or(serde_json::Value::Null)
+}
+
+fn domain_count(value: &serde_json::Value, domain: &str) -> i64 {
+    match domain {
+        "areas" => value
+            .get("maps")
+            .and_then(|rows| rows.as_array())
+            .map(|rows| rows.len() as i64)
+            .unwrap_or(0),
+        "skills" => value
+            .get("gems")
+            .and_then(|rows| rows.as_array())
+            .map(|rows| rows.len() as i64)
+            .unwrap_or(0),
+        "item-bases" => value
+            .get("bases")
+            .and_then(|rows| rows.as_array())
+            .map(|rows| rows.len() as i64)
+            .unwrap_or(0),
+        "modifiers" => value
+            .get("tiers")
+            .and_then(|rows| rows.as_array())
+            .map(|rows| rows.len() as i64)
+            .unwrap_or(0),
+        _ => 0,
     }
 }
 
-fn run_diff_job(
-    app: AppHandle,
-    runner: Arc<CatalogDiffRunner>,
-    request: StartCatalogDiffRequest,
-) {
+fn run_diff_job(app: AppHandle, runner: Arc<CatalogDiffRunner>, request: StartCatalogDiffRequest) {
     let mode = if request.smoke { "smoke" } else { "full" };
     let domains = normalize_domains(request.domains.as_deref());
     let locales = normalize_locales(request.locales.as_deref());
@@ -263,20 +275,21 @@ fn run_diff_job(
         emit_status(&app, &status);
     };
 
-    let (repo_root, diff_dir, normalized_dir, script_path, _data_dir) = match resolve_diff_paths(request.smoke) {
-        Ok(paths) => paths,
-        Err(message) => {
-            fail(&runner, message);
-            return;
-        }
-    };
+    let (diff_dir, runtime_db, candidate_db, candidate_snapshot_path) =
+        match resolve_diff_paths(request.smoke) {
+            Ok(paths) => paths,
+            Err(message) => {
+                fail(&runner, message);
+                return;
+            }
+        };
 
     let baseline_path = diff_dir.join(BASELINE_SNAPSHOT_FILE);
     let initial = CatalogDiffStatus {
         state: "running".to_string(),
         mode: mode.to_string(),
         phase: "export-baseline".to_string(),
-        message: "Exporting catalog.db baseline snapshot".to_string(),
+        message: "Exporting runtime and candidate catalog.db snapshots".to_string(),
         started_at: now_timestamp(),
         updated_at: now_timestamp(),
         selected_domains: domains.clone(),
@@ -291,52 +304,88 @@ fn run_diff_job(
     emit_status(&app, &initial);
     let _ = write_diff_status_file(&diff_dir, &initial);
 
-    if let Err(message) = catalog_baseline_export::export_catalog_baseline_to_file(&baseline_path) {
-        fail(&runner, message);
+    if !runtime_db.is_file() {
+        fail(
+            &runner,
+            format!("runtime catalog.db not found: {}", runtime_db.display()),
+        );
+        return;
+    }
+    if !candidate_db.is_file() {
+        fail(
+            &runner,
+            format!("candidate catalog.db not found: {}", candidate_db.display()),
+        );
         return;
     }
 
-    let mut command = Command::new("node");
-    command
-        .current_dir(&repo_root)
-        .arg(&script_path)
-        .arg("--baseline-snapshot")
-        .arg(&baseline_path)
-        .arg("--normalized-dir")
-        .arg(&normalized_dir)
-        .arg("--output-dir")
-        .arg(&diff_dir)
-        .stderr(Stdio::piped());
-
-    if request.smoke {
-        command.arg("--smoke");
+    let runtime_snapshot = match catalog_baseline_export::export_catalog_baseline(&runtime_db) {
+        Ok(snapshot) => snapshot,
+        Err(message) => {
+            fail(&runner, message);
+            return;
+        }
+    };
+    let candidate_snapshot = match catalog_baseline_export::export_catalog_baseline(&candidate_db) {
+        Ok(snapshot) => snapshot,
+        Err(message) => {
+            fail(&runner, message);
+            return;
+        }
+    };
+    let runtime_json = match serde_json::to_value(&runtime_snapshot) {
+        Ok(value) => value,
+        Err(error) => {
+            fail(&runner, error.to_string());
+            return;
+        }
+    };
+    let candidate_json = match serde_json::to_value(&candidate_snapshot) {
+        Ok(value) => value,
+        Err(error) => {
+            fail(&runner, error.to_string());
+            return;
+        }
+    };
+    if let Some(parent) = baseline_path.parent() {
+        let _ = fs::create_dir_all(parent);
     }
-
-    command.arg("--domains");
-    for domain in &domains {
-        command.arg(domain);
+    if let Err(error) = fs::write(
+        &baseline_path,
+        format!(
+            "{}\n",
+            serde_json::to_string_pretty(&runtime_json).unwrap_or_default()
+        ),
+    ) {
+        fail(&runner, error.to_string());
+        return;
     }
-
-    command.arg("--locales");
-    for locale in &locales {
-        command.arg(locale);
+    if let Err(error) = fs::write(
+        &candidate_snapshot_path,
+        format!(
+            "{}\n",
+            serde_json::to_string_pretty(&candidate_json).unwrap_or_default()
+        ),
+    ) {
+        fail(&runner, error.to_string());
+        return;
     }
 
     log::info!(
         target: "catalog-dev-rust-diff",
-        "starting diff mode={mode} domains={} locales={} repo={} diff={} normalized={}",
+        "starting db diff mode={mode} domains={} locales={} runtime={} candidate={} diff={}",
         domains.join(","),
         locales.join(","),
-        repo_root.display(),
-        diff_dir.display(),
-        normalized_dir.display()
+        runtime_db.display(),
+        candidate_db.display(),
+        diff_dir.display()
     );
 
-    let launch_status = CatalogDiffStatus {
+    let report_status = CatalogDiffStatus {
         state: "running".to_string(),
         mode: mode.to_string(),
-        phase: "init".to_string(),
-        message: "Launching catalog diff".to_string(),
+        phase: "report".to_string(),
+        message: "Comparing runtime DB and candidate DB".to_string(),
         started_at: initial.started_at.clone(),
         updated_at: now_timestamp(),
         selected_domains: domains.clone(),
@@ -347,80 +396,116 @@ fn run_diff_job(
         warning_count: 0,
         info_count: 0,
     };
-    runner.set_status(launch_status.clone());
-    emit_status(&app, &launch_status);
+    runner.set_status(report_status.clone());
+    emit_status(&app, &report_status);
+    let _ = write_diff_status_file(&diff_dir, &report_status);
 
-    let mut child = match command.spawn() {
-        Ok(child) => child,
+    let mut changes = Vec::new();
+    let mut domains_report = serde_json::Map::new();
+    for domain in &domains {
+        let before = domain_value(&runtime_json, domain);
+        let after = domain_value(&candidate_json, domain);
+        let changed = before != after;
+        let before_count = domain_count(&before, domain);
+        let after_count = domain_count(&after, domain);
+        if changed {
+            changes.push(serde_json::json!({
+                "domain": domain,
+                "kind": "db_changed",
+                "severity": "info",
+                "code": "candidate_differs",
+                "message": format!("{domain}: runtime rows {before_count}, candidate rows {after_count}"),
+                "details": {
+                    "runtimeCount": before_count,
+                    "candidateCount": after_count,
+                },
+            }));
+        }
+        domains_report.insert(
+            domain.clone(),
+            serde_json::json!({
+                "changes": if changed { vec![serde_json::json!({
+                    "domain": domain,
+                    "kind": "db_changed",
+                    "severity": "info",
+                    "code": "candidate_differs",
+                    "message": format!("{domain}: runtime rows {before_count}, candidate rows {after_count}"),
+                })] } else { Vec::<serde_json::Value>::new() },
+                "summary": {
+                    "added": 0,
+                    "removed": 0,
+                    "changed": if changed { 1 } else { 0 },
+                    "possibleRename": 0,
+                    "errorCount": 0,
+                    "warningCount": 0,
+                    "infoCount": if changed { 1 } else { 0 },
+                },
+            }),
+        );
+    }
+    let info_count = changes.len() as i64;
+    let report = serde_json::json!({
+        "schemaVersion": 1,
+        "generatedAt": now_timestamp(),
+        "importGate": "passed",
+        "validationState": "not-applicable",
+        "baselineSource": relative_path(&runtime_db),
+        "runtimeDbPath": relative_path(&runtime_db),
+        "candidateDbPath": relative_path(&candidate_db),
+        "selectedDomains": domains.clone(),
+        "selectedLocales": locales.clone(),
+        "localeCount": locale_count,
+        "totals": {
+            "errorCount": 0,
+            "warningCount": 0,
+            "infoCount": info_count,
+        },
+        "blockingIssues": [],
+        "changes": changes,
+        "domains": domains_report,
+        "summaryMarkdown": format!(
+            "# Catalog DB diff\n\nRuntime: `{}`\nCandidate: `{}`\nInfo changes: {info_count}\n",
+            relative_path(&runtime_db),
+            relative_path(&candidate_db),
+        ),
+    });
+    let report_text = match serde_json::to_string_pretty(&report) {
+        Ok(text) => text,
         Err(error) => {
             fail(&runner, error.to_string());
             return;
         }
     };
-
-    let mut last_mtime = fs::metadata(diff_dir.join(DIFF_STATUS_FILE))
-        .ok()
-        .and_then(|metadata| metadata.modified().ok());
-
-    use std::process::ExitStatus;
-    let exit_status: ExitStatus = loop {
-        poll_status_file(&diff_dir, &runner, &app, &mut last_mtime);
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) => thread::sleep(Duration::from_millis(400)),
-            Err(error) => {
-                fail(&runner, error.to_string());
-                return;
-            }
-        }
-    };
-
-    poll_status_file(&diff_dir, &runner, &app, &mut last_mtime);
-
-    let mut stderr_text = String::new();
-    if let Some(mut stderr) = child.stderr.take() {
-        let _ = stderr.read_to_string(&mut stderr_text);
+    if let Err(error) = fs::write(diff_dir.join(DIFF_REPORT_FILE), format!("{report_text}\n")) {
+        fail(&runner, error.to_string());
+        return;
     }
-
-    let mut final_status = read_diff_status_file(&diff_dir).unwrap_or_else(|| CatalogDiffStatus {
+    let final_status = CatalogDiffStatus {
         state: "completed".to_string(),
         mode: mode.to_string(),
         phase: "done".to_string(),
-        message: "Catalog diff finished".to_string(),
-        started_at: initial.started_at.clone(),
+        message: "Catalog DB diff finished".to_string(),
+        started_at: initial.started_at,
         updated_at: now_timestamp(),
-        selected_domains: domains.clone(),
-        selected_locales: locales.clone(),
+        selected_domains: domains,
+        selected_locales: locales,
         locale_count,
         import_gate: "passed".to_string(),
         error_count: 0,
         warning_count: 0,
-        info_count: 0,
-    });
-
-    if final_status.state == "running" {
-        final_status.state = if exit_status.success() {
-            "completed".to_string()
-        } else {
-            "failed".to_string()
-        };
-        final_status.phase = "done".to_string();
-        final_status.updated_at = now_timestamp();
-    }
-
-    if !exit_status.success() && final_status.import_gate.is_empty() {
-        final_status.import_gate = "blocked".to_string();
-    }
-
+        info_count,
+    };
     runner.set_status(final_status.clone());
     emit_status(&app, &final_status);
+    let _ = write_diff_status_file(&diff_dir, &final_status);
     log::info!(
         target: "catalog-dev-rust-diff",
-        "diff finished state={} import_gate={} errors={} warnings={}",
+        "db diff finished state={} import_gate={} errors={} warnings={} info={}",
         final_status.state,
         final_status.import_gate,
         final_status.error_count,
-        final_status.warning_count
+        final_status.warning_count,
+        final_status.info_count
     );
 }
 
@@ -486,9 +571,8 @@ pub fn start_catalog_diff(
     let runner_for_thread = Arc::clone(&runner);
     let app_for_thread = app.clone();
     let request_for_thread = request.clone();
-    let handle = thread::spawn(move || {
-        run_diff_job(app_for_thread, runner_for_thread, request_for_thread)
-    });
+    let handle =
+        thread::spawn(move || run_diff_job(app_for_thread, runner_for_thread, request_for_thread));
 
     *runner
         .thread
@@ -528,10 +612,7 @@ pub fn clear_poe2db_diff(
         return Err("cannot clear diff while diff is running".to_string());
     }
 
-    let cleared = clear_pipeline_dir_pair(
-        &poe2db_diff_dir_for(false),
-        &poe2db_diff_dir_for(true),
-    )?;
+    let cleared = clear_pipeline_dir_pair(&poe2db_diff_dir_for(false), &poe2db_diff_dir_for(true))?;
     let diff_dir = poe2db_diff_dir();
     let idle = CatalogDiffStatus {
         state: "idle".to_string(),
@@ -549,4 +630,3 @@ pub fn clear_poe2db_diff(
     log::info!(target: "catalog-dev-rust-diff", "cleared diff entries={cleared}");
     Ok(idle)
 }
-

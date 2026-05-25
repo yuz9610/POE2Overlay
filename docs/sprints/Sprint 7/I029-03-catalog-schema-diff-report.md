@@ -72,7 +72,7 @@ Non-goals：
 ## 決策記錄
 
 - **Baseline = `data/catalog.db`**（Rust export → `baseline-snapshot.json`），不是 legacy JSON。
-- **Candidate = `data/poe2db-normalized/`**；**import gate** 在 `diff-report.json.importGate`。
+- **Candidate = `data/stage/clean/` normalized records**；I027-04 後 DB 對比改為 runtime `data/catalog.db` vs candidate `data/stage/catalog.db`。
 - Areas 以 normalized slug 為 canonical id；與 DB 配對經 `displayName.values['zh-TW']` ↔ `area_maps.name`。
 - Node diff orchestrator + domain modules；Catalog Dev Pipeline **Diff / 後續** Tab。
 
@@ -107,7 +107,7 @@ Non-goals：
 **Accept 2026-05-24**
 
 - Rust `catalog_baseline_export.rs` + `catalog_baseline_export` CLI；baseline 自 `catalog.db` 匯出。
-- Node `diff_poe2db_catalog.mjs` + `scripts/poe2db/diff/*`；產出 `data/poe2db-diff/diff-report.json`（`importGate`）。
+- Node `diff_poe2db_catalog.mjs` + `scripts/poe2db/diff/*`；產出 `data/stage/diff/diff-report.json`（`importGate`）。
 - Rust `catalog_diff_runner.rs` + Catalog Dev Pipeline **Diff / 後續** Tab；IPC `start_catalog_diff` / `get_catalog_diff_status` / `get_catalog_diff_report`；event `catalog-diff-status-changed`。
 - npm：`export:catalog-baseline`、`diff:poe2db`、`diff:poe2db:smoke`。
 - 文檔：`ARCHITECTURE.md`、`CATALOG_LOCALE_SCHEMA.md`（I029-03 diff contract）、`CATALOG_SQLITE.md`。

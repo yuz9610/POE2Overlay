@@ -55,7 +55,7 @@ Review 只看兩件事：
 | I012 | 更多 BD | 在 `data/build/` 增加更多 build JSON；可搭配 I032 AI 入庫流程。 | Above the line | 價值高：更多 BD 擴大適用面。可行：schema v2 + BD Manager + `check:build-schema`。 | 已可移交 sprint planning |
 | I013 | 資料驗證 | 原全 `data/` 驗證；**catalog 範圍已併入 I029**。 | Deferred | Sprint 4 I013-01 Deferred 且不 reopen；build 用 `check:build-schema`；catalog 清洗／校驗／diff／import 見 **I029**。 | 無（parent 保留紀錄） |
 | I027 | Catalog 開發維護 UI | 獨立**第三 exe** `poe2-catalog-dev`（**不發布**）：瀏覽／編輯 **`catalog.db`**；dev `--target` 可單啟 overlay／bd-manager／catalog-dev 或全部。 | Above the line | 價值高：維護 catalog 需專用工作台。可行：共用 `CatalogStore`；DB 為 catalog 執行期 SOT。 | 已確認 2026-05-22 |
-| I029 | poe2db Catalog 更新流水線 | 抓取 poe2db → **JSON 中間結果** → 清洗 → 校驗 → schema diff → **導入 DB**；半自動（報告 + 人工確認）。 | Above the line | 價值高：新赛季可重複更新本地 catalog。可行：擴展現有 `collect_poe2db_*.ps1` + I027 對照。areas 區名仍可能人工（Client.txt 對齊）。 | 已確認半自動 2026-05-22 |
+| I029 | poe2db Catalog 更新流水線 | 抓取 poe2db → **JSON 中間結果** → 清洗 → 校驗 → schema diff → **導入 DB**；半自動（報告 + 人工確認）。 | Above the line | 價值高：新赛季可重複更新本地 catalog。可行：Catalog Dev 資料管理 pipeline + I027 對照。areas 區名仍可能人工（Client.txt 對齊）。 | 已確認半自動 2026-05-22 |
 | I030 | 全鏈路多語言 | UI、build、catalog、areas **全部**支援多語言；執行期 locale 須與 **Client.txt 遊戲語言**一致。 | Above the line | 價值高：簡中／英文玩家可用。可行但工作量大：catalog DB schema、areas 多 locale、Overlay i18n。 | Step 2 先 I030-01 架構決策 |
 | I031 | Act／地圖通關計時 | 記錄完成各 Act、每張地圖停留時間；城鎮等重訪地圖 **累計** 時長。 | Above the line | 價值中：leveling／speedrun 自我對照。可行：`Client.txt` 換區 + areas section；Act1 完成 = **首次進入 Act2 任一 map**（I031-01 定案）。 | — |
 | I032 | AI build 入庫工作流 | Prompt／工具鏈依 schema 從攻略產 build → BD Manager 瀏覽修改 → **發布**寫入 `data/build/<檔名>.json`；草稿 **`data/build/.drafts/`**。 | Above the line | 價值高：降低 BD 入庫成本；延伸 [CREATE_BUILD.md](./CREATE_BUILD.md)。可行：外部 AI + 本機校驗；不內嵌 LLM API。 | 已確認發布語意 2026-05-22 |
@@ -89,7 +89,7 @@ Build JSON (data/build/)  →  仍為獨立檔案；不由 catalog 流水線覆�
 settings / profile JSON  →  維持各模組直接讀寫
 ```
 
-- **流水線命名（2026-05-24）**：抓取 → 清理 → 生成候選 DB → 對比 → 編輯 → 發布。所有中間產物統一在 `data/stage/<step>/`；舊 `data/poe2db-*/` 為 transitional path，待 task 拆分後遷移。
+- **流水線命名（2026-05-24）**：抓取 → 清理 → 生成候選 DB → 對比 → 編輯 → 發布。所有中間產物統一在 `data/stage/<step>/`。
 - **生成（原 import）**：產出 `data/stage/catalog-dev/catalog.db`，**不**自動 replace runtime；強制模式以 fallback 補齊缺 locale（ad-hoc-012）。
 - **對比範圍**：只比候選 DB 與 runtime `data/catalog.db`（DB-only），不再對 normalized JSON；對比是發布唯一 gate。
 - **清理**：validation 仍計算錯誤／警告，但**只供診斷顯示**，不阻擋生成或發布。

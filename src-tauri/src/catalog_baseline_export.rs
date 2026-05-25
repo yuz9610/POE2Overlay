@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use rusqlite::{Connection, Row};
+use rusqlite::{Connection, OptionalExtension, Row};
 use serde::Serialize;
 
 const BASELINE_SCHEMA_VERSION: i64 = 1;
@@ -111,14 +111,19 @@ pub fn init_catalog_paths() -> Result<(), String> {
 }
 
 pub fn default_baseline_snapshot_path() -> std::path::PathBuf {
-    crate::paths::data_dir().join("poe2db-diff").join("baseline-snapshot.json")
+    crate::paths::data_dir()
+        .join("stage")
+        .join("diff")
+        .join("baseline-snapshot.json")
 }
 
 fn default_catalog_db_path() -> std::path::PathBuf {
     crate::paths::data_dir().join("catalog.db")
 }
 
-pub fn export_catalog_baseline_to_file(output_path: &Path) -> Result<CatalogBaselineSnapshot, String> {
+pub fn export_catalog_baseline_to_file(
+    output_path: &Path,
+) -> Result<CatalogBaselineSnapshot, String> {
     let db_path = default_catalog_db_path();
     if !db_path.is_file() {
         return Err(format!(
@@ -139,9 +144,11 @@ pub fn export_catalog_baseline_to_file(output_path: &Path) -> Result<CatalogBase
 pub fn export_catalog_baseline(db_path: &Path) -> Result<CatalogBaselineSnapshot, String> {
     let conn = Connection::open(db_path).map_err(|error| error.to_string())?;
     let db_schema_version: i64 = conn
-        .query_row("SELECT version FROM schema_version WHERE id = 1", [], |row| {
-            row.get(0)
-        })
+        .query_row(
+            "SELECT version FROM schema_version WHERE id = 1",
+            [],
+            |row| row.get(0),
+        )
         .map_err(|error| error.to_string())?;
 
     let sections = load_area_sections(&conn)?;
@@ -165,6 +172,9 @@ pub fn export_catalog_baseline(db_path: &Path) -> Result<CatalogBaselineSnapshot
 }
 
 fn load_area_sections(conn: &Connection) -> Result<Vec<BaselineAreaSection>, String> {
+    if has_new_area_rows(conn)? {
+        return load_catalog_area_sections(conn);
+    }
     let mut stmt = conn
         .prepare(
             "SELECT s.name, s.sort_order, t.name AS town_name
@@ -187,6 +197,9 @@ fn load_area_sections(conn: &Connection) -> Result<Vec<BaselineAreaSection>, Str
 }
 
 fn load_area_maps(conn: &Connection) -> Result<Vec<BaselineAreaMap>, String> {
+    if has_new_area_rows(conn)? {
+        return load_catalog_area_maps(conn);
+    }
     let mut stmt = conn
         .prepare(
             "SELECT m.name, s.name AS section_name, m.town_name, m.hint, m.town_hint,
@@ -210,6 +223,105 @@ fn load_area_maps(conn: &Connection) -> Result<Vec<BaselineAreaMap>, String> {
         .map_err(|error| error.to_string())?;
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|error| error.to_string())
+}
+
+fn table_exists(conn: &Connection, table: &str) -> Result<bool, String> {
+    let count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+            [table],
+            |row| row.get(0),
+        )
+        .map_err(|error| error.to_string())?;
+    Ok(count > 0)
+}
+
+fn has_new_area_rows(conn: &Connection) -> Result<bool, String> {
+    if !table_exists(conn, "catalog_area_entries")? {
+        return Ok(false);
+    }
+    let count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM catalog_area_entries", [], |row| {
+            row.get(0)
+        })
+        .map_err(|error| error.to_string())?;
+    Ok(count > 0)
+}
+
+fn load_catalog_area_sections(conn: &Connection) -> Result<Vec<BaselineAreaSection>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT s.section_id, s.sort_order, COALESCE(t.area_id, '') AS town_id
+             FROM catalog_area_sections s
+             LEFT JOIN catalog_area_entries t
+               ON t.section_id = s.section_id AND t.kind = 'town'
+             ORDER BY s.sort_order, s.section_id",
+        )
+        .map_err(|error| error.to_string())?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok(BaselineAreaSection {
+                name: row.get(0)?,
+                sort_order: row.get(1)?,
+                town_name: row.get(2)?,
+            })
+        })
+        .map_err(|error| error.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.to_string())
+}
+
+fn localized_area_value(
+    conn: &Connection,
+    record_key: &str,
+    field: &str,
+) -> Result<String, String> {
+    let value: Option<String> = conn
+        .query_row(
+            "SELECT value FROM catalog_localized_text
+             WHERE resource = 'areas' AND record_key = ?1 AND field = ?2 AND locale = 'zh-TW'",
+            (record_key, field),
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| error.to_string())?;
+    Ok(value.unwrap_or_default())
+}
+
+fn load_catalog_area_maps(conn: &Connection) -> Result<Vec<BaselineAreaMap>, String> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT e.area_id, e.section_id, e.town_id,
+                    (SELECT COUNT(*) FROM catalog_area_rewards r WHERE r.area_id = e.area_id)
+             FROM catalog_area_entries e
+             JOIN catalog_area_sections s ON s.section_id = e.section_id
+             WHERE e.kind = 'map'
+             ORDER BY s.sort_order, e.sort_order, e.area_id",
+        )
+        .map_err(|error| error.to_string())?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, i64>(3)?,
+            ))
+        })
+        .map_err(|error| error.to_string())?;
+    let mut maps = Vec::new();
+    for row in rows {
+        let (area_id, section_id, town_id, reward_count) = row.map_err(|e| e.to_string())?;
+        maps.push(BaselineAreaMap {
+            hint: localized_area_value(conn, &area_id, "hint")?,
+            town_hint: localized_area_value(conn, &area_id, "town_hint")?,
+            name: area_id,
+            section_name: section_id,
+            town_name: town_id,
+            reward_count,
+        });
+    }
+    Ok(maps)
 }
 
 fn load_gems(conn: &Connection) -> Result<Vec<BaselineGem>, String> {

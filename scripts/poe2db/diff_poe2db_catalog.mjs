@@ -2,12 +2,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { diffAreas } from "./poe2db/diff/diff-areas.mjs";
-import { diffItemBases } from "./poe2db/diff/diff-item-bases.mjs";
-import { diffModifiers } from "./poe2db/diff/diff-modifiers.mjs";
-import { diffSkills } from "./poe2db/diff/diff-skills.mjs";
-import { buildDiffReport } from "./poe2db/diff/build-report.mjs";
-import { loadCandidateNormalized } from "./poe2db/diff/load-candidate-normalized.mjs";
+import { diffAreas } from "./diff/diff-areas.mjs";
+import { diffItemBases } from "./diff/diff-item-bases.mjs";
+import { diffModifiers } from "./diff/diff-modifiers.mjs";
+import { diffSkills } from "./diff/diff-skills.mjs";
+import { buildDiffReport } from "./diff/build-report.mjs";
+import { loadCandidateNormalized } from "./diff/load-candidate-normalized.mjs";
 import {
   nowIso,
   readJsonFile,
@@ -17,7 +17,7 @@ import {
 } from "./poe2db_catalog_util.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, "..");
+const repoRoot = path.resolve(__dirname, "../..");
 
 const DIFF_REPORT_FILE = "diff-report.json";
 const DIFF_SUMMARY_FILE = "diff-summary.md";
@@ -37,9 +37,9 @@ function collectFlagValues(argv, startIndex) {
 function parseArgs(argv) {
   const options = {
     smoke: false,
-    baselineSnapshot: path.join(repoRoot, "data", "poe2db-diff", BASELINE_SNAPSHOT_FILE),
-    normalizedDir: path.join(repoRoot, "data", "poe2db-normalized"),
-    outputDir: path.join(repoRoot, "data", "poe2db-diff"),
+    baselineSnapshot: path.join(repoRoot, "data", "stage", "diff", BASELINE_SNAPSHOT_FILE),
+    normalizedDir: path.join(repoRoot, "data", "stage", "clean"),
+    outputDir: path.join(repoRoot, "data", "stage", "diff"),
     domains: [],
     locales: [],
   };
@@ -66,17 +66,17 @@ function parseArgs(argv) {
   }
   if (options.smoke) {
     if (!hasNormalizedDir) {
-      options.normalizedDir = path.join(repoRoot, "data", "poe2db-test", "normalized");
+      options.normalizedDir = path.join(repoRoot, "data", "stage", "clean-smoke");
     }
     if (!hasOutputDir) {
-      options.outputDir = path.join(repoRoot, "data", "poe2db-test", "diff");
+      options.outputDir = path.join(repoRoot, "data", "stage", "diff-smoke");
     }
     if (!hasBaseline) {
       options.baselineSnapshot = path.join(
         repoRoot,
         "data",
-        "poe2db-test",
-        "diff",
+        "stage",
+        "diff-smoke",
         BASELINE_SNAPSHOT_FILE,
       );
     }

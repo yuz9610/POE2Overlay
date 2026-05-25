@@ -142,7 +142,7 @@ export function CollectionTaskPanel({
 
       {!loading && tasks.length === 0 && (
         <p className="collection-panel__msg">
-          尚未配置收集任務。可在 data/areas.json 的 rewards 中加入 priority 為 M（Must）的項目。
+          尚未配置收集任務。可在 Catalog Dev 的 areas rewards 中加入 priority 為 M（Must）的項目。
         </p>
       )}
 

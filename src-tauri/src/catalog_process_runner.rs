@@ -17,7 +17,7 @@ use crate::catalog_pipeline_util::{
 
 const PROCESS_STATUS_FILE: &str = "process-status.json";
 const VALIDATION_SUMMARY_FILE: &str = "validation-summary.json";
-const PROCESS_SCRIPT: &str = "scripts/process_poe2db_catalog.mjs";
+const PROCESS_SCRIPT: &str = "scripts/poe2db/process_poe2db_catalog.mjs";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -159,15 +159,11 @@ impl CatalogProcessRunner {
             Ok(guard) => guard,
             Err(_) => return,
         };
-        if guard
-            .as_ref()
-            .is_some_and(|handle| handle.is_finished())
-        {
+        if guard.as_ref().is_some_and(|handle| handle.is_finished()) {
             *guard = None;
         }
     }
 }
-
 
 fn resolve_process_paths(smoke: bool) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), String> {
     let repo_root = resolve_repo_root();
@@ -189,9 +185,9 @@ fn resolve_process_paths(smoke: bool) -> Result<(PathBuf, PathBuf, PathBuf, Path
 
 fn read_json_file<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
     let raw = fs::read_to_string(path).map_err(|error| error.to_string())?;
-    serde_json::from_str(&raw).map_err(|error| format!("invalid JSON at {}: {error}", path.display()))
+    serde_json::from_str(&raw)
+        .map_err(|error| format!("invalid JSON at {}: {error}", path.display()))
 }
-
 
 fn write_process_status_file(dir: &Path, status: &CatalogProcessStatus) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|error| error.to_string())?;
@@ -252,27 +248,28 @@ fn run_process_job(
     let locales = normalize_locales(request.locales.as_deref());
     let locale_count = locales.len() as i64;
 
-    let (repo_root, staging_dir, normalized_dir, script_path) = match resolve_process_paths(request.smoke) {
-        Ok(paths) => paths,
-        Err(message) => {
-            let status = CatalogProcessStatus {
-                state: "failed".to_string(),
-                mode: mode.to_string(),
-                phase: "init".to_string(),
-                message,
-                started_at: now_timestamp(),
-                updated_at: now_timestamp(),
-                selected_domains: domains.clone(),
-                selected_locales: locales.clone(),
-                locale_count,
-                error_count: 0,
-                warning_count: 0,
-            };
-            runner.set_status(status.clone());
-            emit_status(&app, &status);
-            return;
-        }
-    };
+    let (repo_root, staging_dir, normalized_dir, script_path) =
+        match resolve_process_paths(request.smoke) {
+            Ok(paths) => paths,
+            Err(message) => {
+                let status = CatalogProcessStatus {
+                    state: "failed".to_string(),
+                    mode: mode.to_string(),
+                    phase: "init".to_string(),
+                    message,
+                    started_at: now_timestamp(),
+                    updated_at: now_timestamp(),
+                    selected_domains: domains.clone(),
+                    selected_locales: locales.clone(),
+                    locale_count,
+                    error_count: 0,
+                    warning_count: 0,
+                };
+                runner.set_status(status.clone());
+                emit_status(&app, &status);
+                return;
+            }
+        };
 
     if !staging_dir.is_dir() {
         let status = CatalogProcessStatus {
@@ -433,9 +430,8 @@ fn run_process_job(
         };
         final_status.state = "failed".to_string();
         final_status.phase = "error".to_string();
-        final_status.message = format!(
-            "Process script exited before updating status (exit={exit_code}).{detail}"
-        );
+        final_status.message =
+            format!("Process script exited before updating status (exit={exit_code}).{detail}");
         final_status.updated_at = now_timestamp();
     } else if final_status.state == "running" {
         final_status.state = if exit_status.success() {
@@ -468,7 +464,10 @@ fn count_json_records(path: &Path) -> u64 {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) else {
         return 0;
     };
-    value.as_array().map(|array| array.len() as u64).unwrap_or(0)
+    value
+        .as_array()
+        .map(|array| array.len() as u64)
+        .unwrap_or(0)
 }
 
 fn count_json_records_in_dir(dir: &Path) -> u64 {
@@ -480,13 +479,7 @@ fn count_json_records_in_dir(dir: &Path) -> u64 {
     };
     entries
         .flatten()
-        .filter(|entry| {
-            entry
-                .path()
-                .extension()
-                .and_then(|value| value.to_str())
-                == Some("json")
-        })
+        .filter(|entry| entry.path().extension().and_then(|value| value.to_str()) == Some("json"))
         .count() as u64
 }
 
@@ -594,9 +587,8 @@ fn build_normalized_domain_summary(
                     value: map_count,
                 },
             ];
-            let summary_label = format!(
-                "{section_count} sections · {map_count} maps · {locales} 語系"
-            );
+            let summary_label =
+                format!("{section_count} sections · {map_count} maps · {locales} 語系");
             CatalogNormalizedDomainSummary {
                 domain: domain.to_string(),
                 record_count: map_count,
@@ -617,20 +609,16 @@ fn build_normalized_domain_summary(
                 record_count,
                 summary_label,
                 locale_count,
-                stats: vec![
-                    CatalogDomainStat {
-                        label: "gems".to_string(),
-                        value: record_count,
-                    },
-                ],
+                stats: vec![CatalogDomainStat {
+                    label: "gems".to_string(),
+                    value: record_count,
+                }],
                 sample_paths: vec!["skills/gems.json".to_string()],
             }
         }
         "item-bases" => {
-            let category_count =
-                count_json_records_in_dir(&normalized_dir.join("item-bases"));
-            let record_count =
-                count_item_base_category_records(&normalized_dir.join("item-bases"));
+            let category_count = count_json_records_in_dir(&normalized_dir.join("item-bases"));
+            let record_count = count_item_base_category_records(&normalized_dir.join("item-bases"));
             let summary_label =
                 format!("{record_count} bases · {category_count} categories · {locale_count} 語系");
             CatalogNormalizedDomainSummary {
@@ -827,4 +815,3 @@ pub fn patch_normalized_localized(
 
     crate::catalog_normalized_patch::patch_normalized_localized(request)
 }
-

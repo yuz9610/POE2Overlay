@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 
 param(
-    [string]$StagingDir = "data/poe2db-staging",
+    [string]$StagingDir = "data/stage/fetch",
     [string[]]$Locales = @("zh-TW", "zh-CN", "en"),
     [string[]]$Domains = @("all"),
     [switch]$SmokeTest,
@@ -11,18 +11,18 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$RepoRoot = Split-Path -Parent $PSScriptRoot
+$RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location $RepoRoot
 
-. (Join-Path $PSScriptRoot "_InitializeUtf8Console.ps1")
-. (Join-Path $PSScriptRoot "poe2db/Poe2DbCommon.ps1")
-. (Join-Path $PSScriptRoot "poe2db/Poe2DbFetchRun.ps1")
-. (Join-Path $PSScriptRoot "poe2db/Fetch-Areas.ps1")
-. (Join-Path $PSScriptRoot "poe2db/Fetch-Skills.ps1")
-. (Join-Path $PSScriptRoot "poe2db/Fetch-ItemBases.ps1")
-. (Join-Path $PSScriptRoot "poe2db/Fetch-Modifiers.ps1")
-. (Join-Path $PSScriptRoot "poe2db/Poe2DbFetchPages.ps1")
-. (Join-Path $PSScriptRoot "poe2db/Poe2DbLocaleSync.ps1")
+. (Join-Path (Split-Path -Parent $PSScriptRoot) "_InitializeUtf8Console.ps1")
+. (Join-Path $PSScriptRoot "Poe2DbCommon.ps1")
+. (Join-Path $PSScriptRoot "Poe2DbFetchRun.ps1")
+. (Join-Path $PSScriptRoot "Fetch-Areas.ps1")
+. (Join-Path $PSScriptRoot "Fetch-Skills.ps1")
+. (Join-Path $PSScriptRoot "Fetch-ItemBases.ps1")
+. (Join-Path $PSScriptRoot "Fetch-Modifiers.ps1")
+. (Join-Path $PSScriptRoot "Poe2DbFetchPages.ps1")
+. (Join-Path $PSScriptRoot "Poe2DbLocaleSync.ps1")
 
 function Expand-Poe2DbStringArray {
     param([string[]]$Values)
@@ -130,29 +130,46 @@ try {
     }
 
     $remainingGaps = @($Context.PageCoverageGaps).Count
-    $finalState = if ($Context.HardFailureCount -gt 0 -or $remainingGaps -gt 0) { "failed" } else { "completed" }
+    $hasRecoverableIssues = $Context.HardFailureCount -gt 0 -or $remainingGaps -gt 0
+    $finalState = "completed"
+    $finalMessage = if ($hasRecoverableIssues) {
+        "Fetch orchestration finished with recoverable fetch/parse issues"
+    } else {
+        "Fetch orchestration finished"
+    }
     Update-Poe2DbFetchProgress -Context $Context -ForceFlush
-    Update-Poe2DbFetchStatus -Context $Context -State $finalState -Phase "done" -Message "Fetch orchestration finished"
-    $manifestPath = Write-Poe2DbFetchManifest -Context $Context -State $finalState
+    Update-Poe2DbFetchStatus -Context $Context -State $finalState -Phase "done" -Message $finalMessage
+    $manifestPath = ""
+    try {
+        $manifestPath = Write-Poe2DbFetchManifest -Context $Context -State $finalState
+    } catch {
+        Write-Warning "Failed to write fetch manifest: $($_.Exception.Message)"
+    }
 
     Write-Host "Wrote staging to: $($Context.StagingDir)"
-    Write-Host "Manifest: $manifestPath"
+    if ($manifestPath -ne "") {
+        Write-Host "Manifest: $manifestPath"
+    }
     Write-Host "Mode: $(if ($Context.SmokeTest) { 'smoke' } else { 'full' })$(if ($Context.RetryFailed) { ' retry-failed' } else { '' })"
     Write-Host "Domains: $($selectedDomains -join ', ')"
-    
-    Write-Host "Hard failures: $($Context.HardFailureCount)"
 
-    if ($Context.HardFailureCount -gt 0) {
-        exit 1
-    }
+    Write-Host "Hard failures: $($Context.HardFailureCount)"
 } catch {
     if ($_.Exception -is [System.OperationCanceledException]) {
         Update-Poe2DbFetchStatus -Context $Context -State "cancelled" -Phase "done" -Message "Fetch cancelled by user"
-        Write-Poe2DbFetchManifest -Context $Context -State "cancelled" | Out-Null
+        try {
+            Write-Poe2DbFetchManifest -Context $Context -State "cancelled" | Out-Null
+        } catch {
+            Write-Warning "Failed to write cancelled fetch manifest: $($_.Exception.Message)"
+        }
         exit 130
     }
     Update-Poe2DbFetchStatus -Context $Context -State "failed" -Phase "error" -Message $_.Exception.Message
-    Write-Poe2DbFetchManifest -Context $Context -State "failed" | Out-Null
+    try {
+        Write-Poe2DbFetchManifest -Context $Context -State "failed" | Out-Null
+    } catch {
+        Write-Warning "Failed to write failed fetch manifest: $($_.Exception.Message)"
+    }
     Write-Error $_.Exception.Message
     exit 1
 }

@@ -307,7 +307,7 @@ export function SettingsPanel({
 
         <p className="hint">
           遊戲內需要開啟：設定 → 介面 → 寫入日誌文件。區域提示可編輯{" "}
-          <code>data/areas.json</code>；<code>rewards</code> 可使用{" "}
+          <code>data/catalog.db</code>；<code>rewards</code> 可使用{" "}
           <code>Q/M/H/O</code> priority（Quest 必做 / Must 全收集 / High / Optional），Must 會顯示在收集卡片。
         </p>
         <p className="hint">

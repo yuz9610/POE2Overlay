@@ -307,10 +307,12 @@ export type CatalogFetchDomainId = "areas" | "skills" | "item-bases" | "modifier
 export type CatalogLocaleId = "zh-TW" | "zh-CN" | "en";
 
 export type CatalogDevBrowseDomainId = CatalogFetchDomainId;
+export type CatalogDevBrowseSource = "runtime" | "candidate";
 
 export interface CatalogDevBrowseRequest {
   domain: CatalogDevBrowseDomainId;
   locale: CatalogLocaleId;
+  source?: CatalogDevBrowseSource;
 }
 
 export interface CatalogDevBrowseEntry {
@@ -318,6 +320,7 @@ export interface CatalogDevBrowseEntry {
   displayName: string;
   sectionId?: string;
   sectionLabel?: string;
+  groupPath?: string[];
   subtitle?: string;
   order: number;
   isTown: boolean;
@@ -327,6 +330,8 @@ export interface CatalogDevBrowseEntry {
 export interface CatalogDevBrowseSummary {
   domain: CatalogDevBrowseDomainId;
   locale: CatalogLocaleId;
+  source: CatalogDevBrowseSource;
+  dbPath: string;
   entries: CatalogDevBrowseEntry[];
 }
 
@@ -335,6 +340,7 @@ export interface CatalogDevBrowseDetailRequest {
   locale: CatalogLocaleId;
   entryId: string;
   sectionId?: string;
+  source?: CatalogDevBrowseSource;
 }
 
 export interface CatalogDevBrowseField {
@@ -346,6 +352,8 @@ export interface CatalogDevBrowseField {
 export interface CatalogDevBrowseDetail {
   domain: CatalogDevBrowseDomainId;
   locale: CatalogLocaleId;
+  source: CatalogDevBrowseSource;
+  dbPath: string;
   entryId: string;
   displayName: string;
   fields: CatalogDevBrowseField[];
@@ -357,6 +365,10 @@ export interface StartCatalogFetchRequest {
   retryFailed?: boolean;
   domains?: CatalogFetchDomainId[];
   locales?: CatalogLocaleId[];
+}
+
+export interface ClearPoe2dbStagingRequest {
+  domains?: CatalogFetchDomainId[];
 }
 
 export interface CatalogFetchStatus {
@@ -457,6 +469,7 @@ export interface CatalogFetchStagingDomainSummary {
   summaryLabel: string;
   localeCount: number;
   stats: CatalogDomainStat[];
+  summaries?: CatalogFetchManifestSummary[];
   samplePaths: string[];
 }
 
@@ -601,6 +614,8 @@ export interface CatalogDiffReport {
   importGate: string;
   validationState: string;
   baselineSource: string;
+  runtimeDbPath?: string;
+  candidateDbPath?: string;
   selectedDomains: string[];
   selectedLocales: string[];
   localeCount?: number;
@@ -615,6 +630,7 @@ export interface StartCatalogImportRequest {
   smoke: boolean;
   confirmWarnings?: boolean;
   force?: boolean;
+  publish?: boolean;
   domains?: CatalogFetchDomainId[];
   locales?: CatalogLocaleId[];
 }
@@ -634,6 +650,7 @@ export interface CatalogImportStatus {
   errorCount?: number;
   confirmWarnings?: boolean;
   forceImport?: boolean;
+  publish?: boolean;
 }
 
 export interface CatalogImportDomainReimport {
@@ -661,6 +678,9 @@ export interface CatalogImportReport {
   jsonWritten?: boolean;
   dbReimportPending?: boolean;
   catalogDbPath?: string;
+  publishRuntimePath?: string;
+  publishCandidatePath?: string;
+  publishBackupPath?: string;
   dbReimport?: {
     domains: CatalogImportDomainReimport[];
   };

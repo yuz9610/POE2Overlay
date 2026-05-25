@@ -98,4 +98,3 @@ Non-goals：
 ### Step 5 驗收（2026-05-22）
 
 Accept。人類手動驗收通過。無暫時性 diagnostic log 需清理。
-

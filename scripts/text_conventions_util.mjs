@@ -3,8 +3,6 @@ export function isSkippedPath(relativePath) {
   const normalized = relativePath.replaceAll("\\", "/");
   return (
     normalized.startsWith("src-tauri/gen/") ||
-    normalized.startsWith("data/poe2db-staging/") ||
-    normalized.startsWith("data/poe2db-staging-test/") ||
-    normalized.startsWith("data/poe2db-normalized/")
+    normalized.startsWith("data/stage/")
   );
 }

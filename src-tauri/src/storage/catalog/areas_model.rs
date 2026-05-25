@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-/// On-disk shape of `data/areas.json` (unchanged for editors and git).
+/// Runtime area catalog shape reconstructed from catalog schema 1.0.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct AreaBook {
     #[serde(default)]
@@ -44,7 +44,7 @@ pub struct AreaMapReward {
     pub priority: String,
 }
 
-/// Areas catalog (single `areas.json` source).
+/// Areas catalog (single `data/catalog.db` source).
 #[derive(Debug, Clone)]
 pub struct AreasCatalog {
     pub book: AreaBook,

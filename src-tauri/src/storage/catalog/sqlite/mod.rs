@@ -11,14 +11,11 @@ pub use db::CatalogDb;
 pub use equipment_query::{best_modifier_tier, item_bases_for_pool, ItemBaseRow};
 pub use import_catalog::{ensure_resource_imported, import_resource, import_resource_from_path};
 
-use std::collections::HashSet;
-use std::fs;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 
-use crate::storage::catalog::areas_loader::JsonAreasCatalogLoader;
 use crate::storage::catalog::areas_model::{
     AreaBook, AreaEntry, AreaMapReward, AreaSection, AreasCatalog, TownEntry,
 };
@@ -45,148 +42,52 @@ impl SqliteAreasCatalogLoader {
         self.db.connection()
     }
 
-    fn needs_import(&self) -> Result<bool, StorageError> {
-        if !self.db.path().is_file() {
-            return Ok(true);
-        }
-        let Some(json_mtime) = JsonAreasCatalogLoader.areas_catalog_modified() else {
-            return Ok(false);
-        };
-        let db_mtime = fs::metadata(self.db.path())
-            .ok()
-            .and_then(|m| m.modified().ok());
-        Ok(db_mtime.map(|db| json_mtime > db).unwrap_or(true))
-    }
-
-    pub fn import_from_json_files(&self) -> Result<(), StorageError> {
-        let catalog = JsonAreasCatalogLoader.load_areas_catalog()?;
-        self.import_catalog(&catalog)
-    }
-
-    pub fn import_catalog(&self, catalog: &AreasCatalog) -> Result<(), StorageError> {
-        crate::storage::catalog_import_lock::with_catalog_import_lock(|| {
-            self.import_catalog_unlocked(catalog)
-        })
-    }
-
-    fn import_catalog_unlocked(&self, catalog: &AreasCatalog) -> Result<(), StorageError> {
-        let mut conn = self.connection()?;
-        let tx = conn.transaction()?;
-
-        tx.execute("DELETE FROM area_map_rewards", [])?;
-        tx.execute("DELETE FROM area_maps", [])?;
-        tx.execute("DELETE FROM area_towns", [])?;
-        tx.execute("DELETE FROM area_sections", [])?;
-
-        let mut imported_maps = HashSet::new();
-
-        for (section_index, section) in catalog.book.sections.iter().enumerate() {
-            tx.execute(
-                "INSERT INTO area_sections (name, sort_order) VALUES (?1, ?2)",
-                params![section.name, section_index as i64],
-            )?;
-            let section_id = tx.last_insert_rowid();
-
-            tx.execute(
-                "INSERT INTO area_towns (name, section_id, default_hint, season_reward)
-                 VALUES (?1, ?2, ?3, ?4)",
-                params![section.town.name, section_id, section.town.default_hint, ""],
-            )?;
-
-            for entry in &section.maps {
-                if !imported_maps.insert(entry.name.clone()) {
-                    log::warn!(
-                        target: "overlay-rust-catalog",
-                        "skip duplicate map {} in section {} during import",
-                        entry.name,
-                        section.name
-                    );
-                    continue;
-                }
-                tx.execute(
-                    "INSERT INTO area_maps (name, section_id, town_name, hint, town_hint, season_reward)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                    params![
-                        entry.name,
-                        section_id,
-                        section.town.name,
-                        entry.hint,
-                        entry.town_hint,
-                        ""
-                    ],
-                )?;
-                for (reward_index, reward) in entry.rewards.iter().enumerate() {
-                    tx.execute(
-                        "INSERT INTO area_map_rewards (map_name, sort_order, label, text, priority)
-                         VALUES (?1, ?2, ?3, ?4, ?5)",
-                        params![
-                            entry.name,
-                            reward_index as i64,
-                            reward.label,
-                            reward.text,
-                            reward.priority
-                        ],
-                    )?;
-                }
-            }
-        }
-
-        tx.commit()?;
-        log::info!(
-            target: "overlay-rust-catalog",
-            "imported areas catalog into {}",
-            self.db.path().display()
-        );
-        Ok(())
-    }
-
     fn load_book(&self, conn: &Connection) -> Result<AreaBook, StorageError> {
         let mut sections = Vec::new();
-        let mut stmt =
-            conn.prepare("SELECT id, name FROM area_sections ORDER BY sort_order, id")?;
-        let section_rows = stmt.query_map([], |row| {
-            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
-        })?;
+        let mut stmt = conn.prepare(
+            "SELECT section_id FROM catalog_area_sections ORDER BY sort_order, section_id",
+        )?;
+        let section_rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
 
         for section_row in section_rows {
-            let (section_id, section_name) = section_row?;
+            let section_id = section_row?;
             let town = conn.query_row(
-                "SELECT name, default_hint FROM area_towns WHERE section_id = ?1",
+                "SELECT area_id FROM catalog_area_entries
+                 WHERE section_id = ?1 AND kind = 'town'
+                 ORDER BY sort_order, area_id
+                 LIMIT 1",
                 params![section_id],
                 |row| {
+                    let town_id = row.get::<_, String>(0)?;
                     Ok(TownEntry {
-                        name: row.get(0)?,
-                        default_hint: row.get(1)?,
+                        name: localized_area_value(conn, &town_id, "name", &town_id)?,
+                        default_hint: localized_area_value(conn, &town_id, "default_hint", "")?,
                     })
                 },
             )?;
 
             let mut maps = Vec::new();
             let mut map_stmt = conn.prepare(
-                "SELECT name, hint, town_hint FROM area_maps
-                 WHERE section_id = ?1 ORDER BY rowid",
+                "SELECT area_id FROM catalog_area_entries
+                 WHERE section_id = ?1 AND kind = 'map'
+                 ORDER BY sort_order, area_id",
             )?;
-            let map_rows = map_stmt.query_map(params![section_id], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                ))
-            })?;
+            let map_rows =
+                map_stmt.query_map(params![section_id], |row| row.get::<_, String>(0))?;
 
             for map_row in map_rows {
-                let (name, hint, town_hint) = map_row?;
-                let rewards = load_map_rewards(conn, &name)?;
+                let area_id = map_row?;
+                let rewards = load_map_rewards(conn, &area_id)?;
                 maps.push(AreaEntry {
-                    name,
-                    hint,
+                    name: localized_area_value(conn, &area_id, "name", &area_id)?,
+                    hint: localized_area_value(conn, &area_id, "hint", "")?,
                     rewards,
-                    town_hint,
+                    town_hint: localized_area_value(conn, &area_id, "town_hint", "")?,
                 });
             }
 
             sections.push(AreaSection {
-                name: section_name,
+                name: section_id,
                 town,
                 maps,
             });
@@ -196,16 +97,42 @@ impl SqliteAreasCatalogLoader {
     }
 }
 
-fn load_map_rewards(conn: &Connection, map_name: &str) -> Result<Vec<AreaMapReward>, StorageError> {
+fn localized_area_value(
+    conn: &Connection,
+    record_key: &str,
+    field: &str,
+    fallback: &str,
+) -> rusqlite::Result<String> {
+    let value: Option<String> = conn
+        .query_row(
+            "SELECT value FROM catalog_localized_text
+             WHERE resource = 'areas' AND record_key = ?1 AND field = ?2 AND locale = 'zh-TW'",
+            params![record_key, field],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(value
+        .filter(|text| !text.is_empty())
+        .unwrap_or_else(|| fallback.to_string()))
+}
+
+fn area_reward_record_key(area_id: &str, sort_order: i64, reward_id: &str) -> String {
+    format!("{area_id}|{sort_order}|{reward_id}")
+}
+
+fn load_map_rewards(conn: &Connection, area_id: &str) -> Result<Vec<AreaMapReward>, StorageError> {
     let mut rewards = Vec::new();
     let mut stmt = conn.prepare(
-        "SELECT label, text, priority FROM area_map_rewards
-         WHERE map_name = ?1 ORDER BY sort_order, id",
+        "SELECT reward_id, sort_order, priority FROM catalog_area_rewards
+         WHERE area_id = ?1 ORDER BY sort_order, reward_id",
     )?;
-    for row in stmt.query_map(params![map_name], |row| {
+    for row in stmt.query_map(params![area_id], |row| {
+        let reward_id = row.get::<_, String>(0)?;
+        let sort_order = row.get::<_, i64>(1)?;
+        let record_key = area_reward_record_key(area_id, sort_order, &reward_id);
         Ok(AreaMapReward {
-            label: row.get(0)?,
-            text: row.get(1)?,
+            label: localized_area_value(conn, &record_key, "reward_label", &reward_id)?,
+            text: localized_area_value(conn, &record_key, "reward_text", "")?,
             priority: row.get(2)?,
         })
     })? {
@@ -216,8 +143,11 @@ fn load_map_rewards(conn: &Connection, map_name: &str) -> Result<Vec<AreaMapRewa
 
 impl AreasCatalogLoader for SqliteAreasCatalogLoader {
     fn load_areas_catalog(&self) -> Result<AreasCatalog, StorageError> {
-        if self.needs_import()? {
-            self.import_from_json_files()?;
+        if !self.db.path().is_file() {
+            return Err(StorageError::NotFound {
+                resource: "catalog.db".to_string(),
+                path: Some(self.db.path().to_path_buf()),
+            });
         }
         let conn = self.connection()?;
         let book = self.load_book(&conn)?;
@@ -225,7 +155,8 @@ impl AreasCatalogLoader for SqliteAreasCatalogLoader {
     }
 
     fn areas_catalog_modified(&self) -> Option<SystemTime> {
-        // Hot reload must track areas.json, not catalog.db (DB only updates after import).
-        JsonAreasCatalogLoader.areas_catalog_modified()
+        std::fs::metadata(self.db.path())
+            .ok()
+            .and_then(|meta| meta.modified().ok())
     }
 }

@@ -1,15 +1,13 @@
-//! Catalog Dev read-only browse over pipeline `catalog.db` + `areasInfo_{locale}.json`.
+//! Catalog Dev read-only browse over pipeline `catalog.db`.
 
 use std::collections::HashMap;
-use std::fs;
-use std::path::Path;
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
-use crate::paths;
+use crate::catalog_pipeline_util::catalog_candidate_db_path;
 use crate::storage::catalog_db;
+use crate::storage::CatalogDb;
 use crate::storage::StorageError;
 
 const LOCALES: &[&str] = &["zh-TW", "zh-CN", "en"];
@@ -19,6 +17,8 @@ const LOCALES: &[&str] = &["zh-TW", "zh-CN", "en"];
 pub struct CatalogDevBrowseRequest {
     pub domain: String,
     pub locale: String,
+    #[serde(default)]
+    pub source: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -29,6 +29,8 @@ pub struct CatalogDevBrowseDetailRequest {
     pub entry_id: String,
     #[serde(default)]
     pub section_id: Option<String>,
+    #[serde(default)]
+    pub source: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -38,6 +40,7 @@ pub struct CatalogDevBrowseEntry {
     pub display_name: String,
     pub section_id: Option<String>,
     pub section_label: Option<String>,
+    pub group_path: Vec<String>,
     pub subtitle: Option<String>,
     pub order: i64,
     pub is_town: bool,
@@ -49,6 +52,8 @@ pub struct CatalogDevBrowseEntry {
 pub struct CatalogDevBrowseSummary {
     pub domain: String,
     pub locale: String,
+    pub source: String,
+    pub db_path: String,
     pub entries: Vec<CatalogDevBrowseEntry>,
 }
 
@@ -57,6 +62,8 @@ pub struct CatalogDevBrowseSummary {
 pub struct CatalogDevBrowseDetail {
     pub domain: String,
     pub locale: String,
+    pub source: String,
+    pub db_path: String,
     pub entry_id: String,
     pub display_name: String,
     pub fields: Vec<CatalogDevBrowseField>,
@@ -79,38 +86,30 @@ fn normalize_locale(locale: &str) -> Result<&'static str, String> {
         .ok_or_else(|| format!("unsupported locale: {locale}"))
 }
 
-fn strip_bom(text: &str) -> &str {
-    text.trim_start_matches('\u{feff}')
+fn normalize_source(source: Option<&str>) -> Result<&'static str, String> {
+    match source.unwrap_or("runtime") {
+        "runtime" => Ok("runtime"),
+        "candidate" => Ok("candidate"),
+        other => Err(format!("unsupported catalog browse source: {other}")),
+    }
 }
 
-fn read_json_file(path: &Path) -> Result<Value, String> {
-    let raw = fs::read_to_string(path).map_err(|error| error.to_string())?;
-    serde_json::from_str(strip_bom(&raw)).map_err(|error| error.to_string())
-}
-
-fn localized_value(values: &Value, locale: &str) -> Option<String> {
-    let object = values.as_object()?;
-    for key in [locale, "zh-TW", "zh-CN", "en"] {
-        if let Some(text) = object.get(key).and_then(Value::as_str) {
-            if !text.is_empty() {
-                return Some(text.to_string());
-            }
+fn browse_db(source: &str) -> Result<(Connection, String), String> {
+    if source == "candidate" {
+        let path = catalog_candidate_db_path();
+        if !path.is_file() {
+            return Err(format!(
+                "candidate catalog.db not found: {}",
+                path.display()
+            ));
         }
+        let db = CatalogDb::new(path.clone());
+        let conn = db.connection().map_err(|error| error.to_string())?;
+        return Ok((conn, path.display().to_string()));
     }
-    object
-        .values()
-        .filter_map(Value::as_str)
-        .find(|text| !text.is_empty())
-        .map(str::to_string)
-}
-
-fn localized_from_envelope(value: &Value, locale: &str) -> Option<String> {
-    if let Some(text) = value.as_str() {
-        return Some(text.to_string());
-    }
-    value
-        .get("values")
-        .and_then(|values| localized_value(values, locale))
+    let db = catalog_db();
+    let conn = db.connection().map_err(|error| error.to_string())?;
+    Ok((conn, db.path().display().to_string()))
 }
 
 fn slug_display_fallback(id: &str) -> String {
@@ -168,102 +167,56 @@ fn load_localized_map(
     Ok(map)
 }
 
-fn load_area_display_names(locale: &str) -> HashMap<String, String> {
-    let path = paths::data_dir().join("poe2db-normalized/areas/map-records.json");
-    let Ok(value) = read_json_file(&path) else {
-        return HashMap::new();
-    };
-    let Some(records) = value.as_array() else {
-        return HashMap::new();
-    };
-    let mut names = HashMap::new();
-    for record in records {
-        let Some(id) = record.get("id").and_then(Value::as_str) else {
-            continue;
-        };
-        let display = record
-            .get("displayName")
-            .and_then(|value| localized_from_envelope(value, locale))
-            .unwrap_or_else(|| slug_display_fallback(id));
-        names.insert(id.to_string(), display);
-    }
-    names
-}
-
-fn load_areas_info(locale: &str) -> Result<Value, String> {
-    let file_name = format!("areasInfo_{locale}.json");
-    let path = paths::data_file(&file_name).ok_or_else(|| format!("missing {file_name}"))?;
-    read_json_file(&path)
-}
-
-fn area_display_name(
-    names: &HashMap<String, String>,
-    id: &str,
-    locale: &str,
-    conn: &Connection,
-) -> String {
-    if let Some(name) = names.get(id) {
-        return name.clone();
-    }
+fn area_display_name(id: &str, locale: &str, conn: &Connection) -> String {
     resolve_localized(conn, "areas", id, "name", locale, id)
         .unwrap_or_else(|_| slug_display_fallback(id))
 }
 
-fn json_array(value: &Value, key: &str) -> Vec<Value> {
-    value
-        .get(key)
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default()
+fn area_reward_record_key(area_id: &str, sort_order: i64, reward_id: &str) -> String {
+    format!("{area_id}|{sort_order}|{reward_id}")
 }
 
 fn browse_areas(locale: &str, conn: &Connection) -> Result<Vec<CatalogDevBrowseEntry>, String> {
-    let areas_info = load_areas_info(locale)?;
-    let display_names = load_area_display_names(locale);
+    let mut stmt = conn
+        .prepare(
+            "SELECT e.area_id, e.section_id, e.kind, e.sort_order, e.pending
+             FROM catalog_area_entries e
+             JOIN catalog_area_sections s ON s.section_id = e.section_id
+             ORDER BY s.sort_order, e.kind DESC, e.sort_order, e.area_id",
+        )
+        .map_err(|error| error.to_string())?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, i64>(3)?,
+                row.get::<_, i64>(4)?,
+            ))
+        })
+        .map_err(|error| error.to_string())?;
+
     let mut entries = Vec::new();
-
-    for section in json_array(&areas_info, "sections") {
-        let section_id = section
-            .get("id")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string();
-        let section_order = section.get("order").and_then(Value::as_i64).unwrap_or(0);
+    for row in rows {
+        let (area_id, section_id, kind, order, pending) = row.map_err(|error| error.to_string())?;
         let section_label = slug_display_fallback(&section_id);
-
-        if let Some(town) = section.get("town") {
-            let town_id = town.get("id").and_then(Value::as_str).unwrap_or_default();
-            if !town_id.is_empty() {
-                entries.push(CatalogDevBrowseEntry {
-                    id: town_id.to_string(),
-                    display_name: area_display_name(&display_names, town_id, locale, conn),
-                    section_id: Some(section_id.clone()),
-                    section_label: Some(section_label.clone()),
-                    subtitle: Some("Town".to_string()),
-                    order: 0,
-                    is_town: true,
-                    pending: town_id.starts_with("_dev_pending:"),
-                });
-            }
-        }
-
-        for map in json_array(&section, "maps") {
-            let map_id = map.get("id").and_then(Value::as_str).unwrap_or_default();
-            if map_id.is_empty() {
-                continue;
-            }
-            let order = map.get("order").and_then(Value::as_i64).unwrap_or(0);
-            entries.push(CatalogDevBrowseEntry {
-                id: map_id.to_string(),
-                display_name: area_display_name(&display_names, map_id, locale, conn),
-                section_id: Some(section_id.clone()),
-                section_label: Some(section_label.clone()),
-                subtitle: None,
-                order: section_order * 1000 + order,
-                is_town: false,
-                pending: map_id.starts_with("_dev_pending:"),
-            });
-        }
+        let is_town = kind == "town";
+        entries.push(CatalogDevBrowseEntry {
+            id: area_id.clone(),
+            display_name: area_display_name(&area_id, locale, conn),
+            section_id: Some(section_id),
+            section_label: Some(section_label.clone()),
+            group_path: if is_town {
+                vec![section_label, "Town".to_string()]
+            } else {
+                vec![section_label]
+            },
+            subtitle: is_town.then(|| "Town".to_string()),
+            order,
+            is_town,
+            pending: pending != 0,
+        });
     }
 
     entries.sort_by(|left, right| {
@@ -308,7 +261,8 @@ fn browse_skills(locale: &str, conn: &Connection) -> Result<Vec<CatalogDevBrowse
             id: format!("{resource}|{slug}"),
             display_name,
             section_id: Some(resource.clone()),
-            section_label: Some(resource),
+            section_label: Some(resource.clone()),
+            group_path: vec![resource.clone()],
             subtitle,
             order: 0,
             is_town: false,
@@ -318,7 +272,10 @@ fn browse_skills(locale: &str, conn: &Connection) -> Result<Vec<CatalogDevBrowse
     Ok(entries)
 }
 
-fn browse_item_bases(locale: &str, conn: &Connection) -> Result<Vec<CatalogDevBrowseEntry>, String> {
+fn browse_item_bases(
+    locale: &str,
+    conn: &Connection,
+) -> Result<Vec<CatalogDevBrowseEntry>, String> {
     let mut stmt = conn
         .prepare(
             "SELECT item_slug, name, group_name, category, requirement_level
@@ -347,15 +304,40 @@ fn browse_item_bases(locale: &str, conn: &Connection) -> Result<Vec<CatalogDevBr
         } else {
             item_slug.clone()
         };
-        let display_name =
-            resolve_localized(conn, "item_bases", &record_key, "name", locale, &legacy_name)
-                .map_err(|error| error.to_string())?;
+        let display_name = resolve_localized(
+            conn,
+            "item_bases",
+            &record_key,
+            "name",
+            locale,
+            &legacy_name,
+        )
+        .map_err(|error| error.to_string())?;
+        let group_label = resolve_localized(
+            conn,
+            "item_bases",
+            &record_key,
+            "group",
+            locale,
+            &group_name,
+        )
+        .map_err(|error| error.to_string())?;
+        let category_label = resolve_localized(
+            conn,
+            "item_bases",
+            &record_key,
+            "category",
+            locale,
+            &category,
+        )
+        .map_err(|error| error.to_string())?;
         entries.push(CatalogDevBrowseEntry {
             id: record_key,
             display_name,
-            section_id: Some(group_name.clone()),
-            section_label: Some(group_name),
-            subtitle: Some(format!("{category} · lv{level}")),
+            section_id: Some(group_name),
+            section_label: Some(group_label.clone()),
+            group_path: vec![group_label, category_label.clone()],
+            subtitle: Some(format!("{category_label} · lv{level}")),
             order: level,
             is_town: false,
             pending: false,
@@ -365,17 +347,25 @@ fn browse_item_bases(locale: &str, conn: &Connection) -> Result<Vec<CatalogDevBr
 }
 
 fn modifier_record_key(
+    category_slug: &str,
     mod_families: &str,
     tier_number: i64,
     generation_type_id: &str,
 ) -> String {
-    format!("{mod_families}|{tier_number}|{generation_type_id}")
+    // 4-part key 與 import_catalog.rs::modifier_record_key 對齊；category_slug 必須在最前面，
+    // 否則 modifier_detail 解析時無法把 mod_families 內可能出現的下底線跟 category 分開。
+    format!("{category_slug}|{mod_families}|{tier_number}|{generation_type_id}")
+}
+
+fn slug_display_name(slug: &str) -> String {
+    slug.replace('_', " ")
 }
 
 fn browse_modifiers(locale: &str, conn: &Connection) -> Result<Vec<CatalogDevBrowseEntry>, String> {
     let mut stmt = conn
         .prepare(
             "SELECT mod_families, tier_number, generation_type_id, group_name, category,
+                    category_slug,
                     generation_type, name, mod_text
              FROM modifiers
              ORDER BY group_name, category, mod_families, tier_number",
@@ -392,6 +382,7 @@ fn browse_modifiers(locale: &str, conn: &Connection) -> Result<Vec<CatalogDevBro
                 row.get::<_, String>(5)?,
                 row.get::<_, String>(6)?,
                 row.get::<_, String>(7)?,
+                row.get::<_, String>(8)?,
             ))
         })
         .map_err(|error| error.to_string())?;
@@ -404,11 +395,17 @@ fn browse_modifiers(locale: &str, conn: &Connection) -> Result<Vec<CatalogDevBro
             generation_type_id,
             group_name,
             category,
+            category_slug,
             generation_type,
             legacy_name,
             legacy_mod_text,
         ) = row.map_err(|error| error.to_string())?;
-        let record_key = modifier_record_key(&mod_families, tier_number, &generation_type_id);
+        let record_key = modifier_record_key(
+            &category_slug,
+            &mod_families,
+            tier_number,
+            &generation_type_id,
+        );
         let display_name = resolve_localized(
             conn,
             "modifiers",
@@ -422,12 +419,41 @@ fn browse_modifiers(locale: &str, conn: &Connection) -> Result<Vec<CatalogDevBro
             },
         )
         .map_err(|error| error.to_string())?;
+        let group_label =
+            resolve_localized(conn, "modifiers", &record_key, "group", locale, &group_name)
+                .map_err(|error| error.to_string())?;
+        let category_fallback = if locale == "en" && category == group_name {
+            slug_display_name(&category_slug)
+        } else {
+            category.clone()
+        };
+        let category_label = resolve_localized(
+            conn,
+            "modifiers",
+            &record_key,
+            "category",
+            locale,
+            &category_fallback,
+        )
+        .map_err(|error| error.to_string())?;
+        let generation_label = resolve_localized(
+            conn,
+            "modifiers",
+            &record_key,
+            "generation_type",
+            locale,
+            &generation_type,
+        )
+        .map_err(|error| error.to_string())?;
         entries.push(CatalogDevBrowseEntry {
             id: record_key,
             display_name,
-            section_id: Some(group_name.clone()),
-            section_label: Some(group_name),
-            subtitle: Some(format!("{category} · {generation_type} · T{tier_number}")),
+            section_id: Some(group_name),
+            section_label: Some(group_label.clone()),
+            group_path: vec![group_label, category_label.clone(), mod_families.clone()],
+            subtitle: Some(format!(
+                "{category_label} · {generation_label} · T{tier_number}"
+            )),
             order: tier_number,
             is_town: false,
             pending: false,
@@ -440,13 +466,15 @@ pub fn load_catalog_dev_browse_summary(
     request: CatalogDevBrowseRequest,
 ) -> Result<CatalogDevBrowseSummary, String> {
     let locale = normalize_locale(&request.locale)?;
+    let source = normalize_source(request.source.as_deref())?;
     log::info!(
         target: "catalog-dev-rust-browse",
-        "browse summary domain={} locale={}",
+        "browse summary domain={} locale={} source={}",
         request.domain,
-        locale
+        locale,
+        source
     );
-    let conn = catalog_db().connection().map_err(|error| error.to_string())?;
+    let (conn, db_path) = browse_db(source)?;
     let entries = match request.domain.as_str() {
         "areas" => browse_areas(locale, &conn)?,
         "skills" => browse_skills(locale, &conn)?,
@@ -463,6 +491,8 @@ pub fn load_catalog_dev_browse_summary(
     Ok(CatalogDevBrowseSummary {
         domain: request.domain,
         locale: locale.to_string(),
+        source: source.to_string(),
+        db_path,
         entries,
     })
 }
@@ -478,108 +508,108 @@ fn push_field(fields: &mut Vec<CatalogDevBrowseField>, key: &str, label: &str, v
     });
 }
 
+fn attach_browse_source(
+    mut detail: CatalogDevBrowseDetail,
+    source: &str,
+    db_path: &str,
+) -> CatalogDevBrowseDetail {
+    detail.source = source.to_string();
+    detail.db_path = db_path.to_string();
+    detail
+}
+
 fn area_detail(
     locale: &str,
     entry_id: &str,
-    section_id: Option<&str>,
+    _section_id: Option<&str>,
     conn: &Connection,
 ) -> Result<CatalogDevBrowseDetail, String> {
-    let areas_info = load_areas_info(locale)?;
-    let display_names = load_area_display_names(locale);
-    let display_name = area_display_name(&display_names, entry_id, locale, conn);
+    let (section_id, kind, town_id): (String, String, String) = conn
+        .query_row(
+            "SELECT section_id, kind, town_id
+             FROM catalog_area_entries
+             WHERE area_id = ?1",
+            params![entry_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .map_err(|error| error.to_string())?;
+    let display_name = area_display_name(entry_id, locale, conn);
 
     let mut fields = Vec::new();
     push_field(&mut fields, "id", "Catalog id", entry_id.to_string());
+    push_field(&mut fields, "sectionId", "Section", section_id);
+    push_field(&mut fields, "kind", "Kind", kind.clone());
+    if kind == "town" {
+        let default_hint = resolve_localized(conn, "areas", entry_id, "default_hint", locale, "")
+            .map_err(|error| error.to_string())?;
+        push_field(&mut fields, "defaultHint", "Default hint", default_hint);
+    } else {
+        push_field(&mut fields, "townId", "Town", town_id);
+        let hint = resolve_localized(conn, "areas", entry_id, "hint", locale, "")
+            .map_err(|error| error.to_string())?;
+        let town_hint = resolve_localized(conn, "areas", entry_id, "town_hint", locale, "")
+            .map_err(|error| error.to_string())?;
+        push_field(&mut fields, "hint", "Hint", hint);
+        push_field(&mut fields, "townHint", "Town hint", town_hint);
 
-    for section in json_array(&areas_info, "sections") {
-        if section_id.is_some_and(|id| section.get("id").and_then(Value::as_str) != Some(id)) {
-            continue;
-        }
-        let sid = section.get("id").and_then(Value::as_str).unwrap_or_default();
-        if let Some(town) = section.get("town") {
-            if town.get("id").and_then(Value::as_str) == Some(entry_id) {
-                push_field(
-                    &mut fields,
-                    "defaultHint",
-                    "Default hint",
-                    town
-                        .get("defaultHint")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default()
-                        .to_string(),
-                );
-                return Ok(CatalogDevBrowseDetail {
-                    domain: "areas".to_string(),
-                    locale: locale.to_string(),
-                    entry_id: entry_id.to_string(),
-                    display_name,
-                    fields,
-                    localized: HashMap::new(),
-                });
-            }
-        }
-        for map in json_array(&section, "maps") {
-            if map.get("id").and_then(Value::as_str) != Some(entry_id) {
-                continue;
-            }
+        let mut stmt = conn
+            .prepare(
+                "SELECT reward_id, sort_order, priority
+                 FROM catalog_area_rewards
+                 WHERE area_id = ?1
+                 ORDER BY sort_order, reward_id",
+            )
+            .map_err(|error| error.to_string())?;
+        let rewards = stmt
+            .query_map(params![entry_id], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })
+            .map_err(|error| error.to_string())?;
+        for (index, reward) in rewards.enumerate() {
+            let (reward_id, sort_order, priority) = reward.map_err(|error| error.to_string())?;
+            let record_key = area_reward_record_key(entry_id, sort_order, &reward_id);
+            let label = resolve_localized(
+                conn,
+                "areas",
+                &record_key,
+                "reward_label",
+                locale,
+                &reward_id,
+            )
+            .map_err(|error| error.to_string())?;
+            let text = resolve_localized(conn, "areas", &record_key, "reward_text", locale, "")
+                .map_err(|error| error.to_string())?;
             push_field(
                 &mut fields,
-                "sectionId",
-                "Section",
-                sid.to_string(),
+                &format!("reward-{index}"),
+                &format!("Reward: {label}"),
+                format!("{text} ({priority})"),
             );
-            push_field(
-                &mut fields,
-                "hint",
-                "Hint",
-                map.get("hint").and_then(Value::as_str).unwrap_or_default().to_string(),
-            );
-            push_field(
-                &mut fields,
-                "townHint",
-                "Town hint",
-                map
-                    .get("townHint")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .to_string(),
-            );
-            if let Some(rewards) = map.get("rewards").and_then(Value::as_array) {
-                for (index, reward) in rewards.iter().enumerate() {
-                    let label = reward
-                        .get("label")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default();
-                    let text = reward
-                        .get("text")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default();
-                    let priority = reward
-                        .get("priority")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default();
-                    push_field(
-                        &mut fields,
-                        &format!("reward-{index}"),
-                        &format!("Reward: {label}"),
-                        format!("{text} ({priority})"),
-                    );
-                }
-            }
-            return Ok(CatalogDevBrowseDetail {
-                domain: "areas".to_string(),
-                locale: locale.to_string(),
-                entry_id: entry_id.to_string(),
-                display_name,
-                fields,
-                localized: HashMap::new(),
-            });
         }
     }
-    Err(format!("area entry not found: {entry_id}"))
+
+    let localized = load_localized_map(conn, "areas", entry_id).map_err(|e| e.to_string())?;
+    Ok(CatalogDevBrowseDetail {
+        domain: "areas".to_string(),
+        locale: locale.to_string(),
+        source: String::new(),
+        db_path: String::new(),
+        entry_id: entry_id.to_string(),
+        display_name,
+        fields,
+        localized,
+    })
 }
 
-fn skill_detail(locale: &str, entry_id: &str, conn: &Connection) -> Result<CatalogDevBrowseDetail, String> {
+fn skill_detail(
+    locale: &str,
+    entry_id: &str,
+    conn: &Connection,
+) -> Result<CatalogDevBrowseDetail, String> {
     let (resource, slug) = entry_id
         .split_once('|')
         .ok_or_else(|| format!("invalid skill entry id: {entry_id}"))?;
@@ -612,8 +642,19 @@ fn skill_detail(locale: &str, entry_id: &str, conn: &Connection) -> Result<Catal
             ))
         })
         .map_err(|error| error.to_string())?;
-    let display_name =
-        resolve_localized(conn, resource, slug, "name", locale, &row.2).map_err(|e| e.to_string())?;
+    let display_name = resolve_localized(conn, resource, slug, "name", locale, &row.2)
+        .map_err(|e| e.to_string())?;
+    let raw_tags = resolve_localized(conn, resource, slug, "raw_tags", locale, &row.4)
+        .map_err(|e| e.to_string())?;
+    let support_requirement = resolve_localized(
+        conn,
+        resource,
+        slug,
+        "support_requirement_text",
+        locale,
+        &row.6,
+    )
+    .map_err(|e| e.to_string())?;
     let mut fields = Vec::new();
     push_field(&mut fields, "resource", "Resource", resource.to_string());
     push_field(&mut fields, "slug", "Slug", slug.to_string());
@@ -625,13 +666,13 @@ fn skill_detail(locale: &str, entry_id: &str, conn: &Connection) -> Result<Catal
         "Cut level",
         row.3.map(|v| v.to_string()).unwrap_or_default(),
     );
-    push_field(&mut fields, "rawTags", "Tags", row.4);
+    push_field(&mut fields, "rawTags", "Tags", raw_tags);
     push_field(&mut fields, "sourceUrl", "Source URL", row.5);
     push_field(
         &mut fields,
         "supportRequirement",
         "Support requirement",
-        row.6,
+        support_requirement,
     );
     push_field(
         &mut fields,
@@ -650,6 +691,8 @@ fn skill_detail(locale: &str, entry_id: &str, conn: &Connection) -> Result<Catal
     Ok(CatalogDevBrowseDetail {
         domain: "skills".to_string(),
         locale: locale.to_string(),
+        source: String::new(),
+        db_path: String::new(),
         entry_id: entry_id.to_string(),
         display_name,
         fields,
@@ -657,7 +700,11 @@ fn skill_detail(locale: &str, entry_id: &str, conn: &Connection) -> Result<Catal
     })
 }
 
-fn item_base_detail(locale: &str, entry_id: &str, conn: &Connection) -> Result<CatalogDevBrowseDetail, String> {
+fn item_base_detail(
+    locale: &str,
+    entry_id: &str,
+    conn: &Connection,
+) -> Result<CatalogDevBrowseDetail, String> {
     let mut stmt = conn
         .prepare(
             "SELECT name, group_name, category, category_norm, category_root, category_slug,
@@ -692,17 +739,26 @@ fn item_base_detail(locale: &str, entry_id: &str, conn: &Connection) -> Result<C
     } else {
         row.12.clone()
     };
-    let display_name =
-        resolve_localized(conn, "item_bases", &record_key, "name", locale, &row.0)
+    let display_name = resolve_localized(conn, "item_bases", &record_key, "name", locale, &row.0)
+        .map_err(|e| e.to_string())?;
+    let group_label = resolve_localized(conn, "item_bases", &record_key, "group", locale, &row.1)
+        .map_err(|e| e.to_string())?;
+    let category_label =
+        resolve_localized(conn, "item_bases", &record_key, "category", locale, &row.2)
             .map_err(|e| e.to_string())?;
     let mut fields = Vec::new();
     push_field(&mut fields, "itemSlug", "Item slug", record_key.clone());
-    push_field(&mut fields, "group", "Group", row.1);
-    push_field(&mut fields, "category", "Category", row.2);
+    push_field(&mut fields, "group", "Group", group_label);
+    push_field(&mut fields, "category", "Category", category_label);
     push_field(&mut fields, "categoryNorm", "Category norm", row.3);
     push_field(&mut fields, "categoryRoot", "Category root", row.4);
     push_field(&mut fields, "categorySlug", "Category slug", row.5);
-    push_field(&mut fields, "attributeCategory", "Attribute category", row.6);
+    push_field(
+        &mut fields,
+        "attributeCategory",
+        "Attribute category",
+        row.6,
+    );
     push_field(&mut fields, "attributeCode", "Attribute code", row.7);
     push_field(
         &mut fields,
@@ -717,10 +773,13 @@ fn item_base_detail(locale: &str, entry_id: &str, conn: &Connection) -> Result<C
         format!("{}/{}/{}", row.9, row.10, row.11),
     );
     push_field(&mut fields, "source", "Source", row.13);
-    let localized = load_localized_map(conn, "item_bases", &record_key).map_err(|e| e.to_string())?;
+    let localized =
+        load_localized_map(conn, "item_bases", &record_key).map_err(|e| e.to_string())?;
     Ok(CatalogDevBrowseDetail {
         domain: "item-bases".to_string(),
         locale: locale.to_string(),
+        source: String::new(),
+        db_path: String::new(),
         entry_id: entry_id.to_string(),
         display_name,
         fields,
@@ -728,41 +787,52 @@ fn item_base_detail(locale: &str, entry_id: &str, conn: &Connection) -> Result<C
     })
 }
 
-fn modifier_detail(locale: &str, entry_id: &str, conn: &Connection) -> Result<CatalogDevBrowseDetail, String> {
+fn modifier_detail(
+    locale: &str,
+    entry_id: &str,
+    conn: &Connection,
+) -> Result<CatalogDevBrowseDetail, String> {
     let parts: Vec<&str> = entry_id.split('|').collect();
-    if parts.len() != 3 {
+    if parts.len() != 4 {
         return Err(format!("invalid modifier entry id: {entry_id}"));
     }
-    let mod_families = parts[0];
-    let tier_number: i64 = parts[1].parse().map_err(|_| "invalid modifier tier".to_string())?;
-    let generation_type_id = parts[2];
+    let category_slug = parts[0];
+    let mod_families = parts[1];
+    let tier_number: i64 = parts[2]
+        .parse()
+        .map_err(|_| "invalid modifier tier".to_string())?;
+    let generation_type_id = parts[3];
     let mut stmt = conn
         .prepare(
             "SELECT group_name, category, source_type, source_title, generation_type,
                     tier, requirement_level, name, mod_text, tags, mod_families, spawn_no, source
              FROM modifiers
-             WHERE mod_families = ?1 AND tier_number = ?2 AND generation_type_id = ?3
+             WHERE category_slug = ?1 AND mod_families = ?2
+               AND tier_number = ?3 AND generation_type_id = ?4
              LIMIT 1",
         )
         .map_err(|error| error.to_string())?;
     let row = stmt
-        .query_row(params![mod_families, tier_number, generation_type_id], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
-                row.get::<_, String>(3)?,
-                row.get::<_, String>(4)?,
-                row.get::<_, String>(5)?,
-                row.get::<_, i64>(6)?,
-                row.get::<_, String>(7)?,
-                row.get::<_, String>(8)?,
-                row.get::<_, String>(9)?,
-                row.get::<_, String>(10)?,
-                row.get::<_, String>(11)?,
-                row.get::<_, String>(12)?,
-            ))
-        })
+        .query_row(
+            params![category_slug, mod_families, tier_number, generation_type_id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, String>(5)?,
+                    row.get::<_, i64>(6)?,
+                    row.get::<_, String>(7)?,
+                    row.get::<_, String>(8)?,
+                    row.get::<_, String>(9)?,
+                    row.get::<_, String>(10)?,
+                    row.get::<_, String>(11)?,
+                    row.get::<_, String>(12)?,
+                ))
+            },
+        )
         .map_err(|error| error.to_string())?;
     let record_key = entry_id.to_string();
     let display_name = resolve_localized(
@@ -774,13 +844,32 @@ fn modifier_detail(locale: &str, entry_id: &str, conn: &Connection) -> Result<Ca
         if row.8.is_empty() { &row.7 } else { &row.8 },
     )
     .map_err(|e| e.to_string())?;
+    let group_label = resolve_localized(conn, "modifiers", &record_key, "group", locale, &row.0)
+        .map_err(|e| e.to_string())?;
+    let category_label =
+        resolve_localized(conn, "modifiers", &record_key, "category", locale, &row.1)
+            .map_err(|e| e.to_string())?;
+    let generation_type_label = resolve_localized(
+        conn,
+        "modifiers",
+        &record_key,
+        "generation_type",
+        locale,
+        &row.4,
+    )
+    .map_err(|e| e.to_string())?;
     let mut fields = Vec::new();
     push_field(&mut fields, "modFamilies", "Mod families", row.10);
-    push_field(&mut fields, "group", "Group", row.0);
-    push_field(&mut fields, "category", "Category", row.1);
+    push_field(&mut fields, "group", "Group", group_label);
+    push_field(&mut fields, "category", "Category", category_label);
     push_field(&mut fields, "sourceType", "Source type", row.2);
     push_field(&mut fields, "sourceTitle", "Source title", row.3);
-    push_field(&mut fields, "generationType", "Generation type", row.4);
+    push_field(
+        &mut fields,
+        "generationType",
+        "Generation type",
+        generation_type_label,
+    );
     push_field(&mut fields, "tier", "Tier", row.5);
     push_field(
         &mut fields,
@@ -793,10 +882,13 @@ fn modifier_detail(locale: &str, entry_id: &str, conn: &Connection) -> Result<Ca
     push_field(&mut fields, "tags", "Tags", row.9);
     push_field(&mut fields, "spawnNo", "Spawn no", row.11);
     push_field(&mut fields, "source", "Source", row.12);
-    let localized = load_localized_map(conn, "modifiers", &record_key).map_err(|e| e.to_string())?;
+    let localized =
+        load_localized_map(conn, "modifiers", &record_key).map_err(|e| e.to_string())?;
     Ok(CatalogDevBrowseDetail {
         domain: "modifiers".to_string(),
         locale: locale.to_string(),
+        source: String::new(),
+        db_path: String::new(),
         entry_id: entry_id.to_string(),
         display_name,
         fields,
@@ -808,15 +900,17 @@ pub fn load_catalog_dev_browse_detail(
     request: CatalogDevBrowseDetailRequest,
 ) -> Result<CatalogDevBrowseDetail, String> {
     let locale = normalize_locale(&request.locale)?;
+    let source = normalize_source(request.source.as_deref())?;
     log::info!(
         target: "catalog-dev-rust-browse",
-        "browse detail domain={} locale={} id={}",
+        "browse detail domain={} locale={} source={} id={}",
         request.domain,
         locale,
+        source,
         request.entry_id
     );
-    let conn = catalog_db().connection().map_err(|error| error.to_string())?;
-    match request.domain.as_str() {
+    let (conn, db_path) = browse_db(source)?;
+    let detail = match request.domain.as_str() {
         "areas" => area_detail(
             locale,
             &request.entry_id,
@@ -827,5 +921,6 @@ pub fn load_catalog_dev_browse_detail(
         "item-bases" => item_base_detail(locale, &request.entry_id, &conn),
         "modifiers" => modifier_detail(locale, &request.entry_id, &conn),
         other => Err(format!("unsupported browse domain: {other}")),
-    }
+    }?;
+    Ok(attach_browse_source(detail, source, &db_path))
 }

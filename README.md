@@ -69,11 +69,11 @@ npm.cmd run build
 
 完整界面說明見 [docs/USER_GUIDE.md](docs/USER_GUIDE.md)。
 
-## 區域提示配置
+## Catalog 資料配置
 
-編輯 `data/areas.json`。完整 schema、map／town 顯示規則、reward 優先級與 dev 寫入約定見 **[docs/AREAS_JSON.md](docs/AREAS_JSON.md)**。
+區域、技能、底材與詞綴資料以 `data/catalog.db` 為 runtime 來源；透過 **PoE2 Catalog Dev** 的資料管理流程抓取、清理、生成候選 DB、對比、編輯與發布。區域結構基準保留在 `data/areasInfo_zh-TW.json`；舊 `areas.json`、`data/skills/`、`poe2_item_bases_tw.*`、`poe2_modifiers_tw.*` 已不再保留。
 
-`town.name` 與每個 `maps[].name` 必須與日誌中
+Catalog 中的繁中區域顯示名必須與日誌中
 `[SCENE] Set Source [區域名]` 的區域名完全一致（UTF-8 位元組一致）。
 
 日誌示例：
@@ -116,11 +116,10 @@ npm.cmd run build
 
 ## 資料檔
 
-- `data/areas.json`：區域提示、回城提示與獎勵（含 `label: "赛季奖励"` 的赛季活动奖励）；schema 見 [docs/AREAS_JSON.md](docs/AREAS_JSON.md)。
+- `data/catalog.db`：runtime catalog DB；schema 1.0 見 [docs/CATALOG_DB_SCHEMA.md](docs/CATALOG_DB_SCHEMA.md)。
+- `data/areasInfo_zh-TW.json`：areas 結構基準，供 Catalog Dev 生成候選 DB。
 - `data/build/*.json`：BD 配置（裝備、技能階段、可選區域提示）。Schema 見 [docs/BUILD_JSON.md](docs/BUILD_JSON.md)；用 AI 從攻略生成見 [docs/CREATE_BUILD.md](docs/CREATE_BUILD.md)。
 - `data/flask_reminders.json`、`data/gem_reminders.json`：藥劑與技能寶石等級提醒。
-- `data/skills/*.json`：技能寶石資料，由 `scripts/collect_poe2db_skills.ps1` 產生並由程式執行期讀取。
-- `data/poe2_item_bases_tw.json`、`data/poe2_modifiers_tw.json`：裝備底材與詞綴建議資料。
 - `data/settings.example.json`：設定範例；首次使用可複製為 `data/settings.json`（程式亦會在缺少時使用預設值）。
 - `data/settings.json`、`data/profile/*.json`：本機使用者設定與角色進度（gitignore）；不要提交個人路徑或實際 profile。
 

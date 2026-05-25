@@ -4,10 +4,14 @@ use crate::storage::error::StorageError;
 
 const SCHEMA_V2: i64 = 2;
 const SCHEMA_V3: i64 = 3;
+const SCHEMA_V4: i64 = 4;
+const SCHEMA_V5: i64 = 5;
 
 pub fn ensure_migrated(conn: &Connection) -> Result<(), StorageError> {
     ensure_v2(conn)?;
     ensure_v3(conn)?;
+    ensure_v4(conn)?;
+    ensure_v5(conn)?;
     Ok(())
 }
 
@@ -67,6 +71,77 @@ fn ensure_v3(conn: &Connection) -> Result<(), StorageError> {
     )?;
 
     log::info!(target: "overlay-rust-catalog", "catalog.db migrated to schema v{SCHEMA_V3}");
+    Ok(())
+}
+
+fn ensure_v4(conn: &Connection) -> Result<(), StorageError> {
+    if current_version(conn) >= SCHEMA_V4 {
+        return Ok(());
+    }
+
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS catalog_area_sections (
+            section_id TEXT PRIMARY KEY,
+            sort_order INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS catalog_area_entries (
+            area_id TEXT PRIMARY KEY,
+            section_id TEXT NOT NULL REFERENCES catalog_area_sections (section_id) ON DELETE CASCADE,
+            kind TEXT NOT NULL CHECK (kind IN ('town', 'map')),
+            sort_order INTEGER NOT NULL,
+            town_id TEXT NOT NULL DEFAULT '',
+            pending INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS catalog_area_rewards (
+            area_id TEXT NOT NULL REFERENCES catalog_area_entries (area_id) ON DELETE CASCADE,
+            reward_id TEXT NOT NULL,
+            sort_order INTEGER NOT NULL,
+            priority TEXT NOT NULL DEFAULT '',
+            tags_json TEXT NOT NULL DEFAULT '[]',
+            PRIMARY KEY (area_id, reward_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_catalog_area_entries_section
+            ON catalog_area_entries (section_id, sort_order);
+        CREATE INDEX IF NOT EXISTS idx_catalog_area_entries_kind
+            ON catalog_area_entries (kind);
+        CREATE INDEX IF NOT EXISTS idx_catalog_area_rewards_area
+            ON catalog_area_rewards (area_id, sort_order);",
+    )?;
+
+    conn.execute(
+        "INSERT OR REPLACE INTO schema_version (id, version) VALUES (1, ?1)",
+        [SCHEMA_V4],
+    )?;
+
+    log::info!(target: "overlay-rust-catalog", "catalog.db migrated to schema v{SCHEMA_V4}");
+    Ok(())
+}
+
+fn ensure_v5(conn: &Connection) -> Result<(), StorageError> {
+    if current_version(conn) >= SCHEMA_V5 {
+        return Ok(());
+    }
+
+    conn.execute("DROP TABLE IF EXISTS catalog_area_rewards", [])?;
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS catalog_area_rewards (
+            area_id TEXT NOT NULL REFERENCES catalog_area_entries (area_id) ON DELETE CASCADE,
+            reward_id TEXT NOT NULL,
+            sort_order INTEGER NOT NULL,
+            priority TEXT NOT NULL DEFAULT '',
+            tags_json TEXT NOT NULL DEFAULT '[]',
+            PRIMARY KEY (area_id, sort_order)
+        );
+        CREATE INDEX IF NOT EXISTS idx_catalog_area_rewards_area
+            ON catalog_area_rewards (area_id, sort_order);",
+    )?;
+
+    conn.execute(
+        "INSERT OR REPLACE INTO schema_version (id, version) VALUES (1, ?1)",
+        [SCHEMA_V5],
+    )?;
+
+    log::info!(target: "overlay-rust-catalog", "catalog.db migrated to schema v{SCHEMA_V5}");
     Ok(())
 }
 

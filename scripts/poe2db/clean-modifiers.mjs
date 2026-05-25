@@ -9,7 +9,35 @@ import {
   readJsonFile,
   setLocalizedValue,
   LOCALES,
-} from "../poe2db_catalog_util.mjs";
+} from "./poe2db_catalog_util.mjs";
+
+const MODIFIER_GROUP_LABELS = {
+  單手武器: { en: "One-Hand Weapons", "zh-CN": "单手武器", "zh-TW": "單手武器" },
+  雙手武器: { en: "Two-Hand Weapons", "zh-CN": "双手武器", "zh-TW": "雙手武器" },
+  飾品: { en: "Jewellery", "zh-CN": "饰品", "zh-TW": "飾品" },
+  手套: { en: "Gloves", "zh-CN": "手套", "zh-TW": "手套" },
+  鞋子: { en: "Boots", "zh-CN": "鞋子", "zh-TW": "鞋子" },
+  胸甲: { en: "Body Armours", "zh-CN": "胸甲", "zh-TW": "胸甲" },
+  頭部: { en: "Helmets", "zh-CN": "头部", "zh-TW": "頭部" },
+  副手: { en: "Off-Hand", "zh-CN": "副手", "zh-TW": "副手" },
+  碑牌: { en: "Tablets", "zh-CN": "碑牌", "zh-TW": "碑牌" },
+};
+
+function slugDisplayName(slug) {
+  return String(slug ?? "").replaceAll("_", " ");
+}
+
+function localizedModifierGroup(row, locale) {
+  const group = row.group ?? "";
+  return MODIFIER_GROUP_LABELS[group]?.[locale] ?? group;
+}
+
+function localizedModifierCategory(row, locale, categorySlug) {
+  if (locale === "en") {
+    return slugDisplayName(categorySlug);
+  }
+  return row.category ?? categorySlug;
+}
 
 function parseModifierCategoryArtifact(filePath) {
   const base = path.basename(filePath, ".json");
@@ -100,8 +128,8 @@ export function cleanModifiers(stagingDir, { smoke = false, locales = LOCALES } 
         tiers.push(tier);
       }
 
-      setLocalizedValue(tier.groupName, locale, row.group ?? "");
-      setLocalizedValue(tier.category, locale, row.category ?? categorySlug);
+      setLocalizedValue(tier.groupName, locale, localizedModifierGroup(row, locale));
+      setLocalizedValue(tier.category, locale, localizedModifierCategory(row, locale, categorySlug));
       setLocalizedValue(tier.generationType, locale, row.generation_type ?? "");
       setLocalizedValue(tier.displayName, locale, tierName);
       setLocalizedValue(tier.modText, locale, row.mod_text ?? "");

@@ -77,7 +77,7 @@ Non-goals：
 ## 決策記錄
 
 - **Import 來源 = I029-02 normalized → staging JSON（v2 runtime shape）→ Rust `import_resource_from_path`**；**不修改** `data/` legacy JSON（`legacyJsonUpdated: false`）。
-- **Full 目標 = `data/catalog.db`**；**Smoke 目標 = `data/poe2db-test/catalog.db`**（不覆寫 runtime DB）。
+- **I027-04 後路徑**：新流程統一使用 `data/stage/`，生成候選 DB 為 `data/stage/catalog.db`。
 - **Areas**：I029-04 僅 diff match-report，**不寫** `areas.json` 或 areas DB（I030-04 再 migration）。
 - **Gate**：validation + diff `importGate`；`confirmWarnings` / `force` 與 Catalog Dev UI 一致。
 - **入口**：僅 Catalog Dev Pipeline **導入** Tab + Rust IPC（**無 npm import CLI**）。
@@ -88,15 +88,15 @@ Non-goals：
 1. Node `import_poe2db_catalog.mjs` + `scripts/poe2db/import/*`
 2. Rust `catalog_json_reimport.rs` + `catalog_import_runner.rs` + CLI `catalog_json_reimport`
 3. Catalog Dev Pipeline Import Tab + IPC
-4. Smoke / full 路徑分離（`catalog_pipeline_util` → `poe2db-test/`）
+4. Smoke / full 路徑分離（I027-04 後統一歸入 `data/stage/`）
 5. Docs：`CATALOG_LOCALE_SCHEMA` import contract、`ARCHITECTURE` IPC
 
 ## 驗收記錄（2026-05-24）
 
-**Smoke 管線（`data/poe2db-test/`）：**
+**Smoke 管線（I027-04 後使用 `data/stage/`）：**
 
 - validation → diff `importGate: passed` → import `completed` / `phase: done`
-- `import-report.json`：`catalogDbPath: data/poe2db-test/catalog.db`，`legacyJsonUpdated: false`，`dbReimportPending: false`
+- `import-report.json`：`catalogDbPath` 指向 candidate DB，`legacyJsonUpdated: false`，`dbReimportPending: false`
 - 代表資料：Boneshatter、Crude_Claw、ColdDamage tiers、`The_Riverbank` ↔ 河岸（match-report）
 
 **Runtime 還原（不影響 Overlay / BD Manager）：**
@@ -139,7 +139,7 @@ Non-goals：
 - Node `import_poe2db_catalog.mjs` + `scripts/poe2db/import/*`：normalized → staging JSON + import gate / report。
 - Rust `catalog_json_reimport.rs`、`catalog_import_runner.rs`、CLI `catalog_json_reimport`：staging JSON → SQLite（可選 `catalogDbPath`）。
 - Catalog Dev Pipeline **導入** Tab；IPC `start_catalog_import` / `get_catalog_import_status` / `get_catalog_import_report`；event `catalog-import-status-changed`。
-- Smoke 產物隔離於 `data/poe2db-test/{staging,normalized,diff,import,catalog.db}`（gitignore）；full 寫入 `data/catalog.db`。
+- Smoke / full 產物統一歸入 `data/stage/`，生成不直接覆寫 runtime，發布才 replace `data/catalog.db`。
 - Import status：Node 結束於 `running`/`json-done`；Rust 寫入最終 `import-status.json`（db-reimport / done）。
 - `paths::init_data_dir` idempotent；`catalog_import_lock` + SQLite busy timeout（post-Accept）。
 - 文檔：`ARCHITECTURE.md`、`CATALOG_LOCALE_SCHEMA.md`、`CATALOG_SQLITE.md`、task doc。

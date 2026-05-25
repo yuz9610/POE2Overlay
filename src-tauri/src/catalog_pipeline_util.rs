@@ -7,8 +7,6 @@ pub const ALL_CATALOG_DOMAINS: [&str; 4] = ["areas", "skills", "item-bases", "mo
 
 pub const ALL_CATALOG_LOCALES: [&str; 3] = ["zh-TW", "zh-CN", "en"];
 
-pub const POE2DB_TEST_ROOT: &str = "poe2db-test";
-
 fn normalize_path(path: PathBuf) -> PathBuf {
     #[cfg(windows)]
     {
@@ -26,7 +24,9 @@ fn canonicalize_existing(path: PathBuf) -> PathBuf {
 
 fn is_repo_root(path: &Path) -> bool {
     path.join("package.json").is_file()
-        && path.join("scripts")
+        && path
+            .join("scripts")
+            .join("poe2db")
             .join("diff_poe2db_catalog.mjs")
             .is_file()
 }
@@ -84,42 +84,53 @@ pub fn ensure_pipeline_path(path: PathBuf) -> PathBuf {
 pub fn poe2db_staging_dir_for(smoke: bool) -> PathBuf {
     let data = pipeline_data_dir();
     if smoke {
-        data.join(POE2DB_TEST_ROOT).join("staging")
+        data.join("stage").join("fetch-smoke")
     } else {
-        data.join("poe2db-staging")
+        data.join("stage").join("fetch")
     }
 }
 
 pub fn poe2db_normalized_dir_for(smoke: bool) -> PathBuf {
     let data = pipeline_data_dir();
     if smoke {
-        data.join(POE2DB_TEST_ROOT).join("normalized")
+        data.join("stage").join("clean-smoke")
     } else {
-        data.join("poe2db-normalized")
+        data.join("stage").join("clean")
     }
 }
 
 pub fn poe2db_diff_dir_for(smoke: bool) -> PathBuf {
     let data = pipeline_data_dir();
     if smoke {
-        data.join(POE2DB_TEST_ROOT).join("diff")
+        data.join("stage").join("diff-smoke")
     } else {
-        data.join("poe2db-diff")
+        data.join("stage").join("diff")
     }
 }
 
 pub fn poe2db_import_dir_for(smoke: bool) -> PathBuf {
     let data = pipeline_data_dir();
     if smoke {
-        data.join(POE2DB_TEST_ROOT).join("import")
+        data.join("stage").join("publish-smoke")
     } else {
-        data.join("poe2db-import")
+        data.join("stage").join("publish")
     }
 }
 
-/// Smoke-test catalog SQLite output (`data/poe2db-test/catalog.db`); never overwrites runtime `catalog.db`.
-pub fn poe2db_test_catalog_db_path() -> PathBuf {
-    pipeline_data_dir().join(POE2DB_TEST_ROOT).join("catalog.db")
+pub fn stage_dir() -> PathBuf {
+    pipeline_data_dir().join("stage")
+}
+
+pub fn catalog_candidate_db_path() -> PathBuf {
+    stage_dir().join("catalog.db")
+}
+
+pub fn catalog_candidate_backup_path() -> PathBuf {
+    stage_dir().join("catalog.db.backup")
+}
+
+pub fn runtime_catalog_db_path() -> PathBuf {
+    pipeline_data_dir().join("catalog.db")
 }
 
 fn status_file_mtime(dir: &Path, status_file: &str) -> Option<std::time::SystemTime> {

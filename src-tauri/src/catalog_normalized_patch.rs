@@ -3,12 +3,12 @@ use std::process::{Command, Stdio};
 
 use serde::{Deserialize, Serialize};
 
-use crate::catalog_pipeline_util::{join_ps_string_array, normalize_locales};
 use crate::catalog_pipeline_util::poe2db_normalized_dir;
+use crate::catalog_pipeline_util::{join_ps_string_array, normalize_locales};
 use crate::catalog_process_runner::CatalogValidationSummary;
 use crate::paths;
 
-const PATCH_SCRIPT: &str = "scripts/patch_poe2db_normalized_locale.mjs";
+const PATCH_SCRIPT: &str = "scripts/poe2db/patch_poe2db_normalized_locale.mjs";
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

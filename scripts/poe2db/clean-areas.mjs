@@ -11,7 +11,7 @@ import {
   localeEnabled,
   readJsonFile,
   setLocalizedValue,
-} from "../poe2db_catalog_util.mjs";
+} from "./poe2db_catalog_util.mjs";
 
 function parseLocaleArtifact(filePath, idField = "slug") {
   const base = path.basename(filePath, ".json");

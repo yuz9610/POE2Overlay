@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { SMOKE_MODIFIER_CATEGORIES, readJsonFile, writeJsonFile } from "../../poe2db_catalog_util.mjs";
+import { SMOKE_MODIFIER_CATEGORIES, readJsonFile, writeJsonFile } from "../poe2db_catalog_util.mjs";
 import {
   atomicWriteJson,
   IMPORT_LOCALES,

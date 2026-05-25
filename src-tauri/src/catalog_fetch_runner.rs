@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -20,7 +21,7 @@ const FETCH_MANIFEST_FILE: &str = "fetch-manifest.json";
 const FETCH_CANCEL_FLAG: &str = "fetch-cancel.flag";
 const FETCH_RUN_FILE: &str = "fetch-run.json";
 const FETCH_EVENTS_FILE: &str = "fetch-events.json";
-const FETCH_SCRIPT: &str = "scripts/fetch_poe2db_catalog.ps1";
+const FETCH_SCRIPT: &str = "scripts/poe2db/fetch_poe2db_catalog.ps1";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -79,6 +80,13 @@ pub struct StartCatalogFetchRequest {
     pub domains: Option<Vec<String>>,
     #[serde(default)]
     pub locales: Option<Vec<String>>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClearPoe2dbStagingRequest {
+    #[serde(default)]
+    pub domains: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -177,6 +185,8 @@ pub struct CatalogFetchStagingDomainSummary {
     pub summary_label: String,
     pub locale_count: u64,
     pub stats: Vec<CatalogDomainStat>,
+    #[serde(default)]
+    pub summaries: Vec<CatalogFetchManifestSummary>,
     pub sample_paths: Vec<String>,
 }
 
@@ -226,10 +236,7 @@ impl CatalogFetchRunner {
             Ok(guard) => guard,
             Err(_) => return,
         };
-        if guard
-            .as_ref()
-            .is_some_and(|handle| handle.is_finished())
-        {
+        if guard.as_ref().is_some_and(|handle| handle.is_finished()) {
             *guard = None;
         }
     }
@@ -301,7 +308,6 @@ fn remove_cancel_flag(staging_dir: &Path) {
     let _ = fs::remove_file(staging_dir.join(FETCH_CANCEL_FLAG));
 }
 
-
 fn resolve_fetch_paths(smoke: bool) -> Result<(PathBuf, PathBuf, PathBuf), String> {
     let repo_root = resolve_repo_root();
     let staging_dir = ensure_pipeline_path(poe2db_staging_dir_for(smoke));
@@ -309,10 +315,7 @@ fn resolve_fetch_paths(smoke: bool) -> Result<(PathBuf, PathBuf, PathBuf), Strin
 
     let script_path = ensure_pipeline_path(repo_root.join(FETCH_SCRIPT));
     if !script_path.is_file() {
-        return Err(format!(
-            "fetch script not found: {}",
-            script_path.display()
-        ));
+        return Err(format!("fetch script not found: {}", script_path.display()));
     }
 
     Ok((repo_root, staging_dir, script_path))
@@ -320,7 +323,8 @@ fn resolve_fetch_paths(smoke: bool) -> Result<(PathBuf, PathBuf, PathBuf), Strin
 
 fn read_json_file<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
     let raw = fs::read_to_string(path).map_err(|error| error.to_string())?;
-    serde_json::from_str(&raw).map_err(|error| format!("invalid JSON at {}: {error}", path.display()))
+    serde_json::from_str(&raw)
+        .map_err(|error| format!("invalid JSON at {}: {error}", path.display()))
 }
 
 fn read_status_file(staging_dir: &Path) -> Option<CatalogFetchStatus> {
@@ -346,7 +350,10 @@ fn resolve_pwsh() -> Result<String, String> {
         return Ok("pwsh".to_string());
     }
 
-    Err("PowerShell 7+ (pwsh) not found on PATH. Install pwsh before running catalog fetch.".to_string())
+    Err(
+        "PowerShell 7+ (pwsh) not found on PATH. Install pwsh before running catalog fetch."
+            .to_string(),
+    )
 }
 
 fn now_timestamp() -> String {
@@ -410,7 +417,11 @@ fn cancelled_fetch_status(mode: &str, initial: &CatalogFetchStatus) -> CatalogFe
     }
 }
 
-fn run_fetch_job(app: AppHandle, runner: Arc<CatalogFetchRunner>, request: StartCatalogFetchRequest) {
+fn run_fetch_job(
+    app: AppHandle,
+    runner: Arc<CatalogFetchRunner>,
+    request: StartCatalogFetchRequest,
+) {
     runner.reset_stop_flag();
     remove_cancel_flag(&poe2db_staging_dir());
 
@@ -655,9 +666,8 @@ fn run_fetch_job(app: AppHandle, runner: Arc<CatalogFetchRunner>, request: Start
         };
         final_status.state = "failed".to_string();
         final_status.phase = "error".to_string();
-        final_status.message = format!(
-            "Fetch script exited before updating status (exit={exit_code}).{detail}"
-        );
+        final_status.message =
+            format!("Fetch script exited before updating status (exit={exit_code}).{detail}");
         final_status.updated_at = now_timestamp();
         let _ = write_status_file(&staging_dir, &final_status);
     } else if final_status.state == "running" {
@@ -680,11 +690,49 @@ fn run_fetch_job(app: AppHandle, runner: Arc<CatalogFetchRunner>, request: Start
     );
 }
 
-fn collect_json_files(path: PathBuf, count: &mut u64, samples: &mut Vec<String>) {
+fn fetch_summary_domain(relative_path: &str) -> Option<&'static str> {
+    if relative_path.starts_with("areas/pages/") {
+        return Some("areas-pages");
+    }
+    if relative_path.starts_with("areas/sections/") {
+        return Some("areas-sections");
+    }
+    if relative_path.starts_with("areas/section-index.") {
+        return Some("areas-section-index");
+    }
+    if relative_path.starts_with("skills/pages/") {
+        return Some("skills-pages");
+    }
+    if relative_path.starts_with("skills/index/") || relative_path.starts_with("skills/indexes/") {
+        return Some("skills-index");
+    }
+    if relative_path.starts_with("item-bases/categories/") {
+        return Some("item-bases");
+    }
+    if relative_path.starts_with("modifiers/categories/") {
+        return Some("modifiers");
+    }
+    None
+}
+
+fn locale_from_fetch_artifact(relative_path: &str) -> Option<String> {
+    let name = Path::new(relative_path).file_name()?.to_str()?;
+    let stem = name.strip_suffix(".json")?;
+    let (_, locale) = stem.rsplit_once('.')?;
+    Some(locale.to_string())
+}
+
+fn collect_json_files(
+    staging_dir: &Path,
+    path: PathBuf,
+    count: &mut u64,
+    samples: &mut Vec<String>,
+    summaries: &mut BTreeMap<(String, String), u64>,
+) {
     if path.is_dir() {
         if let Ok(entries) = fs::read_dir(path) {
             for entry in entries.flatten() {
-                collect_json_files(entry.path(), count, samples);
+                collect_json_files(staging_dir, entry.path(), count, samples, summaries);
             }
         }
         return;
@@ -697,18 +745,30 @@ fn collect_json_files(path: PathBuf, count: &mut u64, samples: &mut Vec<String>)
     if path
         .file_name()
         .and_then(|value| value.to_str())
-        .is_some_and(|name| name == FETCH_STATUS_FILE || name == FETCH_MANIFEST_FILE)
+        .is_some_and(|name| {
+            name == FETCH_STATUS_FILE
+                || name == FETCH_MANIFEST_FILE
+                || name == FETCH_RUN_FILE
+                || name == FETCH_EVENTS_FILE
+        })
     {
         return;
     }
 
     *count += 1;
-    if samples.len() < 5 {
-        if let Ok(relative) = path.strip_prefix(poe2db_staging_dir()) {
-            samples.push(relative.display().to_string());
-        } else {
-            samples.push(path.display().to_string());
+    if let Ok(relative_path) = path.strip_prefix(staging_dir) {
+        let relative = relative_path.display().to_string().replace('\\', "/");
+        if let (Some(domain), Some(locale)) = (
+            fetch_summary_domain(&relative),
+            locale_from_fetch_artifact(&relative),
+        ) {
+            *summaries.entry((domain.to_string(), locale)).or_insert(0) += 1;
         }
+        if samples.len() < 5 {
+            samples.push(relative);
+        }
+    } else if samples.len() < 5 {
+        samples.push(path.display().to_string());
     }
 }
 
@@ -790,11 +850,18 @@ fn collect_domain_summary(staging_dir: &Path, domain: &str) -> CatalogFetchStagi
     let manifest = staging_manifest(staging_dir);
     let mut sample_paths = Vec::new();
     let mut artifact_count = 0u64;
+    let mut summary_counts: BTreeMap<(String, String), u64> = BTreeMap::new();
 
     if domain_dir.is_dir() {
         if let Ok(entries) = fs::read_dir(&domain_dir) {
             for entry in entries.flatten() {
-                collect_json_files(entry.path(), &mut artifact_count, &mut sample_paths);
+                collect_json_files(
+                    staging_dir,
+                    entry.path(),
+                    &mut artifact_count,
+                    &mut sample_paths,
+                    &mut summary_counts,
+                );
             }
         }
     }
@@ -811,12 +878,60 @@ fn collect_domain_summary(staging_dir: &Path, domain: &str) -> CatalogFetchStagi
         summary_label,
         locale_count,
         stats,
+        summaries: summary_counts
+            .into_iter()
+            .map(|((domain, locale), count)| CatalogFetchManifestSummary {
+                domain,
+                locale,
+                artifact_count: count as i64,
+                row_count: count as i64,
+            })
+            .collect(),
         sample_paths,
     }
 }
 
+fn remove_path_if_exists(path: &Path) -> Result<u64, String> {
+    if !path.exists() {
+        return Ok(0);
+    }
+    if path.is_dir() {
+        fs::remove_dir_all(path).map_err(|error| error.to_string())?;
+    } else {
+        fs::remove_file(path).map_err(|error| error.to_string())?;
+    }
+    Ok(1)
+}
+
+fn clear_fetch_metadata(staging_dir: &Path) -> Result<u64, String> {
+    fs::create_dir_all(staging_dir).map_err(|error| error.to_string())?;
+    let mut cleared = 0;
+    for file_name in [
+        FETCH_STATUS_FILE,
+        FETCH_MANIFEST_FILE,
+        FETCH_RUN_FILE,
+        FETCH_EVENTS_FILE,
+        FETCH_CANCEL_FLAG,
+    ] {
+        cleared += remove_path_if_exists(&staging_dir.join(file_name))?;
+    }
+    Ok(cleared)
+}
+
+fn clear_staging_domains(staging_dir: &Path, domains: &[String]) -> Result<u64, String> {
+    fs::create_dir_all(staging_dir).map_err(|error| error.to_string())?;
+    let mut cleared = 0;
+    for domain in domains {
+        cleared += remove_path_if_exists(&staging_dir.join(domain))?;
+    }
+    cleared += clear_fetch_metadata(staging_dir)?;
+    Ok(cleared)
+}
+
 #[tauri::command]
-pub fn get_catalog_fetch_status(runner: State<'_, Arc<CatalogFetchRunner>>) -> Result<CatalogFetchStatus, String> {
+pub fn get_catalog_fetch_status(
+    runner: State<'_, Arc<CatalogFetchRunner>>,
+) -> Result<CatalogFetchStatus, String> {
     runner.clear_finished_thread();
     let staging_dir = poe2db_staging_dir();
     if runner.is_running() {
@@ -885,8 +1000,6 @@ pub fn stop_catalog_fetch(
     Ok(status)
 }
 
-
-
 #[tauri::command]
 pub fn get_catalog_fetch_run() -> Result<Option<CatalogFetchRun>, String> {
     let path = poe2db_staging_dir().join(FETCH_RUN_FILE);
@@ -909,33 +1022,48 @@ pub fn get_catalog_fetch_events() -> Result<CatalogFetchEventsFile, String> {
 pub fn clear_poe2db_staging(
     app: AppHandle,
     runner: State<'_, Arc<CatalogFetchRunner>>,
+    request: Option<ClearPoe2dbStagingRequest>,
 ) -> Result<CatalogFetchStatus, String> {
     runner.clear_finished_thread();
     if runner.is_running() {
         return Err("cannot clear staging while fetch is running".to_string());
     }
 
-    let cleared = clear_pipeline_dir_pair(
-        &poe2db_staging_dir_for(false),
-        &poe2db_staging_dir_for(true),
-    )?;
-    let staging_dir = poe2db_staging_dir();
+    let domains = request
+        .as_ref()
+        .and_then(|request| request.domains.as_deref());
+    let domain_list = normalize_domains(domains);
+    let clear_all = domains.is_none();
+    let cleared = if clear_all {
+        clear_pipeline_dir_pair(
+            &poe2db_staging_dir_for(false),
+            &poe2db_staging_dir_for(true),
+        )?
+    } else {
+        clear_staging_domains(&poe2db_staging_dir_for(false), &domain_list)?
+            + clear_staging_domains(&poe2db_staging_dir_for(true), &domain_list)?
+    };
+    let scope = if clear_all {
+        "staging".to_string()
+    } else {
+        format!("staging domains {}", domain_list.join(", "))
+    };
     let idle = CatalogFetchStatus {
         state: "idle".to_string(),
         message: if cleared > 0 {
-            format!("Cleared {cleared} staging entries")
+            format!("Cleared {cleared} {scope} entries")
         } else {
-            "Staging directory is already empty".to_string()
+            format!("{scope} already empty")
         },
         updated_at: now_timestamp(),
         ..CatalogFetchStatus::default()
     };
-    write_status_file(&staging_dir, &idle)?;
     runner.set_status(idle.clone());
     emit_status(&app, &idle);
     log::info!(
         target: "catalog-dev-rust-fetch",
-        "cleared staging entries={cleared}"
+        "cleared staging scope={} entries={cleared}",
+        scope
     );
     Ok(idle)
 }
@@ -975,7 +1103,8 @@ pub fn start_catalog_fetch(
     let runner_for_thread = Arc::clone(&runner);
     let app_for_thread = app.clone();
     let request_for_thread = request.clone();
-    let handle = thread::spawn(move || run_fetch_job(app_for_thread, runner_for_thread, request_for_thread));
+    let handle =
+        thread::spawn(move || run_fetch_job(app_for_thread, runner_for_thread, request_for_thread));
 
     *runner
         .thread

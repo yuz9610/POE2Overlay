@@ -46,7 +46,7 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 同一檔案在後端有 **雙重角色**：
 
 1. **`BuildInfo`**（`src-tauri/src/build_data.rs`）— 供前端 Build 卡片讀取。
-2. **`BuildOverride`**（`src-tauri/src/area_hints.rs`）— 在載入 `areas.json` 後，疊加該 BD 專屬的區域提示覆寫。
+2. **`BuildOverride`**（`src-tauri/src/area_hints.rs`）— 在載入 `catalog.db` areas 後，疊加該 BD 專屬的區域提示覆寫。
 
 因此一個 build 檔可以同時描述「怎麼配裝／配技能」與「這條 BD 在哪些地圖要多提醒什麼」。
 
@@ -151,7 +151,7 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 
 | 欄位 | 說明 |
 |------|------|
-| `group` / `category` | 對應 `data/poe2_item_bases_tw.json`、`data/poe2_modifiers_tw.json` 的分類 |
+| `group` / `category` | 對應 `data/catalog.db` item_bases / modifiers 的分類 |
 | `basePool` | 劇情升級路線上的底材 **繁中全名**；依角色等級從池中選「當前可用 + 即將解鎖」底材 |
 | `affixes[].modFamily` | 對應 poe2db 詞綴 family；少數別名由後端展開（如 `ElementalDamage` → 火/冰/電點傷） |
 | `affixes[].generationType` | `前綴` 或 `後綴` |
@@ -305,20 +305,20 @@ v1 在根層放共用 `gear[]`，並以 `stages[].gearOverrides` 覆寫武器。
 
 | 規則 | 說明 |
 |------|------|
-| `name` | 必須與 `data/areas.json` 及遊戲 `Client.txt` 的 **區域名完全一致**（繁中） |
+| `name` | 必須與 `data/catalog.db` areas 的繁中顯示名及遊戲 `Client.txt` 的 **區域名完全一致** |
 | `hint` | 進入該區域時，Area 卡片在一般提示下方額外顯示的第二段文字 |
 | AI 生成 | 建議留空 `[]`，由使用者依 [CREATE_BUILD.md](./CREATE_BUILD.md) 手動填寫 |
 | 進城 | 若當前區域是城鎮，會嘗試用 **上一張地圖名** 查找 `extraHints` |
 
 ### 進階：根層級區域覆寫（可選）
 
-同一 JSON 還可包含與 `areas.json` 相同形狀的覆寫鍵（由 `area_hints.rs` 讀取，前端 Build 型別未列舉）：
+同一 JSON 還可包含與 area catalog 相同語意的覆寫鍵（由 `area_hints.rs` 讀取，前端 Build 型別未列舉）：
 
 - `sections[]` — 整段章節的城鎮／地圖提示
 - `maps` / `areas` — 以地圖名為 key 覆寫 `hint`、`rewards`、`townHint`
 - `towns` — 以城鎮名為 key 覆寫 `defaultHint`
 
-這些會 **疊加** 在全域 `areas.json` 之上，適合同一 BD 要改動特定地圖獎勵或提示、又不想動全域區域表時使用。
+這些會 **疊加** 在全域 `catalog.db` areas 之上，適合同一 BD 要改動特定地圖獎勵或提示、又不想動全域 catalog 時使用。
 
 ---
 
@@ -326,10 +326,10 @@ v1 在根層放共用 `gear[]`，並以 `stages[].gearOverrides` 覆寫武器。
 
 | 資料檔 | Build JSON 如何使用 |
 |--------|---------------------|
-| `data/skills/poe2_*.json` | `skillLinks` 英文名校驗、繁中顯示、輔助屬性／精魂計算 |
-| `data/poe2_item_bases_tw.json` | `gear.basePool` 底材名、`requirement_level` |
-| `data/poe2_modifiers_tw.json` | `gear.affixes.modFamily` → 當級 tier 推薦 |
-| `data/areas.json` | 區域名基礎表；`extraHints.name` 必須對得上；schema 見 [AREAS_JSON.md](./AREAS_JSON.md) |
+| `data/catalog.db` gems tables | `skillLinks` 英文名校驗、繁中顯示、輔助屬性／精魂計算 |
+| `data/catalog.db` item_bases table | `gear.basePool` 底材名、`requirement_level` |
+| `data/catalog.db` modifiers tables | `gear.affixes.modFamily` → 當級 tier 推薦 |
+| `data/catalog.db` areas tables | 區域名基礎表；`extraHints.name` 必須對得上；schema 見 [CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md) |
 | `Client.txt` | 角色等級、當前區域 — 決定 stage 與裝備 tier |
 
 Build JSON **不** 複製上述大表內容，只引用其中的名稱與 family 識別碼。
@@ -341,7 +341,7 @@ Build JSON **不** 複製上述大表內容，只引用其中的名稱與 family
 選定 build 且進入遊戲區域後，卡片堆疊大致為：
 
 ```
-Area（areas.json + extraHints）
+Area（catalog.db areas + extraHints）
   ↓
 Equipment（stages[].gear @ 當前等級；含 gearSameAsPrevious 解析）
   ↓
@@ -351,7 +351,7 @@ Passives（passivePoints；passives 列表通常為空）
   ↓
 Transition（若尚有下一 stage：比較 skillLinks 差異）
   ↓
-Collection（Must 收集任務等，來自 areas.json 獎勵 priority `M`）
+Collection（Must 收集任務等，來自 catalog.db areas rewards priority `M`）
 ```
 
 Transition 卡片在 **最後一個 stage** 之後自動隱藏。

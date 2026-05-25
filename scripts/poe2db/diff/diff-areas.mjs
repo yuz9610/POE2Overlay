@@ -1,4 +1,4 @@
-import { SMOKE_AREA_SLUGS } from "../../poe2db_catalog_util.mjs";
+import { SMOKE_AREA_SLUGS } from "../poe2db_catalog_util.mjs";
 import {
   createChange,
   displayNameForLocale,

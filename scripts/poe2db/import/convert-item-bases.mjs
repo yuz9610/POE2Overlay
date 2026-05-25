@@ -4,7 +4,7 @@ import {
   SMOKE_ITEM_BASE_CATEGORIES,
   readJsonFile,
   writeJsonFile,
-} from "../../poe2db_catalog_util.mjs";
+} from "../poe2db_catalog_util.mjs";
 import {
   atomicWriteJson,
   IMPORT_LOCALES,

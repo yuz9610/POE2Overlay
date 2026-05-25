@@ -6,7 +6,7 @@ import {
   SMOKE_MODIFIER_CATEGORIES,
   SMOKE_SKILL_SLUGS,
   readJsonFile,
-} from "../../poe2db_catalog_util.mjs";
+} from "../poe2db_catalog_util.mjs";
 
 const VALIDATION_SUMMARY_FILE = "validation-summary.json";
 

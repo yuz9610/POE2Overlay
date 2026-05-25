@@ -7,7 +7,7 @@ import {
   nowIso,
   stagingArtifactPath,
   buildPoe2DbUrl,
-} from "../poe2db_catalog_util.mjs";
+} from "./poe2db_catalog_util.mjs";
 
 function validationIssueMeta(source, pathHints, locale) {
   const slug = pathHints.recordId;

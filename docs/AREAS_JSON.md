@@ -26,12 +26,12 @@ data/areas.json ─► read_areas_catalog() ─► catalog.db areas 表 ─► a
 
 - **Git 維護的來源**：`data/areas.json`（唯一 areas catalog JSON）。
 - **執行期讀取**：經 SQLite `read_areas_catalog()`；勿假設 overlay 直接 parse JSON（dev 編輯工具除外）。
-- **區域名**：`town.name`、每個 `maps[].name` 須與 `Client.txt` `[SCENE] Set Source [區域名]` **UTF-8 位元組一致**（[ENCODING.md](./ENCODING.md)）。與 poe2db catalog 對齊時，以 **poe2db zh-TW Area 表 displayName** 為準；可用 `npm run normalize:areas:v1-names` 將 legacy 簡稱／舊譯批量替換（見 `scripts/normalize_areas_v1_catalog_names.mjs`）。
+- **區域名**：`town.name`、每個 `maps[].name` 須與 `Client.txt` `[SCENE] Set Source [區域名]` **UTF-8 位元組一致**（[ENCODING.md](./ENCODING.md)）。與 poe2db catalog 對齊時，以 Catalog Dev 資料管理 pipeline 產生的 stable area id 與 zh-TW displayName 為準；舊批量 normalize 腳本已移除。
 - **忽略區域**：日誌中的 `(null)`、`(unknown)` 不觸發提示。
 
 **Runtime 現行**：**areas catalog v1**（下方「v1 頂層結構」）；**無** `schemaVersion` 頂層欄位。I030-04 migration 前，Overlay / `catalog.db` 仍讀 v1。
 
-**目標格式**：**areas info v2**（`schemaVersion: 2`）— 以 **poe2db catalog id** 為 stable identity；**每語系一檔** `data/areasInfo_{locale}.json`（現有 [`data/areasInfo_zh-TW.json`](../data/areasInfo_zh-TW.json)）；hint / reward 為** plain string**（語系由檔名表示，無 `sourceLocale` envelope）。機器 schema 見 [`data/schemas/areasInfo.schema.json`](../data/schemas/areasInfo.schema.json)；`npm.cmd run migrate:areas:info` 可自 v1 重跑。概念契約見 [CATALOG_LOCALE_SCHEMA.md § Areas info](./CATALOG_LOCALE_SCHEMA.md#areas-info-per-locale)。**ad-hoc-010** 定案 id 欄位；**I030-04** 負責 loader。
+**目標格式**：**areas info v2**（`schemaVersion: 2`）— 以 **poe2db catalog id** 為 stable identity；**每語系一檔** `data/areasInfo_{locale}.json`（現有 [`data/areasInfo_zh-TW.json`](../data/areasInfo_zh-TW.json)）；hint / reward 為 **plain string**（語系由檔名表示，無 `sourceLocale` envelope）。機器 schema 見 [`data/schemas/areasInfo.schema.json`](../data/schemas/areasInfo.schema.json)。概念契約見 [CATALOG_LOCALE_SCHEMA.md § Areas info](./CATALOG_LOCALE_SCHEMA.md#areas-info-per-locale)。**ad-hoc-010** 定案 id 欄位；**I030-04** 負責 loader。
 
 ---
 

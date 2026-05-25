@@ -1,7 +1,7 @@
 //! Storage layer split by migration scope.
 //!
-//! **Catalog** — game reference data in SQLite (`data/catalog.db`), imported from JSON on
-//! first read or when source files are newer.
+//! **Catalog** — game reference data in SQLite (`data/catalog.db`), produced by the Catalog Dev
+//! pipeline.
 //! **User JSON** — `settings`, `profile/*`, `build/*` use `fs` + `serde_json` in their modules.
 
 mod catalog;
@@ -16,12 +16,11 @@ use serde::de::DeserializeOwned;
 
 pub use catalog::sqlite::{
     best_modifier_tier, ensure_resource_imported, import_resource, import_resource_from_path,
-    item_bases_for_pool,
-    ItemBaseRow,
+    item_bases_for_pool, ItemBaseRow,
 };
 pub use catalog::{
-    AreaBook, AreaEntry, AreaMapReward, AreaSection, AreasCatalog, AreasCatalogLoader, CatalogDb,
-    CatalogResource, CatalogStore, SqliteAreasCatalogLoader, SqliteCatalogStore, TownEntry,
+    AreaBook, AreaMapReward, AreasCatalog, AreasCatalogLoader, CatalogDb, CatalogResource,
+    CatalogStore, SqliteAreasCatalogLoader, SqliteCatalogStore,
 };
 pub use error::StorageError;
 
@@ -49,7 +48,7 @@ fn areas_catalog_loader() -> &'static dyn AreasCatalogLoader {
     sqlite_areas_loader()
 }
 
-/// Areas catalog from `data/areas.json`.
+/// Areas catalog from `data/catalog.db`.
 pub fn read_areas_catalog() -> Result<AreasCatalog, StorageError> {
     catalog_load::run_timed("areas_catalog", catalog_load::AREAS_CATALOG_TIMEOUT, || {
         areas_catalog_loader().load_areas_catalog()
@@ -60,9 +59,12 @@ pub fn areas_catalog_modified() -> Option<SystemTime> {
     areas_catalog_loader().areas_catalog_modified()
 }
 
-/// Re-import areas tables in `catalog.db` from `areas.json`.
+/// Legacy JSON area re-import is intentionally disabled for catalog schema 1.0.
 pub fn reimport_areas_catalog_from_json() -> Result<(), StorageError> {
-    sqlite_areas_loader().import_from_json_files()
+    Err(StorageError::InvalidResource(
+        "areas.json import is legacy; generate and publish data/catalog.db with Catalog Dev"
+            .to_string(),
+    ))
 }
 
 pub fn read_catalog_json<T: DeserializeOwned + Send + 'static>(

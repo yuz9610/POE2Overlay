@@ -308,6 +308,9 @@ function Update-Poe2DbFetchStatus {
     if ($Message -ne "") {
         $Context.CurrentMessage = $Message
     }
+    if ([int]$Context.CompletedCount -gt [int]$Context.DiscoveredTotal) {
+        $Context.DiscoveredTotal = [int]$Context.CompletedCount
+    }
 
     $payload = [ordered]@{
         state             = $State
@@ -327,8 +330,16 @@ function Update-Poe2DbFetchStatus {
     }
 
     $statusPath = Join-Path $Context.StagingDir "fetch-status.json"
-    Write-Utf8NoBomLfFile -Path $statusPath -Content ($payload | ConvertTo-Json -Depth 4)
-    Sync-Poe2DbFetchRun -Context $Context -LastState $State
+    try {
+        Write-Utf8NoBomLfFile -Path $statusPath -Content ($payload | ConvertTo-Json -Depth 4)
+    } catch {
+        Write-Warning "Failed to write fetch status '$statusPath': $($_.Exception.Message)"
+    }
+    try {
+        Sync-Poe2DbFetchRun -Context $Context -LastState $State
+    } catch {
+        Write-Warning "Failed to write fetch run metadata: $($_.Exception.Message)"
+    }
 }
 
 function Write-Utf8NoBomLfFile {
@@ -343,7 +354,34 @@ function Write-Utf8NoBomLfFile {
     }
 
     $normalized = ($Content -replace "`r`n", "`n").TrimEnd("`n") + "`n"
-    [System.IO.File]::WriteAllText($Path, $normalized, [System.Text.UTF8Encoding]::new($false))
+    $encoding = [System.Text.UTF8Encoding]::new($false)
+    $tempPath = "$Path.tmp-$([System.Guid]::NewGuid().ToString('N'))"
+    [System.IO.File]::WriteAllText($tempPath, $normalized, $encoding)
+
+    $lastError = $null
+    for ($attempt = 1; $attempt -le 20; $attempt++) {
+        try {
+            [System.IO.File]::Move($tempPath, $Path, $true)
+            return
+        } catch {
+            $lastError = $_
+            Start-Sleep -Milliseconds ([Math]::Min(50 * $attempt, 300))
+        }
+    }
+
+    try {
+        if (Test-Path -LiteralPath $tempPath) {
+            Remove-Item -LiteralPath $tempPath -Force
+        }
+    } catch {
+        # Best effort cleanup; surface the original write/replace error below.
+    }
+    $message = if ($null -ne $lastError) {
+        $lastError.Exception.Message
+    } else {
+        "Unknown write failure"
+    }
+    throw "Failed to move temp file '$tempPath' to '$Path': $message"
 }
 
 function Write-Poe2DbStagingArtifact {

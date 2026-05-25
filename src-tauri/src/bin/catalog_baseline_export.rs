@@ -25,10 +25,7 @@ fn main() {
 
     match catalog_baseline_export::export_catalog_baseline_to_file(&output) {
         Ok(snapshot) => {
-            println!(
-                "Baseline snapshot written to: {}",
-                output.display()
-            );
+            println!("Baseline snapshot written to: {}", output.display());
             println!(
                 "areas: {} maps, skills: {} gems, item-bases: {} bases, modifiers: {} families / {} tiers",
                 snapshot.domains.areas.maps.len(),

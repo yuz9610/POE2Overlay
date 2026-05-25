@@ -1,9 +1,9 @@
 # Catalog Locale Schema
 
 > **文檔目的**：本文件是 catalog domain data 多語 schema 的單一真相來源，定義 areas、Client.txt aliases、rewards、skills、item bases、modifiers 的 stable identity、localized fields、fallback 與 loader contract。
-> **不負責**：全鏈路 locale ownership 與 shared resolver 規則見 [LOCALE_ARCHITECTURE.md](./LOCALE_ARCHITECTURE.md)；現行 `areas.json` v1 顯示語意見 [AREAS_JSON.md](./AREAS_JSON.md)；實際 SQLite DDL 見 [CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)；Build JSON catalog references 見 [BUILD_JSON.md](./BUILD_JSON.md) 與 I030-07。
+> **不負責**：全鏈路 locale ownership 與 shared resolver 規則見 [LOCALE_ARCHITECTURE.md](./LOCALE_ARCHITECTURE.md)；實際 SQLite DDL 見 [CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)；Build JSON catalog references 見 [BUILD_JSON.md](./BUILD_JSON.md) 與 I030-07。
 
-本文件描述 **I030 catalog multilingual schema vNext**。它是 I030-04 migration 與 loader/display 實作的 contract；目前 repo 的 runtime code 與 `data/catalog.db` 仍是 v2 / v1 data shape。
+本文件描述 **catalog schema 1.0** 的 multilingual contract。Catalog Dev candidate DB 與 runtime `data/catalog.db` 都使用 stable-id areas tables 與 `catalog_localized_text`；此文件中早期 v1/v2/v3/v4/v5 字樣若指 SQLite migration 或舊 JSON shape，皆視為 legacy implementation detail；新文檔請以 **schema 1.0** 命名目前格式。
 
 ## Schema Goals
 
@@ -20,27 +20,27 @@ Supported locale set follows [LOCALE_ARCHITECTURE.md](./LOCALE_ARCHITECTURE.md)�
 
 ## Poe2DB Stage Pipeline
 
-新版本資料構造流程為 **抓取 → 清理 → 生成候選 catalog.db → DB 對比 → 編輯 → 發布**。所有中間結果統一放在 **`data/stage/`**（gitignore；**不是** runtime SOT）；舊 `data/poe2db-*` 路徑只作 transitional compatibility。
+新版本資料構造流程為 **抓取 → 清理 → 生成候選 catalog.db → DB 對比 → 編輯 → 發布**。所有中間結果統一放在 **`data/stage/`**（gitignore；**不是** runtime SOT）。
 
 | Step | 目錄 | Contract |
 |------|------|----------|
 | 抓取 | `data/stage/fetch/` | poe2db raw artifact envelope、manifest、run/events |
 | 清理 | `data/stage/clean/` | cleaned records、clean manifest、validation summary；**不作 gate** |
-| 生成 | `data/stage/catalog-dev/catalog.db` | 由 cleaned records 生成新的候選 DB；**不 replace** `data/catalog.db` |
+| 生成 | `data/stage/catalog.db` | 由 cleaned records 生成新的候選 DB；**不 replace** `data/catalog.db` |
 | 對比 | `data/stage/diff/` | 只對比候選 DB 與既有 runtime DB，不對比 raw / cleaned JSON |
-| 編輯 | `data/stage/catalog-dev/catalog.db` | Catalog Dev 可直接編輯候選 DB；編輯後可重新對比 |
-| 發布 | `data/stage/publish/` + `data/stage/backup/` | 發布 report；replace `data/catalog.db` 前自動備份舊 DB |
+| 編輯 | `data/stage/catalog.db` | Catalog Dev 可直接瀏覽 / 編輯候選 DB；編輯後可重新對比 |
+| 發布 | `data/stage/publish/` + `data/stage/catalog.db.backup` | 發布 report；replace `data/catalog.db` 前自動備份舊 DB |
 
 Runtime SOT 仍是 **`data/catalog.db`**。候選 DB 只有發布後才成為 runtime catalog。
 
 ## Poe2DB Fetch Contract (I029-01)
 
-poe2db 抓取 orchestration 產物寫入 **`data/stage/fetch/`**（舊：`data/poe2db-staging/`）。**Smoke test** 使用獨立 stage 目錄（舊：`data/poe2db-test/staging/`）。清理步從此目錄讀取，不再重新決定 URL 或 locale mapping。
+poe2db 抓取 orchestration 產物寫入 **`data/stage/fetch/`**。Smoke CLI 可使用 `data/stage/fetch-smoke/`；Catalog Dev UI 使用目前 full stage 目錄。清理步從此目錄讀取，不再重新決定 URL 或 locale mapping。
 
 | 項目 | 規則 |
 |------|------|
 | Locale path | `zh-TW → tw`、`zh-CN → cn`、`en → us`（與上文 poe2db links 一致） |
-| Orchestrator | `scripts/fetch_poe2db_catalog.ps1`（預設 `-SmokeTest`；`-Full` 全量；`-Domains areas,skills,...` 選域；`-Locales zh-TW,zh-CN,en` 選語系；`-Resume` 略過已完整 artifact） |
+| Orchestrator | `scripts/poe2db/fetch_poe2db_catalog.ps1`（預設 `-SmokeTest`；`-Full` 全量；`-Domains areas,skills,...` 選域；`-Locales zh-TW,zh-CN,en` 選語系；`-Resume` 略過已完整 artifact） |
 | Status / manifest | `fetch-status.json`、`fetch-manifest.json` 含 `selectedDomains`、`resume`、`skippedCount`、`discoveredTotal`、`completedCount`、`fetchFailureCount`、`parseFailureCount`；manifest 含 `locales` |
 | Artifact envelope | 每檔 `{ meta, rows }`；areas 另含 `section-index.{locale}.json`、`sections/{SectionSlug}.{locale}.json`（Area 表）、`pages/{mapSlug}.{locale}.json` |
 | Domains | `areas/`、`skills/`、`item-bases/`、`modifiers/`（見 task doc smoke 代表頁） |
@@ -49,11 +49,11 @@ Smoke 代表 slug：`The_Riverbank`、`Boneshatter`、`Claws`、`Modifiers` / `C
 
 ## Poe2DB Clean Output Contract (I029-02)
 
-清理 orchestration 讀取 **`data/stage/fetch/`**，寫入 **`data/stage/clean/`**（舊：`data/poe2db-normalized/`；gitignore；**不是** runtime SOT）。清理步只負責標準化資料與輸出 diagnostics；validation summary **不作 gate**，後續生成可用 warnings / errors 輔助人工修正，但 gate 由 DB 對比與發布前檢查承擔。
+清理 orchestration 讀取 **`data/stage/fetch/`**，寫入 **`data/stage/clean/`**（gitignore；**不是** runtime SOT）。清理步只負責標準化資料與輸出 diagnostics；validation summary **不作 gate**，後續生成可用 warnings / errors 輔助人工修正，但 gate 由 DB 對比與發布前檢查承擔。
 
 | 項目 | 規則 |
 |------|------|
-| Orchestrator | `scripts/process_poe2db_catalog.mjs`（`npm.cmd run process:poe2db:smoke` 或 `process:poe2db`；`--domains` / `--locales` 局部清理；Catalog Dev Pipeline **清理** Tab） |
+| Orchestrator | `scripts/poe2db/process_poe2db_catalog.mjs`（`npm.cmd run process:poe2db:smoke` 或 `process:poe2db`；`--domains` / `--locales` 局部清理；Catalog Dev Pipeline **清理** Tab） |
 | Status | `process-status.json`（`state` / `phase` / `selectedDomains` / `selectedLocales` / `localeCount` / `errorCount` / `warningCount`）；event `catalog-process-status-changed` |
 | Validation summary | `validation-summary.json`（`state: passed\|failed`；`selectedDomains` / `localeCount`；`domains.*.errors/warnings`；`totals.errorCount`） |
 | Clean manifest | `clean-manifest.json`（`selectedDomains` / `selectedLocales` / `localeCount` / `rowCounts`） |
@@ -65,41 +65,42 @@ Fetch 與 clean **互斥**（同一時間只允許一個背景 job）。
 
 ## Poe2DB Generate Candidate DB Contract
 
-生成步讀 **`data/stage/clean/`**，產生 **`data/stage/catalog-dev/catalog.db`**。這個 DB 是 Catalog Dev 的工作副本，可被瀏覽、人工編輯與重跑 diff；生成步不得 replace runtime **`data/catalog.db`**。
+生成步讀 **`data/stage/clean/`**，產生 **`data/stage/catalog.db`**。這個 DB 是 Catalog Dev 的工作副本，可被瀏覽、人工編輯與重跑 diff；生成步不得 replace runtime **`data/catalog.db`**。
 
 | 項目 | 規則 |
 |------|------|
-| Candidate DB | `data/stage/catalog-dev/catalog.db` |
-| Staging JSON | 可作為生成內部中間結果保存在 `data/stage/catalog-dev/staging-json/` |
-| Runtime safety | 生成步不寫 `data/catalog.db`，不修改 legacy JSON |
+| Candidate DB | `data/stage/catalog.db` |
+| Staging JSON | 可作為生成內部中間結果保存在 `data/stage/publish/staging-json/` |
+| Runtime safety | 生成步不寫 `data/catalog.db`；legacy catalog JSON 已移除 |
 | Catalog Dev edit | Catalog Dev 編輯寫候選 DB；發布前可重新跑 DB 對比 |
+| Areas | 以 `areasInfo_zh-TW.json` 為結構基準；嘗試讀 `areasInfo_zh-CN.json` / `areasInfo_en.json` 補 localized hint / reward text，缺檔或缺 id 時寫空字串 |
 
 ## Poe2DB Diff Contract (I029-03)
 
-Diff 以 **`data/catalog.db`**（目前 runtime catalog）為 baseline，對比 **`data/stage/catalog-dev/catalog.db`** candidate，產出 **`data/stage/diff/`**（gitignore）。Diff scope **只限 DB vs DB**；不直接比較 raw / cleaned JSON。
+Diff 以 **`data/catalog.db`**（目前 runtime catalog）為 baseline，對比 **`data/stage/catalog.db`** candidate，產出 **`data/stage/diff/`**（gitignore）。Diff scope **只限 DB vs DB**；不直接比較 raw / cleaned JSON。
 
 | 項目 | 規則 |
 |------|------|
 | Baseline export | Rust `catalog_baseline_export` 讀 runtime `data/catalog.db` → `baseline-snapshot.json` |
-| Orchestrator | `scripts/diff_poe2db_catalog.mjs`（`npm.cmd run diff:poe2db` / `diff:poe2db:smoke`；Catalog Dev **資料管理 → 對比** Tab） |
+| Orchestrator | `scripts/poe2db/diff_poe2db_catalog.mjs`（`npm.cmd run diff:poe2db` / `diff:poe2db:smoke`；Catalog Dev **資料管理 → 對比** Tab） |
 | Artifacts | `diff-report.json`（machine-readable）、`diff-summary.md`、`diff-status.json` |
 | Publish gate | `publishGate: passed \| blocked`；diff `error` 或發布前 DB 檢查失敗 → blocked；清理 validation summary 不直接 blocking |
-| Areas 配對 | cleaned map **slug** ↔ catalog.db `area_maps.name` 經 `displayName.values['zh-TW']`；hints/rewards 不在 I029-03 scope |
+| Areas 配對 | stable area id / poe2db slug；candidate DB areas 使用 `catalog_area_*` + `catalog_localized_text.resource = areas` |
 
 Fetch、clean、generate、diff、publish **互斥**。
 
 ## Poe2DB Publish Contract (I029-04 successor)
 
-發布將 **`data/stage/catalog-dev/catalog.db`** replace 到 runtime **`data/catalog.db`**；發布前必須自動備份舊 DB 到 **`data/stage/backup/`**，發布結果寫入 **`data/stage/publish/`**。發布不修改 `data/` 既有 legacy JSON。僅 **Catalog Dev 資料管理 → 發布** 觸發（無 npm CLI）。
+發布將 **`data/stage/catalog.db`** replace 到 runtime **`data/catalog.db`**；發布前必須自動備份舊 DB 到 **`data/stage/catalog.db.backup`**，發布結果寫入 **`data/stage/publish/`**。僅 **Catalog Dev 資料管理 → 發布** 觸發（無 npm CLI）。
 
 | 項目 | 規則 |
 |------|------|
 | Gate | `publishGate: passed` + 人工確認；必要時可保留 force，但 force 也必須先備份 |
-| Backup | replace 前 copy runtime `data/catalog.db` → `data/stage/backup/catalog-<timestamp>.db` |
+| Backup | replace 前移動 runtime `data/catalog.db` → `data/stage/catalog.db.backup` |
 | Publish | atomic-ish replace candidate DB → `data/catalog.db`（同 filesystem move/copy + verify） |
-| Staging shape | 若生成內部需要 JSON，使用 **schemaVersion 3** envelope：`{ schemaVersion, sourceLocale, locales, rows }` |
-| DB content | 繁中仍寫 v2 表欄位；**三語**寫 `catalog_localized_text`（schema v3）；areas 仍可為 match-report / areasInfo join |
-| Areas | **match-report only**；不修改 `areas.json` hints/rewards；v2 areas schema 見 [AREAS_JSON.md § Areas catalog v2](./AREAS_JSON.md#areas-catalog-v2schemaversion-2)（**ad-hoc-010**） |
+| Staging shape | 若生成內部需要 JSON，使用 catalog schema 1.0 envelope：`{ schemaVersion, sourceLocale, locales, rows }` |
+| DB content | skills / bases / modifiers 保持 normalized tables + `catalog_localized_text`；areas 使用 schema 1.0 stable-id tables + `catalog_localized_text.resource = areas` |
+| Areas | 生成 candidate DB 時以 `areasInfo_zh-TW.json` 為結構基準寫入 `catalog_area_sections` / `catalog_area_entries` / `catalog_area_rewards`；其他 locale 檔存在則讀對應 hint / reward 字串，缺檔或缺 id 則寫空字串 |
 | Artifacts | `data/stage/publish/publish-report.json`、`publish-status.json` |
 
 ## Shared Types
@@ -138,7 +139,7 @@ Identity fields, order fields, relationships, priority, numeric requirements and
 
 ## Areas info (per-locale)
 
-Overlay 作者內容（hint、townHint、rewards）按語系分檔：`data/areasInfo_{locale}.json`（例如 `areasInfo_zh-TW.json`）。檔內 hint / reward 為 **plain string**；語系由檔名表示，不用 top-level `sourceLocale` 或 LocalizedText envelope。
+Overlay 作者內容（hint、townHint、rewards）按語系分檔：`data/areasInfo_{locale}.json`（例如 `areasInfo_zh-TW.json`）。檔內 hint / reward 為 **plain string**；語系由檔名表示，不用 top-level `sourceLocale` 或 LocalizedText envelope。Catalog Dev 生成 candidate DB 時，`zh-TW` 檔是結構基準；其他語系檔若不存在或缺少同 id，對應 localized row 以空字串補齊。
 
 Area id 來源優先序：
 
@@ -176,7 +177,7 @@ Conceptual shape (`areasInfo_zh-TW.json`):
 }
 ```
 
-Display names 與 clientAliases 仍由 catalog 提供；詳見 [AREAS_JSON.md § Areas info v2](./AREAS_JSON.md#areas-info-v2per-locale-file)。
+Display names 與 clientAliases 仍由 catalog 提供；詳見 [AREAS_JSON.md § Areas info](./AREAS_JSON.md#areas-info-v2per-locale-file)。
 
 ### Area Identity
 
@@ -196,7 +197,7 @@ Rules:
 - `clientAliases` should only contain extra names that differ from `displayName` values, such as old names, punctuation variants, or game-log-specific strings.
 - A raw `Client.txt` lookup string must map to exactly one area id across all locales.
 - Display name can be used for lookup, but resolved display text must never be persisted as the only identity.
-- Existing v1 `town.name` / `maps[].name` should be matched against poe2db `/tw/Act` and area pages across `tw` / `cn` / `us`; matched records use poe2db slug as `id`, while unmatched records use `manual:` / `_dev_pending:` ids until resolved.
+- Legacy `town.name` / `maps[].name` should be matched against poe2db `/tw/Act` and area pages across `tw` / `cn` / `us`; matched records use poe2db slug as `id`, while unmatched records use `manual:` / `_dev_pending:` ids until resolved.
 - Town remains a section special area, but `town.id` participates in the same lookup index as maps.
 
 ### Poe2DB Source Contract
@@ -216,11 +217,13 @@ For example, `The_Riverbank` is shared by `/tw/The_Riverbank`, `/cn/The_Riverban
 
 ### Area Text Fields
 
-| v1 field | vNext field | Localized | Notes |
+| Legacy field | Schema 1.0 field | Localized | Notes |
 |----------|-------------|-----------|-------|
 | `town.defaultHint` | `town.defaultHint` | Yes | Used when town has no previous-map town hint. |
 | `maps[].hint` | `maps[].hint` | Yes | Map hint shown on the map itself. |
 | `maps[].townHint` | `maps[].townHint` | Yes | Previous-map hint shown after entering its town. |
+| `maps[].rewards[].label` | `maps[].rewards[].label` | Yes | Reward label. |
+| `maps[].rewards[].text` | `maps[].rewards[].text` | Yes | Reward description. |
 
 Empty string is valid and means “no authored text”; missing locale falls back via shared resolver.
 
@@ -255,11 +258,11 @@ Migration rules:
 - Existing collection task identity should migrate away from hashing localized text; I030-04 should prefer `{areaId}:{rewardId}` or explicit `completionKey`.
 - Legacy label `Season` still normalizes to `赛季奖励` before migration, then becomes localized reward label.
 
-Town reward filtering should not rely on localized display text long term. vNext may preserve existing label-prefix behavior for compatibility, but new data should use stable metadata (`tags` or relationship to town id) when available.
+Town reward filtering should not rely on localized display text long term. Schema 1.0 should use stable metadata (`tags` or relationship to town id) when available.
 
 ## Skills
 
-Existing gem JSON rows already use poe2db page slug as `slug` and `source_url`, e.g. `Boneshatter` maps to `/tw/Boneshatter`, `/cn/Boneshatter` and `/us/Boneshatter`. vNext keeps that slug as stable identity and stores page metadata separately.
+Existing gem JSON rows already use poe2db page slug as `slug` and `source_url`, e.g. `Boneshatter` maps to `/tw/Boneshatter`, `/cn/Boneshatter` and `/us/Boneshatter`. Schema 1.0 keeps that slug as stable identity and stores page metadata separately.
 
 ```ts
 type SkillGemLocaleRecord = {
@@ -278,10 +281,10 @@ type SkillGemLocaleRecord = {
 };
 ```
 
-| Existing field | vNext treatment |
+| Existing field | Schema 1.0 treatment |
 |----------------|-----------------|
 | `slug` | Stable identity; should equal poe2db page slug such as `Boneshatter`. |
-| `source_url` | Source page for current locale; vNext derives locale links as `https://poe2db.tw/{tw|cn|us}/{slug}`. |
+| `source_url` | Source page for current locale; schema 1.0 derives locale links as `https://poe2db.tw/{tw|cn|us}/{slug}`. |
 | poe2db `Id` / `BaseType` | Store as `sourceIds.poe2dbGemId` / `sourceIds.poe2dbBaseType` when scraped. |
 | `name` | `displayName.values["zh-TW"]`. |
 | `gem_class` | Localized if shown to player; otherwise keep raw for compatibility. |
@@ -306,7 +309,7 @@ Item base data has two source layers:
 1. category page slug, e.g. `Claws`, shared by `/tw/Claws`, `/cn/Claws`, `/us/Claws`;
 2. individual base item slug inside that page, e.g. existing `item_slug: "Crude_Claw"`.
 
-vNext uses `item_slug` as the base item id and category page slug as the category id/source page. If `item_slug` is missing, use a deterministic generated id only as a temporary fallback.
+Schema 1.0 uses `item_slug` as the base item id and category page slug as the category id/source page. If `item_slug` is missing, use a deterministic generated id only as a temporary fallback.
 
 ```ts
 type ItemBaseLocaleRecord = {
@@ -391,7 +394,7 @@ type ModifierTierLocaleRecord = {
 };
 ```
 
-| Existing field | vNext treatment |
+| Existing field | Schema 1.0 treatment |
 |----------------|-----------------|
 | `mod_families` | Primary stable modifier family id; if multiple families appear, split and create one family relation per id. |
 | `name` | Optional localized display name. |
@@ -463,18 +466,18 @@ type ResolvedGearCatalogOption = {
 
 ### Catalog Dev
 
-**I027-03** browse IPC（`load_catalog_dev_browse_summary` / `load_catalog_dev_browse_detail`；僅 `poe2-catalog-dev`）讀取契約：
+Catalog Dev browse IPC（`load_catalog_dev_browse_summary` / `load_catalog_dev_browse_detail`；僅 `poe2-catalog-dev`）讀取契約：
 
 | Domain | Primary source | Locale display | Overlay content |
 |--------|----------------|----------------|-----------------|
-| `areas` | `data/areasInfo_{locale}.json`（stable id + hint/reward） | optional `data/stage/clean/areas/map-records.json` displayName；缺則 slug fallback | hint / townHint / rewards from areasInfo |
+| `areas` | `catalog.db` schema 1.0 area tables + `catalog_localized_text.resource = areas` | `catalog_localized_text`；空字串時顯示空內容，名稱缺則 stable id fallback | hint / townHint / rewards from candidate/runtime DB |
 | `skills` | `data/catalog.db` (`skill_gems` 等) | `catalog_localized_text`；缺則 legacy name 欄 | — |
 | `item-bases` | `catalog.db` (`item_bases`) | 同上 | — |
 | `modifiers` | `catalog.db` (`modifiers`) | 同上 | — |
 
-Request shape（TS `CatalogDevBrowseRequest` / `CatalogDevBrowseDetailRequest`）：`domain` + `locale`（`zh-TW` / `zh-CN` / `en`）；detail 另需 `entryId`、areas 可選 `sectionId`。
+Request shape（TS `CatalogDevBrowseRequest` / `CatalogDevBrowseDetailRequest`）：`domain` + `locale`（`zh-TW` / `zh-CN` / `en`）+ `source`（`runtime` / `candidate`）；detail 另需 `entryId`、areas 可選 `sectionId`。
 
-Catalog Dev **不再**使用 legacy v1 `loadAreasCatalogSummary`（name 表）；Overlay / BD Manager 仍走 I030-04 前既有路徑。
+Catalog Dev **不再**使用 legacy `loadAreasCatalogSummary`（name 表）或 per-tab locale selector；資料管理 Edit tab 使用右上角全域 locale 與 `data/stage/catalog.db` candidate source。Overlay / BD Manager 仍走 I030-04 前既有路徑。
 
 未來 diagnostics（missing locale、alias collision）契約：
 
@@ -499,9 +502,9 @@ Diagnostics rules:
 - Missing localized display text is not a runtime error; Overlay falls back silently.
 - Catalog Dev should surface missing locales explicitly for maintainers（I027-03 診斷 tab 目前僅 pending area count；完整 diagnostics 可後續擴充）。
 
-## SQLite vNext Direction
+## SQLite Schema 1.0 Direction
 
-`catalog.db` v2 remains current until I030-04. The vNext DDL should preserve normalized tables and add locale-aware tables rather than duplicating whole JSON blobs.
+`catalog.db` schema 1.0 is current. `schema_version.version = 5` is only the internal SQLite migration number. The remaining work should preserve normalized tables and connect Overlay / BD Manager display loaders to locale-aware data rather than duplicating whole JSON blobs.
 
 Recommended direction:
 

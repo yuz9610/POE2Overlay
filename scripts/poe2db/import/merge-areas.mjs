@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { readJsonFile } from "../../poe2db_catalog_util.mjs";
+import { readJsonFile } from "../poe2db_catalog_util.mjs";
 import { localeValue } from "./import-util.mjs";
 
 function collectMapNames(areasJson) {

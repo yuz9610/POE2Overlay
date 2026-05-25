@@ -1,4 +1,4 @@
-import { nowIso } from "../../poe2db_catalog_util.mjs";
+import { nowIso } from "../poe2db_catalog_util.mjs";
 import { createChange } from "./diff-util.mjs";
 
 function countBySeverity(changes) {

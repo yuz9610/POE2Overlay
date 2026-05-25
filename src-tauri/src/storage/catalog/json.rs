@@ -38,20 +38,17 @@ impl JsonCatalogStore {
                     path: None,
                 })?
             }
-            CatalogResource::SkillGems => paths::data_dir()
-                .join("skills")
-                .join("poe2_skill_gems_tw.json"),
-            CatalogResource::SupportGems => paths::data_dir()
-                .join("skills")
-                .join("poe2_support_gems_tw.json"),
-            CatalogResource::LineageSupportGems => paths::data_dir()
-                .join("skills")
-                .join("poe2_lineage_support_gems_tw.json"),
-            CatalogResource::SpiritGems => paths::data_dir()
-                .join("skills")
-                .join("poe2_spirit_gems_tw.json"),
-            CatalogResource::ItemBases => paths::data_dir().join("poe2_item_bases_tw.json"),
-            CatalogResource::Modifiers => paths::data_dir().join("poe2_modifiers_tw.json"),
+            CatalogResource::SkillGems
+            | CatalogResource::SupportGems
+            | CatalogResource::LineageSupportGems
+            | CatalogResource::SpiritGems
+            | CatalogResource::ItemBases
+            | CatalogResource::Modifiers => {
+                return Err(StorageError::InvalidResource(format!(
+                    "{} is catalog.db-only in schema 1.0; use Catalog Dev pipeline staging data",
+                    resource.label()
+                )));
+            }
         };
         Ok(path)
     }

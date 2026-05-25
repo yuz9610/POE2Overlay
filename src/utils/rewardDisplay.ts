@@ -1,6 +1,6 @@
 import type { AreaReward } from "../types";
 
-/** Maps areas.json priority codes: Q=Quest must, M=Must collect, H=High, O=Optional; empty = skippable. */
+/** Maps area reward priority codes: Q=Quest must, M=Must collect, H=High, O=Optional; empty = skippable. */
 export type RewardPriority = "quest" | "must" | "high" | "optional" | "normal";
 
 export function rewardPriorityClass(priority: string): RewardPriority {

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { mapGemClassToResource, readJsonFile, writeJsonFile } from "../../poe2db_catalog_util.mjs";
+import { mapGemClassToResource, readJsonFile, writeJsonFile } from "../poe2db_catalog_util.mjs";
 import {
   atomicWriteJson,
   IMPORT_LOCALES,
@@ -17,6 +17,18 @@ function convertSkillGem(gem, { locales, force = false } = {}) {
     locales,
     force,
   });
+  gem.rawTags = prepareLocaleValuesForImport(gem.rawTags, {
+    fieldLabel: "skills.rawTags",
+    recordId: gem.slug,
+    locales,
+    force: true,
+  });
+  gem.supportRequirement = prepareLocaleValuesForImport(gem.supportRequirement, {
+    fieldLabel: "skills.supportRequirement",
+    recordId: gem.slug,
+    locales,
+    force: true,
+  });
   const zhTw = gem.rawByLocale?.["zh-TW"] ?? {};
   return {
     gem_class: zhTw.gem_class ?? "",
@@ -26,8 +38,10 @@ function convertSkillGem(gem, { locales, force = false } = {}) {
     displayName: gem.displayName,
     cut_level: zhTw.cut_level ?? 0,
     raw_tags: zhTw.raw_tags ?? "",
+    rawTags: gem.rawTags,
     source_url: gem.source?.sourceUrl ?? zhTw.source_url ?? "",
     support_requirement_text: zhTw.support_requirement_text ?? "",
+    supportRequirement: gem.supportRequirement,
     support_required_strength: gem.requirements?.strength ?? zhTw.support_required_strength ?? 0,
     support_required_dexterity: gem.requirements?.dexterity ?? zhTw.support_required_dexterity ?? 0,
     support_required_intelligence:

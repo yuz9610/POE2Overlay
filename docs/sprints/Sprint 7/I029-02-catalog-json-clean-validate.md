@@ -71,7 +71,7 @@ Non-goals：
 
 ## 實作要點
 
-- 清洗輸出與 raw staging 分離（`data/poe2db-normalized/`）。
+- 清洗輸出與 raw staging 分離（`data/stage/clean/`）。
 - validation summary 可讀且可被 I029-03 腳本讀取。
 - modifier 以 family id 為主；tier 用 deterministic rowKey。
 - Act index junk slug 在 fetch 阶段改为 section 表发现（I029-01 Fetch-Areas 同步修订）。
@@ -117,8 +117,8 @@ Non-goals：
 
 **交付：**
 
-- CLI：`scripts/process_poe2db_catalog.mjs` + `scripts/poe2db/clean-*.mjs` + `validate-catalog.mjs`
-- 输出：`data/poe2db-normalized/`（与 staging 分离）
+- CLI：`scripts/poe2db/process_poe2db_catalog.mjs` + `scripts/poe2db/clean-*.mjs` + `validate-catalog.mjs`
+- 输出：`data/stage/clean/`（与 staging 分离）
 - Rust：`catalog_process_runner.rs`；fetch/process 互斥
 - UI：Pipeline **清洗與校驗** section + validation 摘要
 - npm：`process:poe2db` / `process:poe2db:smoke`

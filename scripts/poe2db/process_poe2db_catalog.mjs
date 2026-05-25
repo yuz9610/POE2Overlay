@@ -2,11 +2,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanAreas } from "./poe2db/clean-areas.mjs";
-import { cleanItemBases, writeItemBaseCategoryFiles } from "./poe2db/clean-item-bases.mjs";
-import { cleanModifiers } from "./poe2db/clean-modifiers.mjs";
-import { cleanSkills } from "./poe2db/clean-skills.mjs";
-import { validateCatalog } from "./poe2db/validate-catalog.mjs";
+import { cleanAreas } from "./clean-areas.mjs";
+import { cleanItemBases, writeItemBaseCategoryFiles } from "./clean-item-bases.mjs";
+import { cleanModifiers } from "./clean-modifiers.mjs";
+import { cleanSkills } from "./clean-skills.mjs";
+import { validateCatalog } from "./validate-catalog.mjs";
 import {
   nowIso,
   resolveDomains,
@@ -15,7 +15,7 @@ import {
 } from "./poe2db_catalog_util.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, "..");
+const repoRoot = path.resolve(__dirname, "../..");
 
 const PROCESS_STATUS_FILE = "process-status.json";
 const VALIDATION_SUMMARY_FILE = "validation-summary.json";
@@ -34,8 +34,8 @@ function collectFlagValues(argv, startIndex) {
 function parseArgs(argv) {
   const options = {
     smoke: false,
-    stagingDir: path.join(repoRoot, "data", "poe2db-staging"),
-    outputDir: path.join(repoRoot, "data", "poe2db-normalized"),
+    stagingDir: path.join(repoRoot, "data", "stage", "fetch"),
+    outputDir: path.join(repoRoot, "data", "stage", "clean"),
     domains: [],
     locales: [],
   };
@@ -56,8 +56,8 @@ function parseArgs(argv) {
     }
   }
   if (options.smoke) {
-    options.stagingDir = path.join(repoRoot, "data", "poe2db-test", "staging");
-    options.outputDir = path.join(repoRoot, "data", "poe2db-test", "normalized");
+    options.stagingDir = path.join(repoRoot, "data", "stage", "fetch-smoke");
+    options.outputDir = path.join(repoRoot, "data", "stage", "clean-smoke");
   }
   return options;
 }

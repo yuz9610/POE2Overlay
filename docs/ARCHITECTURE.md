@@ -19,7 +19,7 @@
 
 桌面 **透明 overlay**，讀取 Path of Exile 2 的 `Client.txt`，解析區域切換與角色等級，顯示：
 
-- 區域提示與獎勵（`data/areas.json`）
+- 區域提示與獎勵（`data/catalog.db` schema 1.0；areas 結構基準為 `data/areasInfo_zh-TW.json`）
 - 可選 BD 卡片（裝備、技能、轉換、天賦、收集任務）— **只讀** `data/build/*.json`，依 Profile 綁定的 `buildFile` 載入
 - 藥劑／技能寶石等級提醒
 - 多角色 profile 與進度持久化
@@ -57,9 +57,9 @@
 
 - **共用 `data/`**：各進程皆透過 `paths.rs` 解析同一目錄（exe 同級或 dev 時 `./data`）。
 - **共用 Rust library**：`poe2_area_overlay_lib` 提供 catalog、`list_build_files`、`load_build_info`、`save_build_info`（I002-04）等；BD Manager 與 Catalog Dev 註冊子集 IPC（含 catalog 查詢）。
-- **共用 catalog 讀取層**：Overlay、BD Manager 仍用 `storage::read_areas_catalog()` / `bd_catalog::load_areas_catalog_summary()`（legacy v1 areas 表）。**Catalog Dev**（I027-03）改讀 `catalog_dev_browse.rs`：`areasInfo_{locale}.json` + `catalog.db`（gems / item_bases / modifiers + `catalog_localized_text`）；前端共用 `src/api/tauri.ts` 與 `src/types.ts`。
+- **共用 catalog 讀取層**：Overlay、BD Manager 用 `storage::read_areas_catalog()` / `bd_catalog::load_areas_catalog_summary()` 從 `catalog.db` schema 1.0 的 `catalog_area_*` + `catalog_localized_text` 讀 areas；**Catalog Dev** 也透過 `catalog_dev_browse.rs` 讀同一套 schema 1.0（areas stable-id tables / gems / item_bases / modifiers + localized text）；前端共用 `src/api/tauri.ts` 與 `src/types.ts`。
 - **跨進程同步**：BD Manager 存檔後，Overlay 的 `build_watcher` 可 emit `build-changed`，使正在使用該檔的 profile 重載 build 與 area hints。BD Manager 進程在啟動時亦會啟動 `build_watcher`（僅用於 emit `build-files-changed` 供列表刷新與詳情 `diskUpdated` 偵測；不 emit `build-changed`）。
-- **Catalog Dev 維護控制台**：`src-catalog-dev/` 提供 **四 domain 瀏覽**（areas / skills / item-bases / modifiers，locale 切換）與 **資料管理** 面板。新資料流程命名為 **抓取 → 清理 → 生成候選 catalog.db → DB 對比 → 編輯 → 發布**：所有中間產物放在 `data/stage/`；生成步只寫候選 DB，**不 replace** runtime `data/catalog.db`；對比只比較候選 DB 與既有 `data/catalog.db`，不直接比較 raw / cleaned JSON；清理結果只提供 report / diagnostics，**不作 gate**；候選 DB 可在 Catalog Dev 內編輯；發布才 replace `data/catalog.db`，且發布前自動備份舊 DB。現有 runner / IPC 名稱可逐步沿用或改名，但 UI 與文檔語意以這套流程為準。Overlay / BD Manager **仍禁止** HTTP／shell。
+- **Catalog Dev 維護控制台**：`src-catalog-dev/` 提供 **四 domain 瀏覽**（areas / skills / item-bases / modifiers，右上角全域 locale 切換）與 **資料管理** 面板。資料管理各 tab 不再各自提供 locale selector 或手動重新載入；pipeline 產物只由 Catalog Dev 讀寫，action 完成後自動 refresh。新資料流程命名為 **抓取 → 清理 → 生成候選 catalog.db → DB 對比 → 編輯 → 發布**：所有中間產物放在 `data/stage/`；生成步只寫候選 DB（固定 `data/stage/catalog.db`），**不 replace** runtime `data/catalog.db`；生成 areas 時以 `areasInfo_zh-TW.json` 為結構基準寫入 `catalog_area_sections` / `catalog_area_entries` / `catalog_area_rewards`，嘗試讀 `areasInfo_zh-CN.json` / `areasInfo_en.json`，缺檔或缺 id 則在 `catalog_localized_text` 寫入空字串；candidate DB 不再支援 legacy area tables fallback；對比只比較候選 DB 與既有 `data/catalog.db`，不直接比較 raw / cleaned JSON；清理結果只提供 report / diagnostics，**不作 gate**；候選 DB 可在 Catalog Dev 內編輯；發布時先把現有 `data/catalog.db` 移動為 `data/stage/catalog.db.backup`，再用 `data/stage/catalog.db` 覆蓋 runtime DB。現有 runner / IPC 名稱可逐步沿用或改名，但 UI 與文檔語意以這套流程為準。Overlay / BD Manager **仍禁止** HTTP／shell。
 - **前端分離**：Overlay 用 `index.html` + `src/`；BD Manager 用 `bd-manager.html` + `src-bd-manager/`；Catalog Dev 用 `catalog-dev.html` + `src-catalog-dev/`。三者共用 `src/api/tauri.ts`、`src/types.ts`。**勿**與 `useOverlayData.buildInfo` 共用編輯 state。
 
 ### 開發同啟
@@ -180,7 +180,7 @@ Task ownership：
 | `watcher.rs` | 背景 thread 輪詢 `Client.txt`，emit 區域／角色事件 |
 | `log_parser.rs` | 正則解析 `[SCENE] Set Source`、等級、生成區域等 |
 | `log_tail.rs` | 檔案 tail 與冷啟動 snapshot（含**末行無換行**的 partial buffer，避免漏讀最新 `[SCENE]`） |
-| `area_hints.rs` | 載入 `areas.json` + build 覆寫 + 熱重載 |
+| `area_hints.rs` | 載入 `data/catalog.db` areas + build 覆寫 + 熱重載 |
 | `build_data.rs` | 讀取 `data/build/*.json` → `BuildInfo` |
 | `build_watcher.rs` | `notify` 監聽 build 目錄變更 |
 | `profiles.rs` | `data/profile/` 多角色、收集任務完成、提醒 dismiss |
@@ -244,11 +244,11 @@ flowchart LR
 
 1. 用戶在設定中指定 `Client.txt` → `start_watcher` 啟動背景 thread（400ms 輪詢 tail）。
 2. 新日誌行 → `parse_scene_source` / `parse_character_level` 等。
-3. 區域變更 → `build_area_event`（合併 hints + Must 收集任務）→ emit `area-changed`；若區域名不在 `areas.json` 目錄中，`watcher` 以 **ERROR** 記錄 `area not found in areas.json: …`。
+3. 區域變更 → `build_area_event`（合併 hints + Must 收集任務）→ emit `area-changed`；若區域名不在 `catalog.db` areas 目錄中，`watcher` 以 **ERROR** 記錄 `area not found in catalog.db areas: …`。
 4. 前端 `useOverlayData` 更新 `lastArea`，CardStack 渲染區域／Build 卡片。
-5. `data/build/` 或 `areas.json` 變更 → 熱重載（watcher 迴圈或 `notify`）→ 再次 emit。
+5. `data/build/` 或 `data/catalog.db` 變更 → 熱重載（watcher 迴圈或 `notify`）→ 再次 emit。
 
-**區域名匹配**：`areas.json` 與 build 覆寫中的名稱必須與日誌 `[SCENE] Set Source [區域名]` **UTF-8 位元組一致**。
+**區域名匹配**：`catalog_localized_text.resource = areas` 的 `zh-TW` name 與 build 覆寫中的名稱必須與日誌 `[SCENE] Set Source [區域名]` **UTF-8 位元組一致**。
 
 ---
 
@@ -274,16 +274,16 @@ flowchart LR
 | `pick_client_txt_path` | Overlay 設定：**瀏覽…** 原生選檔（`rfd`，`.txt`） |
 | `list_build_files` / `load_build_info` / `save_build_info` | BD 列表、讀取、寫回（`save_build_info` 主要供 BD Manager） |
 | `list_build_drafts` / `load_build_draft` / `save_build_draft` / `import_build_json` / `pick_and_import_build_json` | BD Manager：draft 列表／讀寫；**Import**（原生檔案選擇 → draft-1 校驗並寫入 `.drafts/` 後刪除來源檔；v2／v3 略過校驗 → `data/build/`） |
-| `load_catalog_dev_browse_summary` / `load_catalog_dev_browse_detail` | **Catalog Dev only**：讀 `areasInfo_{locale}.json` + `catalog.db`（I027-03；domains: areas/skills/item-bases/modifiers） |
+| `load_catalog_dev_browse_summary` / `load_catalog_dev_browse_detail` | **Catalog Dev only**：讀 runtime 或 candidate `catalog.db`（domains: areas/skills/item-bases/modifiers；areas 讀 schema 1.0 `catalog_area_*` + `catalog_localized_text.resource = areas`，不 fallback legacy area tables） |
 | `load_areas_catalog_summary` / `load_gear_catalog` | BD Manager（及 Overlay 輔助）：legacy areas / 裝備 catalog |
-| `start_catalog_fetch` / `stop_catalog_fetch` / `clear_poe2db_staging` / `get_catalog_fetch_status` / `get_catalog_fetch_manifest` / `get_catalog_fetch_run` / `get_catalog_fetch_events` / `list_poe2db_staging_domains` | **Catalog Dev only**：資料管理 **抓取**。背景 thread 觸發 poe2db fetch（`start_catalog_fetch` 接受 `{ smoke, retryFailed?, domains?, locales? }`；`retryFailed` 只重試 `fetch-events.json` 中失敗項，累計數字寫入 `fetch-run.json`）；產物歸檔到 `data/stage/fetch/`（舊名 `data/poe2db-staging/` 僅作 transitional path）；與其他 pipeline job 互斥 |
+| `start_catalog_fetch` / `stop_catalog_fetch` / `clear_poe2db_staging` / `get_catalog_fetch_status` / `get_catalog_fetch_manifest` / `get_catalog_fetch_run` / `get_catalog_fetch_events` / `list_poe2db_staging_domains` | **Catalog Dev only**：資料管理 **抓取**。背景 thread 觸發 poe2db fetch（`start_catalog_fetch` 接受 `{ smoke, retryFailed?, domains?, locales? }`；`retryFailed` 只重試 `fetch-events.json` 中失敗項，累計數字寫入 `fetch-run.json`）；產物歸檔到 `data/stage/fetch/`；與其他 pipeline job 互斥 |
 | `start_catalog_process` / `clear_poe2db_normalized` / `get_catalog_process_status` / `get_catalog_validation_summary` / `list_poe2db_normalized_domains` | **Catalog Dev only**：資料管理 **清理**。讀抓取產物後輸出 cleaned records、manifest、validation summary 到 `data/stage/clean/`；清理 report 只供診斷與後續生成參考，**不作 gate**；與其他 pipeline job 互斥 |
-| `start_catalog_diff` / `clear_poe2db_diff` / `get_catalog_diff_status` / `get_catalog_diff_report` | **Catalog Dev only**：資料管理 **DB 對比**。只比較候選 DB（`data/stage/catalog-dev/catalog.db` 或 smoke 對應 DB）與既有 runtime `data/catalog.db`；輸出 `data/stage/diff/diff-report.json`；event `catalog-diff-status-changed`；與其他 pipeline job 互斥 |
-| `start_catalog_import` / `clear_poe2db_import` / `get_catalog_import_status` / `get_catalog_import_report` | **Catalog Dev only**：資料管理 **生成候選 DB / 發布** 的 transitional IPC。生成階段把 cleaned records 轉成 staging JSON 並寫入候選 DB（`data/stage/catalog-dev/catalog.db`），**不修改** runtime `data/catalog.db`；發布階段才 replace `data/catalog.db`，且先把舊 DB 備份到 `data/stage/backup/`；event `catalog-import-status-changed` 後續可改名為 publish/generate 狀態事件 |
+| `start_catalog_diff` / `clear_poe2db_diff` / `get_catalog_diff_status` / `get_catalog_diff_report` | **Catalog Dev only**：資料管理 **DB 對比**。只比較候選 DB（`data/stage/catalog.db`）與既有 runtime `data/catalog.db`；輸出 `data/stage/diff/diff-report.json`；event `catalog-diff-status-changed`；與其他 pipeline job 互斥 |
+| `start_catalog_import` / `clear_poe2db_import` / `get_catalog_import_status` / `get_catalog_import_report` | **Catalog Dev only**：資料管理 **生成候選 DB / 發布** 的 transitional IPC。生成階段把 cleaned records 轉成 staging JSON 並寫入候選 DB（`data/stage/catalog.db`），**不修改** runtime `data/catalog.db`；`publish: true` 時先把 `data/catalog.db` 移動為 `data/stage/catalog.db.backup`，再用 `data/stage/catalog.db` 覆蓋 runtime DB；event `catalog-import-status-changed` 後續可改名為 publish/generate 狀態事件 |
 | `load_flask_reminders` / `load_gem_reminders` / `load_gem_data` | 靜態提醒與寶石資料 |
 | `get_equipment_recommendation` | 裝備底材／詞綴建議 |
 | `reload_area_hints` | 依 build 檔重載 area hints |
-| `save_area_catalog_dev_edit` | **dev 模式**：寫入 `data/areas.json`（map hint/rewards 或 town 上一张 map 的 `townHint`/town rewards）→ re-import catalog → 回傳更新後 `AreaEvent` |
+| `save_area_catalog_dev_edit` | Legacy inline `areas.json` edit 已停用；schema 1.0 資料改在 Catalog Dev 資料管理中編輯候選 DB 後發布 |
 | `start_watcher` / `stop_watcher` | Client.txt 監聽（`path`, `devMode`） |
 | `start_build_watcher` / `stop_build_watcher` / `set_active_build_watch` | build 目錄監聽 |
 | `list_collection_tasks` / `set_collection_task_completed` | 收集任務（Must） |
@@ -320,7 +320,7 @@ flowchart LR
 
 | 範圍 | 介面 | 現行實作 | 讀取方 |
 |------|------|----------|--------|
-| Catalog | [`CatalogStore`](../src-tauri/src/storage/catalog/store.rs) + [`CatalogResource`](../src-tauri/src/storage/catalog/resource.rs) | `data/catalog.db`（由 JSON 匯入） | `gem_data`、`item_mod_data`、`flask_reminders`、`gem_reminders` |
+| Catalog | [`CatalogStore`](../src-tauri/src/storage/catalog/store.rs) + [`CatalogResource`](../src-tauri/src/storage/catalog/resource.rs) | `data/catalog.db`（Catalog Dev pipeline 發布） | `gem_data`、`item_mod_data`、`flask_reminders`、`gem_reminders` |
 | Areas 目錄（合併 season rewards） | [`read_areas_catalog`](../src-tauri/src/storage/mod.rs) + [`AreasCatalog`](../src-tauri/src/storage/catalog/areas_model.rs) | `data/catalog.db` areas 表 | `area_hints` |
 | 使用者 JSON | 無 trait | 各模組 + `paths.rs` | `settings`、`profiles`、`build_data`；`area_hints` 讀 build 覆寫亦直接讀 `data/build/` |
 
@@ -332,19 +332,16 @@ flowchart LR
 
 | 檔案 | 讀取方 | Catalog 鍵 |
 |------|--------|------------|
-| `data/areas.json` | `area_hints.rs` | `read_areas_catalog()`（SQLite 見 [CATALOG_SQLITE.md](./CATALOG_SQLITE.md)） |
+| `data/catalog.db` areas tables | `area_hints.rs` | `read_areas_catalog()`（schema 見 [CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)） |
 | `data/flask_reminders.json` | `flask_reminders.rs` | `FlaskReminders`（同上） |
 | `data/gem_reminders.json` | `gem_reminders.rs` | `GemReminders`（同上） |
-| `data/skills/*.json` | `gem_data.rs` | `SkillGems` / `SupportGems` / …（同上） |
-| `data/poe2_item_bases_tw.json` | `item_mod_data.rs` | `ItemBases`（同上） |
-| `data/poe2_modifiers_tw.json` | `item_mod_data.rs` | `Modifiers`（同上） |
+| `data/catalog.db` gems/item_bases/modifiers | `gem_data.rs`、`item_mod_data.rs` | `SkillGems` / `SupportGems` / `ItemBases` / `Modifiers` |
 | `data/stage/fetch/` | —（pipeline raw） | — 非 runtime；抓取產物、manifest、events |
 | `data/stage/clean/` | —（pipeline cleaned records） | — 非 runtime；清理後資料與 validation summary；清理本身不作 gate |
-| `data/stage/catalog-dev/catalog.db` | Catalog Dev 可讀寫候選 DB | — 非 runtime；生成的新 `catalog.db`，供對比與人工編輯；不自動 replace `data/catalog.db` |
+| `data/stage/catalog.db` | Catalog Dev 可讀寫候選 DB | — 非 runtime；生成的新 `catalog.db`，供對比與人工編輯；不自動 replace `data/catalog.db` |
 | `data/stage/diff/` | —（pipeline DB diff） | — 非 runtime；只保存候選 DB vs runtime DB 的 diff report |
 | `data/stage/publish/` | —（publish report） | — 非 runtime；發布狀態、發布報告與 replace 記錄 |
-| `data/stage/backup/` | —（publish backup） | — 非 runtime；發布前自動備份舊 `data/catalog.db` |
-| `data/poe2db-*` | —（legacy stage paths） | — transitional；新流程統一搬到 `data/stage/` |
+| `data/stage/catalog.db.backup` | —（publish backup） | — 非 runtime；發布時由舊 `data/catalog.db` 移動而來 |
 | `data/build/*.json` | `build_data.rs`、`area_hints.rs`（覆寫） | — 非 Catalog |
 | `data/settings.example.json` | 文件／範例 | — |
 | `data/settings.json` | `settings.rs` | —（gitignore） |
@@ -395,8 +392,8 @@ Step 5 Accept 后：删除一次性 trace；临时 `info` 降为 `debug`；**保
 | `overlay-ui-*` | Overlay 前端 | `overlay-ui-app`、`overlay-ui-layout`、`overlay-ui-compact`、`overlay-ui-settings`、`overlay-ui-cards`、`overlay-ui-walkthrough` |
 | `bd-rust-*` | BD Manager Rust | `bd-rust-app`、`bd-rust-watcher`、`bd-rust-build`、`bd-rust-catalog` |
 | `bd-ui-*` | BD Manager 前端 | `bd-ui-app`、`bd-ui-list`、`bd-ui-editor`、`bd-ui-catalog`、`bd-ui-gear`、`bd-ui-skill` |
-| `catalog-dev-rust-*` | Catalog Dev Rust | `catalog-dev-rust-app` |
-| `catalog-dev-ui-*` | Catalog Dev 前端 | `catalog-dev-ui-app`、`catalog-dev-ui-list` |
+| `catalog-dev-rust-*` | Catalog Dev Rust | `catalog-dev-rust-app`、`catalog-dev-rust-generate`、`catalog-dev-rust-diff`、`catalog-dev-rust-publish`、`catalog-dev-rust-browse` |
+| `catalog-dev-ui-*` | Catalog Dev 前端 | `catalog-dev-ui-app`、`catalog-dev-ui-list`、`catalog-dev-ui-pipeline` |
 | `shared-rust-*` | 共用 Rust 模組 | `shared-rust-catalog` |
 
 前端调用：`appLog.info("overlay-ui-compact", "minimize.begin", { … })`。
@@ -463,7 +460,7 @@ Idea、sprint、task 與驗收流程見 **[PROJECT_WORKFLOW.md](./PROJECT_WORKFL
 | 需求 | 主要檔案 |
 |------|----------|
 | 新日誌欄位／區域解析 | `log_parser.rs`、`watcher.rs` |
-| 區域提示邏輯 | `area_hints.rs`、`data/areas.json` |
+| 區域提示邏輯 | `area_hints.rs`、`data/catalog.db`、`data/areasInfo_zh-TW.json` |
 | BD 卡片欄位（Overlay **只讀**） | `build_data.rs`、`BUILD_JSON.md`、`src/utils/buildSchema.ts`（載入 migrate、`gearPlansForStage`）、`src/cards/components/*` |
 | BD Manager UI（第二 exe） | `bd_manager_main.rs`、`run_bd_manager()`、`src-bd-manager/`、`tauri.bd-manager.conf.json` |
 | Catalog Dev UI（第三 exe） | `catalog_dev_main.rs`、`catalog_dev_browse.rs`、`run_catalog_dev()`、pipeline runners、`src-catalog-dev/` |
@@ -488,7 +485,7 @@ Idea、sprint、task 與驗收流程見 **[PROJECT_WORKFLOW.md](./PROJECT_WORKFL
 | Tauri event（新增、改名、payload） | 發送方 Rust、`src/api/tauri.ts` `listen` 封裝、**本文件 IPC Events 表** |
 | 玩家可見 UI（卡片、提醒、工具列、快捷鍵） | **USER_GUIDE.md**、必要時本文件「常見修改入口」 |
 | 設定面板新欄位 | `settings.rs`、`SettingsPanel.tsx`、`types.ts`、**USER_GUIDE.md**（若玩家需知）、本文件 |
-| `data/areas.json` 結構或語意 | **[AREAS_JSON.md](./AREAS_JSON.md)**、README 短示例、本文件資料表 |
+| Catalog DB 結構或語意 | **[CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md)**、[CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)、README 短摘要 |
 | `data/build/*.json` schema 或程式支援範圍 | **BUILD_JSON.md**、必要時 **CREATE_BUILD.md**（AI 流程）、本文件資料表 |
 | 新靜態資料檔（`*_reminders.json`、skills 等） | 本文件資料表、**README.md** 資料檔小節、必要時 USER_GUIDE |
 | 新 Rust 模組或前端頂層目錄 | 本文件「目錄地圖」「Rust 模組對照」 |
@@ -522,7 +519,7 @@ npm.cmd run check:encoding
 2. **IPC**：新後端能力必須同時更新 Rust command、`tauri.ts`、必要時 `types.ts`。
 3. **狀態**：避免重複 `listen` 同一 event；靜態資料在 `useOverlayData` 載入後以 props 下傳。
 4. **Lock**：背景 thread 用 `sync_util::{mutex_lock,rw_read,rw_write}`，勿對 poison 直接 `expect`。
-5. **中文資料**：`data/areas.json` 區域名與遊戲日誌位元組一致，禁止 GBK/Big5 轉換。
+5. **中文資料**：`data/catalog.db` areas 的繁中顯示名與遊戲日誌位元組一致，禁止 GBK/Big5 轉換。
 6. **範圍**：改 bug 時保持最小 diff；不引入未請求的網路／shell 依賴。
 7. **文檔同步**：見上一節；feature 與行為變更須同改文檔。
 
@@ -533,7 +530,7 @@ npm.cmd run check:encoding
 | 文件 | 讀者 |
 |------|------|
 | [docs/README.md](./README.md) | **文檔索引**（依角色選入口） |
-| [AREAS_JSON.md](./AREAS_JSON.md) | areas.json schema 與顯示語意 |
+| [AREAS_JSON.md](./AREAS_JSON.md) | legacy areas.json schema 與顯示語意（schema 1.0 之前） |
 | [BUILD_JSON.md](./BUILD_JSON.md) | BD JSON schema 與程式支援範圍 |
 | [README.md](../README.md) | 快速入門、areas 最短示例 |
 | [USER_GUIDE.md](./USER_GUIDE.md) | 玩家界面說明 |

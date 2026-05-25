@@ -49,12 +49,15 @@ import {
   pageCoverageGapItems,
 } from "./fetchLocaleCoverage";
 import { appLog } from "../../src/shared/appLog";
+import { CatalogBrowser } from "../browse/CatalogBrowser";
 import type {
   CatalogDiffReport,
   CatalogDiffStatus,
+  CatalogDevBrowseDomainId,
   CatalogFetchDomainId,
   CatalogFetchEvent,
   CatalogFetchManifest,
+  CatalogFetchManifestSummary,
   CatalogFetchRun,
   CatalogFetchStagingDomainSummary,
   CatalogFetchStatus,
@@ -85,7 +88,7 @@ type PipelineLoadState =
     }
   | { kind: "error"; message: string };
 
-type PipelineTab = "fetch" | "clean" | "diff" | "import";
+type PipelineTab = "fetch" | "clean" | "generate" | "diff" | "edit" | "publish";
 
 const IDLE_PROCESS_STATUS: CatalogProcessStatus = {
   state: "idle",
@@ -157,9 +160,10 @@ const PHASE_LABELS: Record<string, string> = {
   "import-item-bases": "寫入物品基底 JSON",
   "import-modifiers": "寫入詞綴 JSON",
   "import-areas": "比對區域",
-  "json-done": "JSON 已更新",
-  "awaiting-db-reimport": "等待寫入 catalog.db",
-  "db-reimport": "匯入 catalog.db",
+  "json-done": "候選 JSON 已更新",
+  "awaiting-db-reimport": "等待生成候選 DB",
+  "db-reimport": "生成候選 DB",
+  publish: "發布",
   done: "完成",
   error: "錯誤",
 };
@@ -216,11 +220,109 @@ function formatDomains(domains: CatalogFetchDomainId[] | undefined): string {
   return domains.map((domain) => DOMAIN_LABELS[domain] ?? domain).join("、");
 }
 
+function fetchEventCoverageDomain(relativePath?: string): string | null {
+  if (!relativePath) {
+    return null;
+  }
+  if (relativePath.startsWith("areas/pages/")) {
+    return "areas-pages";
+  }
+  if (relativePath.startsWith("areas/sections/")) {
+    return "areas-sections";
+  }
+  if (relativePath.startsWith("areas/section-index.")) {
+    return "areas-section-index";
+  }
+  if (relativePath.startsWith("skills/pages/")) {
+    return "skills-pages";
+  }
+  if (relativePath.startsWith("skills/index/") || relativePath.startsWith("skills/indexes/")) {
+    return "skills-index";
+  }
+  if (relativePath.startsWith("item-bases/categories/")) {
+    return "item-bases";
+  }
+  if (relativePath.startsWith("modifiers/categories/")) {
+    return "modifiers";
+  }
+  return null;
+}
+
+function buildLiveCoverageSummaries(
+  events: CatalogFetchEvent[],
+): CatalogFetchManifestSummary[] {
+  const counts = new Map<string, CatalogFetchManifestSummary>();
+  for (const event of events) {
+    if (event.kind !== "completed") {
+      continue;
+    }
+    const domain = fetchEventCoverageDomain(event.relativePath);
+    if (!domain || !event.locale) {
+      continue;
+    }
+    const key = `${domain}|${event.locale}`;
+    const current = counts.get(key) ?? {
+      domain,
+      locale: event.locale,
+      artifactCount: 0,
+      rowCount: 0,
+    };
+    current.artifactCount += 1;
+    current.rowCount += 1;
+    counts.set(key, current);
+  }
+  return [...counts.values()];
+}
+
+function mergeCoverageSummaries(
+  ...groups: Array<CatalogFetchManifestSummary[] | undefined>
+): CatalogFetchManifestSummary[] {
+  const merged = new Map<string, CatalogFetchManifestSummary>();
+  for (const group of groups) {
+    for (const summary of group ?? []) {
+      const key = `${summary.domain}|${summary.locale}`;
+      const current = merged.get(key);
+      if (!current) {
+        merged.set(key, { ...summary });
+        continue;
+      }
+      current.artifactCount = Math.max(current.artifactCount, summary.artifactCount);
+      current.rowCount = Math.max(current.rowCount, summary.rowCount);
+    }
+  }
+  return [...merged.values()];
+}
+
+function hasProcessState(status: { state?: string; phase?: string; message?: string }): boolean {
+  return Boolean(status.state && status.state !== "idle");
+}
+
 function formatLocales(locales: CatalogLocaleId[] | undefined): string {
   if (!locales || locales.length === 0) {
     return "—";
   }
   return locales.map((locale) => LOCALE_LABELS[locale] ?? locale).join("、");
+}
+
+function formatPipelineStats(stats: { label: string; value: number }[] | undefined): string {
+  if (!stats || stats.length === 0) {
+    return "—";
+  }
+  return stats.map((stat) => `${stat.label} ${stat.value}`).join(" · ");
+}
+
+function formatCompactList(values: string[] | undefined): string {
+  if (!values || values.length === 0) {
+    return "—";
+  }
+  return values.join(", ");
+}
+
+function sumNumbers(values: number[] | undefined): number {
+  if (!values || values.length === 0) {
+    return 0;
+  }
+  return values.reduce((total, value) => total + value, 0);
 }
 
 function FetchProgressDisplay({
@@ -310,54 +412,30 @@ function FetchProgressDisplay({
 
 function DomainLocalePicker({
   selectedDomains,
-  selectedLocales,
   disabled,
   onToggleDomain,
-  onToggleLocale,
 }: {
   selectedDomains: CatalogFetchDomainId[];
-  selectedLocales: CatalogLocaleId[];
   disabled: boolean;
   onToggleDomain: (domain: CatalogFetchDomainId) => void;
-  onToggleLocale: (locale: CatalogLocaleId) => void;
 }) {
   return (
-    <>
-      <div className="catalog-dev-pipeline-domain-picker">
-        <p className="catalog-dev-muted">資料範圍（至少保留一項）：</p>
-        <div className="catalog-dev-pipeline-domain-options">
-          {FETCH_DOMAIN_OPTIONS.map((option) => (
-            <label key={option.id} className="catalog-dev-pipeline-domain-option">
-              <input
-                type="checkbox"
-                checked={selectedDomains.includes(option.id)}
-                disabled={disabled}
-                onChange={() => onToggleDomain(option.id)}
-              />
-              {option.label}
-            </label>
-          ))}
-        </div>
+    <div className="catalog-dev-pipeline-domain-picker">
+      <p className="catalog-dev-muted">資料範圍（至少保留一項）：</p>
+      <div className="catalog-dev-pipeline-domain-options">
+        {FETCH_DOMAIN_OPTIONS.map((option) => (
+          <label key={option.id} className="catalog-dev-pipeline-domain-option">
+            <input
+              type="checkbox"
+              checked={selectedDomains.includes(option.id)}
+              disabled={disabled}
+              onChange={() => onToggleDomain(option.id)}
+            />
+            {option.label}
+          </label>
+        ))}
       </div>
-      <div className="catalog-dev-pipeline-domain-picker">
-        <p className="catalog-dev-muted">
-          語系（目前 {LOCALE_OPTIONS.length} 種，之後可擴充；至少保留一項）：
-        </p>
-        <div className="catalog-dev-pipeline-domain-options">
-          {LOCALE_OPTIONS.map((option) => (
-            <label key={option.id} className="catalog-dev-pipeline-domain-option">
-              <input
-                type="checkbox"
-                checked={selectedLocales.includes(option.id)}
-                disabled={disabled}
-                onChange={() => onToggleLocale(option.id)}
-              />
-              {option.label}
-            </label>
-          ))}
-        </div>
-      </div>
-    </>
+    </div>
   );
 }
 
@@ -405,7 +483,7 @@ function InventoryList({
 
 
 
-export function PipelinePanel() {
+export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
   const [state, setState] = useState<PipelineLoadState>({ kind: "loading" });
   const [activeTab, setActiveTab] = useState<PipelineTab>("fetch");
   const [fetchBusy, setFetchBusy] = useState(false);
@@ -419,6 +497,8 @@ export function PipelinePanel() {
     useState<CatalogFetchDomainId[]>(ALL_DOMAIN_IDS);
   const [selectedLocales, setSelectedLocales] =
     useState<CatalogLocaleId[]>(ALL_LOCALE_IDS);
+  const [editBrowseDomain, setEditBrowseDomain] =
+    useState<CatalogDevBrowseDomainId>("areas");
 
   const refresh = useCallback(async () => {
     appLog.debug("catalog-dev-ui-pipeline", "refresh.begin");
@@ -490,7 +570,7 @@ export function PipelinePanel() {
         if (disposed) {
           return;
         }
-        appLog.info("catalog-dev-ui-pipeline", "status.changed", {
+        appLog.debug("catalog-dev-ui-pipeline", "status.changed", {
           state: event.payload.state,
           phase: event.payload.phase,
         });
@@ -616,16 +696,6 @@ export function PipelinePanel() {
     });
   };
 
-  const toggleLocale = (locale: CatalogLocaleId) => {
-    setSelectedLocales((current) => {
-      if (current.includes(locale)) {
-        const next = current.filter((item) => item !== locale);
-        return next.length === 0 ? current : next;
-      }
-      return [...current, locale];
-    });
-  };
-
   const runFetch = async (
     smoke: boolean,
     retryFailed = false,
@@ -707,17 +777,23 @@ export function PipelinePanel() {
     }
   };
 
-  const clearStaging = async () => {
+  const clearStaging = async (domainsToClear?: CatalogFetchDomainId[]) => {
+    const scopeText =
+      domainsToClear && domainsToClear.length > 0
+        ? `所選 fetch domain：${formatDomains(domainsToClear)}`
+        : "data/stage/fetch/ 內所有已抓取資料";
     if (
       !window.confirm(
-        "確定要清空 data/poe2db-staging/ 內所有已抓取資料嗎？此操作無法復原。",
+        `確定要清空 ${scopeText} 嗎？此操作無法復原。`,
       )
     ) {
       return;
     }
-    appLog.info("catalog-dev-ui-pipeline", "staging.clear");
+    appLog.info("catalog-dev-ui-pipeline", "staging.clear", { domains: domainsToClear });
     try {
-      await clearPoe2dbStaging();
+      await clearPoe2dbStaging(
+        domainsToClear && domainsToClear.length > 0 ? { domains: domainsToClear } : undefined,
+      );
       await refresh();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -781,7 +857,7 @@ export function PipelinePanel() {
   const clearNormalized = async () => {
     if (
       !window.confirm(
-        "確定要清空 data/poe2db-normalized/ 內所有清洗輸出嗎？不會修改 catalog.db。",
+        "確定要清空 data/stage/clean/ 內所有清洗輸出嗎？不會修改 catalog.db。",
       )
     ) {
       return;
@@ -796,7 +872,7 @@ export function PipelinePanel() {
   };
 
   const clearDiff = async () => {
-    if (!window.confirm("確定要清空 data/poe2db-diff/ 內所有對比報告嗎？")) {
+    if (!window.confirm("確定要清空 data/stage/diff/ 內所有對比報告嗎？")) {
       return;
     }
     try {
@@ -811,7 +887,7 @@ export function PipelinePanel() {
   const clearImport = async () => {
     if (
       !window.confirm(
-        "確定要清空 data/poe2db-import/ 內容嗎？只會清除 import 報告，不會修改 catalog.db。",
+        "確定要清空 data/stage/publish/ 內容嗎？只會清除生成／發布報告，不會修改 catalog.db。",
       )
     ) {
       return;
@@ -926,7 +1002,7 @@ export function PipelinePanel() {
   ) => {
     const { confirmWarnings, force = false } = options;
     setImportBusy(true);
-    appLog.info("catalog-dev-ui-pipeline", "import.start", {
+    appLog.info("catalog-dev-ui-pipeline", "generate.start", {
       smoke,
       confirmWarnings,
       force,
@@ -971,7 +1047,39 @@ export function PipelinePanel() {
     } catch (error) {
       setImportBusy(false);
       const message = error instanceof Error ? error.message : String(error);
-      appLog.warn("catalog-dev-ui-pipeline", "import.failed", { message });
+      appLog.warn("catalog-dev-ui-pipeline", "generate.failed", { message });
+      setState({ kind: "error", message });
+    }
+  };
+
+  const runPublish = async () => {
+    if (
+      !window.confirm(
+        "確定要發布 data/stage/catalog.db？現有 data/catalog.db 會移動為 data/stage/catalog.db.backup。",
+      )
+    ) {
+      return;
+    }
+    setImportBusy(true);
+    appLog.info("catalog-dev-ui-pipeline", "publish.start", {
+      candidate: "data/stage/catalog.db",
+      runtime: "data/catalog.db",
+      backup: "data/stage/catalog.db.backup",
+    });
+    try {
+      const importStatus = await startCatalogImport({
+        smoke: false,
+        publish: true,
+        domains: selectedDomains,
+        locales: selectedLocales,
+      });
+      setState((current) =>
+        current.kind === "ready" ? { ...current, importStatus } : current,
+      );
+    } catch (error) {
+      setImportBusy(false);
+      const message = error instanceof Error ? error.message : String(error);
+      appLog.warn("catalog-dev-ui-pipeline", "publish.failed", { message });
       setState({ kind: "error", message });
     }
   };
@@ -1010,12 +1118,29 @@ export function PipelinePanel() {
   const isDiffRunning = diffStatus.state === "running" || diffBusy;
   const isImportRunning = importStatus.state === "running" || importBusy;
   const pipelineBusy = isFetchRunning || isProcessRunning || isDiffRunning || isImportRunning;
+  const hasStagingArtifacts =
+    domains.some((domain) => domain.artifactCount > 0) ||
+    Boolean(manifest) ||
+    Boolean(fetchRun) ||
+    fetchEvents.length > 0 ||
+    hasProcessState(status);
+  const selectedDomainsWithArtifacts = domains
+    .filter((domain) =>
+      selectedDomains.includes(domain.domain as CatalogFetchDomainId) && domain.artifactCount > 0,
+    )
+    .map((domain) => domain.domain as CatalogFetchDomainId);
+  const hasSelectedStagingArtifacts = selectedDomainsWithArtifacts.length > 0;
+  const hasNormalizedArtifacts =
+    normalizedDomains.length > 0 || Boolean(validationSummary) || hasProcessState(processStatus);
+  const hasDiffArtifacts = Boolean(diffReport) || hasProcessState(diffStatus);
+  const hasImportArtifacts = Boolean(importReport) || hasProcessState(importStatus);
   const diffWarningCount = diffReport?.totals.warningCount ?? diffStatus.warningCount ?? 0;
   const importNeedsWarningConfirm = diffWarningCount > 0;
+  const pageGaps = manifest?.pageCoverageGaps ?? [];
+  const pageExtras = manifest?.pageCoverageExtras ?? [];
+  const pageGapCount = manifestPageCoverageGapCount(pageGaps, pageExtras);
   const failureCount = (fetchRun?.fetchFailureCount ?? status.fetchFailureCount ?? 0)
     + (fetchRun?.parseFailureCount ?? status.parseFailureCount ?? 0);
-  const canRetryFailed =
-    (status.state === "failed" || status.state === "cancelled") && !pipelineBusy && failureCount > 0;
   const retryDomains =
     fetchRun?.selectedDomains && fetchRun.selectedDomains.length > 0
       ? fetchRun.selectedDomains
@@ -1023,12 +1148,25 @@ export function PipelinePanel() {
         ? status.selectedDomains
         : selectedDomains;
   const progress = fetchStatusProgress(status);
-  const coverageLocales = manifest?.locales?.length ? manifest.locales : selectedLocales;
-  const localeCoverageRows = buildLocaleCoverageMatrix(manifest?.summaries, coverageLocales);
-  const pageGaps = manifest?.pageCoverageGaps ?? [];
-  const pageExtras = manifest?.pageCoverageExtras ?? [];
-  const pageGapCount = manifestPageCoverageGapCount(pageGaps, pageExtras);
+  const diskCoverageSummaries = domains.flatMap((domain) => domain.summaries ?? []);
+  const liveCoverageSummaries = buildLiveCoverageSummaries(fetchEvents);
+  const coverageSummaries = mergeCoverageSummaries(
+    diskCoverageSummaries,
+    manifest?.summaries,
+    liveCoverageSummaries,
+  );
+  const coverageLocales = [
+    ...new Set([
+      ...coverageSummaries.map((summary) => summary.locale),
+      ...(manifest?.locales ?? []),
+      ...selectedLocales,
+    ]),
+  ];
+  const localeCoverageRows = buildLocaleCoverageMatrix(coverageSummaries, coverageLocales);
   const localeCoverageGaps = pageGapCount > 0 ? pageGapCount : localeCoverageGapCount(localeCoverageRows);
+  const diffDomainRows = diffReport?.domains ? Object.entries(diffReport.domains) : [];
+  const importDomainRows = importReport?.dbReimport?.domains ?? [];
+  const canRetryFailed = !pipelineBusy && (failureCount > 0 || localeCoverageGaps > 0);
   const discovering = isFetchRunning && status.phase === "discover" && !status.discoveryComplete;
 
   const pickerDisabled = pipelineBusy;
@@ -1077,6 +1215,18 @@ export function PipelinePanel() {
         <button
           type="button"
           role="tab"
+          aria-selected={activeTab === "generate"}
+          className={activeTab === "generate" ? "is-active" : ""}
+          onClick={() => {
+            setDetailView(null);
+            setActiveTab("generate");
+          }}
+        >
+          生成候選 DB
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={activeTab === "diff"}
           className={activeTab === "diff" ? "is-active" : ""}
           onClick={() => {
@@ -1084,28 +1234,38 @@ export function PipelinePanel() {
             setActiveTab("diff");
           }}
         >
-          對比
+          DB 對比
         </button>
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === "import"}
-          className={activeTab === "import" ? "is-active" : ""}
+          aria-selected={activeTab === "edit"}
+          className={activeTab === "edit" ? "is-active" : ""}
           onClick={() => {
             setDetailView(null);
-            setActiveTab("import");
+            setActiveTab("edit");
           }}
         >
-          導入
+          編輯
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "publish"}
+          className={activeTab === "publish" ? "is-active" : ""}
+          onClick={() => {
+            setDetailView(null);
+            setActiveTab("publish");
+          }}
+        >
+          發布
         </button>
       </div>
 
       <DomainLocalePicker
         selectedDomains={selectedDomains}
-        selectedLocales={selectedLocales}
         disabled={pickerDisabled}
         onToggleDomain={toggleDomain}
-        onToggleLocale={toggleLocale}
       />
 
       {activeTab === "fetch" ? (
@@ -1114,7 +1274,7 @@ export function PipelinePanel() {
             <h2>Poe2DB 抓取</h2>
             <p className="catalog-dev-muted">
               在背景執行 <code>scripts/fetch_poe2db_catalog.ps1</code>，輸出至{" "}
-              <code>data/poe2db-staging/</code>。可只抓取勾選的範圍與語系。
+              <code>data/stage/fetch/</code>。可只抓取勾選的範圍與語系。
             </p>
             <details className="catalog-dev-pipeline-entry-points">
               <summary>各範圍起始點（poe2db.tw）</summary>
@@ -1147,7 +1307,7 @@ export function PipelinePanel() {
                 <button
                   type="button"
                   disabled={pipelineBusy}
-                  onClick={() => void runFetch(status.mode !== "smoke", true, retryDomains)}
+                  onClick={() => void runFetch(status.mode === "smoke", true, retryDomains)}
                 >
                   重試失敗項目
                 </button>
@@ -1161,13 +1321,17 @@ export function PipelinePanel() {
               </button>
               <button
                 type="button"
-                disabled={isFetchRunning}
+                disabled={isFetchRunning || !hasSelectedStagingArtifacts}
+                onClick={() => void clearStaging(selectedDomainsWithArtifacts)}
+              >
+                清空所選 fetch
+              </button>
+              <button
+                type="button"
+                disabled={isFetchRunning || !hasStagingArtifacts}
                 onClick={() => void clearStaging()}
               >
-                清空 staging
-              </button>
-              <button type="button" disabled={pipelineBusy} onClick={() => void refresh()}>
-                重新整理
+                清空全部 fetch
               </button>
             </div>
           </section>
@@ -1324,77 +1488,82 @@ export function PipelinePanel() {
                   </dd>
                 </div>
               </dl>
-              {manifest.summaries?.length ? (
-                <>
-                  <h3>語系覆蓋（union 頁面 × 各語系）</h3>
-                  {localeCoverageGaps > 0 ? (
-                    <p className="catalog-dev-pipeline-alert">
-                      有 {localeCoverageGaps} 個語系缺口。
-                      <PipelineStatLink
-                        label="查看缺口"
-                        count={localeCoverageGaps}
-                        onOpen={() =>
-                          openDetail({
-                            title: "抓取 · 語系頁面缺口",
-                            items: [
-                              ...pageCoverageGapItems(pageGaps),
-                              ...pageCoverageExtraItems(pageExtras),
-                              ...(pageGapCount > 0 ? [] : localeCoverageGapItems(localeCoverageRows)),
-                            ],
-                            emptyMessage: "各語系页面一致。",
-                          })
-                        }
-                      />
-                    </p>
-                  ) : (
-                    <p className="catalog-dev-muted">各 domain 語系列數一致。</p>
-                  )}
-                  <div className="catalog-dev-pipeline-table-wrap">
-                    <table className="catalog-dev-pipeline-table catalog-dev-pipeline-coverage-table">
-                      <thead>
-                        <tr>
-                          <th>Domain</th>
-                          {coverageLocales.map((locale) => (
-                            <th key={locale}>{locale}</th>
-                          ))}
-                          <th>預期</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {localeCoverageRows.map((row) => (
-                          <tr
-                            key={row.domain}
-                            className={
-                              row.gapLocales.length > 0
-                                ? "catalog-dev-pipeline-coverage-gap"
-                                : undefined
-                            }
-                          >
-                            <td>
-                              <code>{row.domain}</code>
-                            </td>
-                            {coverageLocales.map((locale) => (
-                              <td
-                                key={`${row.domain}-${locale}`}
-                                className={
-                                  row.counts[locale] < row.expected
-                                    ? "catalog-dev-pipeline-coverage-low"
-                                    : undefined
-                                }
-                              >
-                                {row.counts[locale] ?? 0}
-                              </td>
-                            ))}
-                            <td>{row.expected}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              ) : null}
             </section>
           ) : null}
+
+          <section className="catalog-dev-pipeline-section">
+            <h3>語系覆蓋（union 頁面 × 各語系）</h3>
+            {localeCoverageRows.length > 0 ? (
+              <>
+                {localeCoverageGaps > 0 ? (
+                  <p className="catalog-dev-pipeline-alert">
+                    有 {localeCoverageGaps} 個語系缺口。
+                    <PipelineStatLink
+                      label="查看缺口"
+                      count={localeCoverageGaps}
+                      onOpen={() =>
+                        openDetail({
+                          title: "抓取 · 語系頁面缺口",
+                          items: [
+                            ...pageCoverageGapItems(pageGaps),
+                            ...pageCoverageExtraItems(pageExtras),
+                            ...(pageGapCount > 0 ? [] : localeCoverageGapItems(localeCoverageRows)),
+                          ],
+                          emptyMessage: "各語系页面一致。",
+                        })
+                      }
+                    />
+                  </p>
+                ) : (
+                  <p className="catalog-dev-muted">各 domain 語系列數一致。</p>
+                )}
+                <div className="catalog-dev-pipeline-table-wrap">
+                  <table className="catalog-dev-pipeline-table catalog-dev-pipeline-coverage-table">
+                    <thead>
+                      <tr>
+                        <th>Domain</th>
+                        {coverageLocales.map((locale) => (
+                          <th key={locale}>{locale}</th>
+                        ))}
+                        <th>預期</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {localeCoverageRows.map((row) => (
+                        <tr
+                          key={row.domain}
+                          className={
+                            row.gapLocales.length > 0
+                              ? "catalog-dev-pipeline-coverage-gap"
+                              : undefined
+                          }
+                        >
+                          <td>
+                            <code>{row.domain}</code>
+                          </td>
+                          {coverageLocales.map((locale) => (
+                            <td
+                              key={`${row.domain}-${locale}`}
+                              className={
+                                row.counts[locale] < row.expected
+                                  ? "catalog-dev-pipeline-coverage-low"
+                                  : undefined
+                              }
+                            >
+                              {row.counts[locale] ?? 0}
+                            </td>
+                          ))}
+                          <td>{row.expected}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : (
+              <p className="catalog-dev-muted">尚無語系覆蓋資料。</p>
+            )}
+          </section>
         </>
       ) : null}
 
@@ -1404,7 +1573,7 @@ export function PipelinePanel() {
             <h2>清洗與校驗</h2>
             <p className="catalog-dev-muted">
               在背景執行 <code>scripts/process_poe2db_catalog.mjs</code>，讀取{" "}
-              <code>data/poe2db-staging/</code>，輸出至 <code>data/poe2db-normalized/</code>
+              <code>data/stage/fetch/</code>，輸出至 <code>data/stage/clean/</code>
               。只會覆寫勾選範圍的 normalized 輸出；未勾選的 domain 保留原資料。
             </p>
             <div className="catalog-dev-pipeline-actions">
@@ -1424,13 +1593,10 @@ export function PipelinePanel() {
               </button>
               <button
                 type="button"
-                disabled={isProcessRunning}
+                disabled={isProcessRunning || !hasNormalizedArtifacts}
                 onClick={() => void clearNormalized()}
               >
                 清空 normalized
-              </button>
-              <button type="button" disabled={pipelineBusy} onClick={() => void refresh()}>
-                重新整理
               </button>
             </div>
             <dl className="catalog-dev-pipeline-dl">
@@ -1493,6 +1659,36 @@ export function PipelinePanel() {
             </dl>
           </section>
 
+          <section className="catalog-dev-pipeline-section">
+            <h3>清洗統計</h3>
+            {normalizedDomains.length ? (
+              <div className="catalog-dev-pipeline-table-wrap">
+                <table className="catalog-dev-pipeline-table">
+                  <thead>
+                    <tr>
+                      <th>資料域</th>
+                      <th>Records</th>
+                      <th>語系數</th>
+                      <th>Stats</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {normalizedDomains.map((domain) => (
+                      <tr key={domain.domain}>
+                        <td>{DOMAIN_LABELS[domain.domain] ?? domain.domain}</td>
+                        <td>{domain.recordCount}</td>
+                        <td>{domain.localeCount}</td>
+                        <td>{formatPipelineStats(domain.stats)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="catalog-dev-muted">尚無 normalized 統計。</p>
+            )}
+          </section>
+
           {validationSummary ? (
             <section className="catalog-dev-pipeline-section">
               <h3>Validation 摘要</h3>
@@ -1543,11 +1739,11 @@ export function PipelinePanel() {
       {activeTab === "diff" ? (
         <>
           <section className="catalog-dev-pipeline-section">
-            <h2>對比</h2>
+            <h2>DB 對比</h2>
             <p className="catalog-dev-muted">
-              以目前 <code>data/catalog.db</code> 為 baseline，對比{" "}
-              <code>data/poe2db-normalized/</code>，產出{" "}
-              <code>data/poe2db-diff/diff-report.json</code> 供導入 gate 使用。
+              比較 runtime <code>data/catalog.db</code> 與候選{" "}
+              <code>data/stage/catalog.db</code>，產出{" "}
+              <code>data/stage/diff/diff-report.json</code>。
             </p>
             <div className="catalog-dev-pipeline-actions">
               <button
@@ -1566,13 +1762,10 @@ export function PipelinePanel() {
               </button>
               <button
                 type="button"
-                disabled={isDiffRunning}
+                disabled={isDiffRunning || !hasDiffArtifacts}
                 onClick={() => void clearDiff()}
               >
                 清空 diff
-              </button>
-              <button type="button" disabled={pipelineBusy} onClick={() => void refresh()}>
-                重新整理
               </button>
             </div>
             <dl className="catalog-dev-pipeline-dl">
@@ -1584,7 +1777,7 @@ export function PipelinePanel() {
                 </dd>
               </div>
               <div>
-                <dt>Import gate</dt>
+                <dt>Diff gate</dt>
                 <dd>{diffReport?.importGate || diffStatus.importGate || "—"}</dd>
               </div>
               <div>
@@ -1592,8 +1785,12 @@ export function PipelinePanel() {
                 <dd>{formatDomains(diffStatus.selectedDomains)}</dd>
               </div>
               <div>
-                <dt>Baseline</dt>
-                <dd>catalog.db</dd>
+                <dt>Runtime</dt>
+                <dd>{diffReport?.runtimeDbPath || "data/catalog.db"}</dd>
+              </div>
+              <div>
+                <dt>Candidate</dt>
+                <dd>{diffReport?.candidateDbPath || "data/stage/catalog.db"}</dd>
               </div>
               <PipelineStatLink
                 label="錯誤"
@@ -1642,6 +1839,46 @@ export function PipelinePanel() {
             </dl>
           </section>
 
+          <section className="catalog-dev-pipeline-section">
+            <h3>對比統計</h3>
+            {diffDomainRows.length ? (
+              <div className="catalog-dev-pipeline-table-wrap">
+                <table className="catalog-dev-pipeline-table">
+                  <thead>
+                    <tr>
+                      <th>資料域</th>
+                      <th>本次語系</th>
+                      <th>新增</th>
+                      <th>移除</th>
+                      <th>變更</th>
+                      <th>疑似改名</th>
+                      <th>警告</th>
+                      <th>錯誤</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {diffDomainRows.map(([domain, domainReport]) => (
+                      <tr key={domain}>
+                        <td>{DOMAIN_LABELS[domain] ?? domain}</td>
+                        <td>
+                          {diffReport?.localeCount ?? diffReport?.selectedLocales?.length ?? "—"}
+                        </td>
+                        <td>{domainReport.summary.added}</td>
+                        <td>{domainReport.summary.removed}</td>
+                        <td>{domainReport.summary.changed}</td>
+                        <td>{domainReport.summary.possibleRename}</td>
+                        <td>{domainReport.summary.warningCount}</td>
+                        <td>{domainReport.summary.errorCount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="catalog-dev-muted">尚無 diff 統計。</p>
+            )}
+          </section>
+
           {diffReport ? (
             <section className="catalog-dev-pipeline-section">
               <h3>對比摘要</h3>
@@ -1678,7 +1915,7 @@ export function PipelinePanel() {
                       items: diffDetailItems(diffReport.blockingIssues),
                       emptyMessage: "無 blocking issues。",
                       allowLocaleEdit: true,
-                      hint: "手動補 locale 會寫入 data/poe2db-normalized/ 並重新校驗；請再執行「對比」刷新 diff 報告。",
+                      hint: "手動補 locale 會寫入 data/stage/clean/ 並重新校驗；請再執行「對比」刷新 diff 報告。",
                     })
                   }
                 />
@@ -1691,7 +1928,7 @@ export function PipelinePanel() {
                       items: diffDetailItems(diffReport.changes),
                       emptyMessage: "無 diff 變更紀錄。",
                       allowLocaleEdit: true,
-                      hint: "手動補 locale 會寫入 data/poe2db-normalized/ 並重新校驗；請再執行「對比」刷新 diff 報告。",
+                      hint: "手動補 locale 會寫入 data/stage/clean/ 並重新校驗；請再執行「對比」刷新 diff 報告。",
                     })
                   }
                 />
@@ -1701,13 +1938,13 @@ export function PipelinePanel() {
         </>
       ) : null}
 
-      {activeTab === "import" ? (
+      {activeTab === "generate" ? (
         <>
           <section className="catalog-dev-pipeline-section">
-            <h2>導入</h2>
+            <h2>生成候選 DB</h2>
             <p className="catalog-dev-muted">
-              匯入流程：normalized → staging JSON → <code>catalog.db</code>（不修改 <code>data/</code>{" "}
-              既有 JSON）。一般匯入需 validation / diff gate 通過；勾選「強制導入」略過 gate，缺漏 locale 以 fallback 補齊。
+              從清理輸出產生 staging JSON，並寫入候選 <code>data/stage/catalog.db</code>。
+              這一步不會 replace runtime <code>data/catalog.db</code>。
             </p>
             <label className="catalog-dev-pipeline-checkbox">
               <input
@@ -1716,15 +1953,14 @@ export function PipelinePanel() {
                 disabled={pipelineBusy}
                 onChange={(event) => setForceImport(event.target.checked)}
               />
-              強制導入（略過 validation / diff gate；缺 locale 以 fallback 補齊）
+              強制生成（缺 locale 以 fallback 補齊）
             </label>
             <div className="catalog-dev-pipeline-actions">
               <button
                 type="button"
                 disabled={
                   pipelineBusy ||
-                  !selectionValid ||
-                  (!forceImport && diffReport?.importGate !== "passed")
+                  !selectionValid
                 }
                 onClick={() =>
                   void runImport(true, {
@@ -1733,14 +1969,13 @@ export function PipelinePanel() {
                   })
                 }
               >
-                煙測導入
+                煙測生成
               </button>
               <button
                 type="button"
                 disabled={
                   pipelineBusy ||
-                  !selectionValid ||
-                  (!forceImport && diffReport?.importGate !== "passed")
+                  !selectionValid
                 }
                 onClick={() =>
                   void runImport(false, {
@@ -1749,27 +1984,24 @@ export function PipelinePanel() {
                   })
                 }
               >
-                完整導入
+                完整生成
               </button>
               <button
                 type="button"
-                disabled={isImportRunning}
+                disabled={isImportRunning || !hasImportArtifacts}
                 onClick={() => void clearImport()}
               >
-                清空 import
-              </button>
-              <button type="button" disabled={pipelineBusy} onClick={() => void refresh()}>
-                重新整理
+                清空生成報告
               </button>
             </div>
             {importNeedsWarningConfirm && !forceImport ? (
               <p className="catalog-dev-muted">
-                目前 diff 有 {diffWarningCount} 則 warnings；匯入時會一併確認。
+                目前 diff 有 {diffWarningCount} 則 warnings；生成時會一併確認。
               </p>
             ) : null}
             {forceImport ? (
               <p className="catalog-dev-muted catalog-dev-warning">
-                強制導入已啟用：將略過 validation / diff gate、warnings 確認；缺漏 locale 以既有譯文 fallback 補齊。
+                強制生成已啟用：缺漏 locale 以既有譯文 fallback 補齊。
               </p>
             ) : null}
             <dl className="catalog-dev-pipeline-dl">
@@ -1782,7 +2014,7 @@ export function PipelinePanel() {
                 </dd>
               </div>
               <div>
-                <dt>Gate</dt>
+                <dt>Candidate gate</dt>
                 <dd>{importStatus.importGate || diffReport?.importGate || "—"}</dd>
               </div>
               <div>
@@ -1794,18 +2026,101 @@ export function PipelinePanel() {
                 <dd>{importStatus.message || "—"}</dd>
               </div>
             </dl>
-            {importReport?.dbReimport?.domains?.length ? (
-              <ul className="catalog-dev-pipeline-domains">
-                {importReport.dbReimport.domains.map((domain) => (
-                  <li key={domain.domain}>
-                    <strong>{DOMAIN_LABELS[domain.domain] ?? domain.domain}</strong> ·{" "}
-                    {domain.resources.join(", ")} · rows {domain.rowCounts.join(", ")}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+          </section>
+
+          <section className="catalog-dev-pipeline-section">
+            <h3>生成統計</h3>
+            {importDomainRows.length ? (
+              <div className="catalog-dev-pipeline-table-wrap">
+                <table className="catalog-dev-pipeline-table">
+                  <thead>
+                    <tr>
+                      <th>資料域</th>
+                      <th>本次語系</th>
+                      <th>Resources</th>
+                      <th>Rows</th>
+                      <th>Total rows</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {importDomainRows.map((domain) => (
+                      <tr key={domain.domain}>
+                        <td>{DOMAIN_LABELS[domain.domain] ?? domain.domain}</td>
+                        <td>
+                          {importReport?.localeCount ?? importReport?.selectedLocales?.length ?? "—"}
+                        </td>
+                        <td>{formatCompactList(domain.resources)}</td>
+                        <td>{domain.rowCounts.length ? domain.rowCounts.join(", ") : "—"}</td>
+                        <td>{sumNumbers(domain.rowCounts)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="catalog-dev-muted">尚無生成統計。</p>
+            )}
           </section>
         </>
+      ) : null}
+
+      {activeTab === "edit" ? (
+        <section className="catalog-dev-pipeline-section">
+          <h2>編輯</h2>
+          <p className="catalog-dev-muted">
+            瀏覽候選 <code>data/stage/catalog.db</code>，用於發布前檢查生成結果。完整 runtime
+            DB 編輯 polish 仍屬 I027-02。
+          </p>
+          <CatalogBrowser
+            source="candidate"
+            domain={editBrowseDomain}
+            locale={locale}
+            onDomainChange={setEditBrowseDomain}
+            embedded
+          />
+        </section>
+      ) : null}
+
+      {activeTab === "publish" ? (
+        <section className="catalog-dev-pipeline-section">
+          <h2>發布</h2>
+          <p className="catalog-dev-muted">
+            發布會把現有 <code>data/catalog.db</code> 移動為{" "}
+            <code>data/stage/catalog.db.backup</code>，再用{" "}
+            <code>data/stage/catalog.db</code> 覆蓋 runtime DB。
+          </p>
+          <div className="catalog-dev-pipeline-actions">
+            <button type="button" disabled={pipelineBusy} onClick={() => void runPublish()}>
+              發布候選 DB
+            </button>
+          </div>
+          <dl className="catalog-dev-pipeline-dl">
+            <div>
+              <dt>進度</dt>
+              <dd>
+                {[importStatus.state, phaseLabel(importStatus.phase)]
+                  .filter(Boolean)
+                  .join(" · ") || "—"}
+              </dd>
+            </div>
+            <div>
+              <dt>Runtime</dt>
+              <dd>{importReport?.publishRuntimePath || "data/catalog.db"}</dd>
+            </div>
+            <div>
+              <dt>Candidate</dt>
+              <dd>{importReport?.publishCandidatePath || "data/stage/catalog.db"}</dd>
+            </div>
+            <div>
+              <dt>Backup</dt>
+              <dd>{importReport?.publishBackupPath || "data/stage/catalog.db.backup"}</dd>
+            </div>
+            <div>
+              <dt>訊息</dt>
+              <dd>{importStatus.message || "—"}</dd>
+            </div>
+          </dl>
+        </section>
       ) : null}
 
       {activeTab === "fetch" ? (

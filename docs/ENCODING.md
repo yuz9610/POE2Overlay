@@ -3,7 +3,7 @@
 > **文檔目的**：本文件定義 repo 內文字檔的編碼、BOM、換行與 PowerShell 寫檔規範，避免中文資料與遊戲日誌匹配出錯。  
 > **不負責**：具體 feature 開發流程請看 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)；技術模組與資料流請看 [ARCHITECTURE.md](./ARCHITECTURE.md)。
 
-本專案含大量繁體中文（區域名、提示、資料檔）。所有**可提交到 Git 的文字檔**均遵守下表，避免亂碼與 `areas.json` 與遊戲日誌對不上的問題。
+本專案含大量繁體中文（區域名、提示、資料檔）。所有**可提交到 Git 的文字檔**均遵守下表，避免亂碼與 catalog 資料、遊戲日誌對不上的問題。
 
 ## 規範摘要
 
@@ -21,7 +21,7 @@
 
 **PowerShell 腳本**：僅支援 **PowerShell 7+**（`pwsh`），換行與其他源碼相同為 **LF**。請勿用 Windows PowerShell 5.1（`powershell.exe`）執行 `scripts/*.ps1`。各腳本頂部含 `#Requires -Version 7.0`，並 dot-source `scripts/_InitializeUtf8Console.ps1` 以設定主控台與 `Set-Content`/`Out-File` 的 UTF-8 輸出。
 
-**中文區域名**：`data/areas.json` 等檔案中的字串必須與 `Client.txt` 日誌 `[SCENE] Set Source […]` 內的名稱**位元組一致**（在 UTF-8 下即字元一致）。不要用會改寫 Unicode 或編碼的工具批量轉換。
+**中文區域名**：`data/catalog.db` areas 的繁中顯示名與 `data/areasInfo_zh-TW.json` 中的字串必須與 `Client.txt` 日誌 `[SCENE] Set Source […]` 內的名稱**位元組一致**（在 UTF-8 下即字元一致）。不要用會改寫 Unicode 或編碼的工具批量轉換。
 
 ## 機器可讀設定（倉庫內）
 
@@ -68,15 +68,15 @@
 ### 新建檔案
 
 - 在 Cursor 右下角確認為 **UTF-8**（**不要**選 UTF-8 with BOM）。
-- 執行資料收集腳本時使用 `pwsh`，例如：`pwsh -File scripts/collect_poe2db_skills.ps1`。
-- poe2db catalog pipeline（I029）：`npm.cmd run fetch:poe2db:smoke` / `fetch:poe2db:full`（抓取 → `data/poe2db-staging/`）；`npm.cmd run process:poe2db:smoke` / `process:poe2db`（清洗／校驗 → `data/poe2db-normalized/`）。亦可在 Catalog Dev **Pipeline** 面板觸發。`check:encoding` 跳過 staging 與 normalized 目錄。
+- 執行 poe2db 抓取腳本時使用 `pwsh`，例如：`npm.cmd run fetch:poe2db:smoke` 或 Catalog Dev **資料管理 → 抓取**。
+- poe2db catalog pipeline：`npm.cmd run fetch:poe2db:smoke` / `fetch:poe2db:full`（抓取 → `data/stage/fetch*`）；`npm.cmd run process:poe2db:smoke` / `process:poe2db`（清洗／校驗 → `data/stage/clean*`）。亦可在 Catalog Dev **Pipeline** 面板觸發。`check:encoding` 跳過 `data/stage/`。
 - 提交前執行 `npm.cmd run check:encoding`，確認沒有 BOM、CRLF、缺 final newline 或 JSON 解析錯誤。
 
 ### 已有亂碼
 
 1. 用 **Reopen with Encoding** 試 UTF-8、UTF-8 BOM、Big5（僅用於辨識舊檔，不要提交 Big5）。
 2. 確認中文正常後 **Save with Encoding → UTF-8**（無 BOM）。
-3. 對 `data/areas.json` 對照遊戲日誌一行 `[SCENE] Set Source […]` 做字串比對。
+3. 對 `data/areasInfo_zh-TW.json` 或 `catalog.db` areas 繁中顯示名，對照遊戲日誌一行 `[SCENE] Set Source […]` 做字串比對。
 
 ### Node 腳本範例
 

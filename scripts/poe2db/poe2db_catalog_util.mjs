@@ -188,14 +188,14 @@ export function createValidationAccumulator() {
 
 export function mapGemClassToResource(gemClass) {
   const value = String(gemClass ?? "").toLowerCase();
-  if (value.includes("support")) {
-    return "support_gems";
-  }
   if (value.includes("spirit")) {
     return "spirit_gems";
   }
   if (value.includes("lineage")) {
     return "lineage_support_gems";
+  }
+  if (value.includes("support")) {
+    return "support_gems";
   }
   return "skill_gems";
 }

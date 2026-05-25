@@ -49,27 +49,97 @@ function Initialize-Poe2DbRetryFailedRun {
         $_.kind -in @("fetch_failed", "parse_failed")
     })
 
-    if ($failedEvents.Count -eq 0) {
-        $manifestPath = Join-Path $Context.StagingDir "fetch-manifest.json"
-        if (Test-Path -LiteralPath $manifestPath) {
-            $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-            foreach ($errorEntry in @($manifest.errors)) {
-                $kind = if ($errorEntry.errorKind -eq "fetch") { "fetch_failed" } else { "parse_failed" }
+    $retryKeys = New-Object System.Collections.Generic.HashSet[string]
+    foreach ($event in @($failedEvents)) {
+        $keySource = if ([string]$event.relativePath -ne "") {
+            "path:$($event.relativePath)"
+        } else {
+            "url:$($event.sourceUrl)"
+        }
+        [void]$retryKeys.Add($keySource)
+    }
+
+    $manifestPath = Join-Path $Context.StagingDir "fetch-manifest.json"
+    if (Test-Path -LiteralPath $manifestPath) {
+        $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+        foreach ($errorEntry in @($manifest.errors)) {
+            $kind = if ($errorEntry.errorKind -eq "fetch") { "fetch_failed" } else { "parse_failed" }
+            $keySource = if ([string]$errorEntry.sourceUrl -ne "") {
+                "url:$($errorEntry.sourceUrl)"
+            } else {
+                "manifest-error:$($errorEntry.domain):$($errorEntry.locale):$($errorEntry.message)"
+            }
+            if (-not $retryKeys.Add($keySource)) {
+                continue
+            }
+            $failedEvents += [pscustomobject]@{
+                kind         = $kind
+                domain       = $errorEntry.domain
+                locale       = $errorEntry.locale
+                sourceUrl    = $errorEntry.sourceUrl
+                relativePath = ""
+                message      = $errorEntry.message
+                at           = $errorEntry.at
+            }
+        }
+
+        foreach ($gap in @($manifest.pageCoverageGaps)) {
+            $relativePath = [string]$gap.relativePath
+            if ($relativePath -eq "") {
+                continue
+            }
+            if (-not $retryKeys.Add("path:$relativePath")) {
+                continue
+            }
+            $failedEvents += [pscustomobject]@{
+                kind         = "fetch_failed"
+                domain       = $gap.domain
+                locale       = $gap.locale
+                sourceUrl    = ""
+                relativePath = $relativePath
+                message      = "Missing page coverage artifact: $($gap.group)/$($gap.locale)/$($gap.pageKey)"
+                at           = (Get-Date).ToUniversalTime().ToString("o")
+            }
+        }
+
+        $summarySpecs = @(
+            [pscustomobject]@{ selectedDomain = "areas"; summaryDomain = "areas-pages"; wildcardPath = "areas/pages/*.{0}.json" },
+            [pscustomobject]@{ selectedDomain = "skills"; summaryDomain = "skills-pages"; wildcardPath = "skills/pages/*.{0}.json" },
+            [pscustomobject]@{ selectedDomain = "item-bases"; summaryDomain = "item-bases"; wildcardPath = "item-bases/categories/*.{0}.json" },
+            [pscustomobject]@{ selectedDomain = "modifiers"; summaryDomain = "modifiers"; wildcardPath = "modifiers/categories/*.{0}.json" }
+        )
+        $selectedDomains = @($run.selectedDomains)
+        $summaryKeys = New-Object System.Collections.Generic.HashSet[string]
+        foreach ($summary in @($manifest.summaries)) {
+            [void]$summaryKeys.Add("$($summary.domain)|$($summary.locale)")
+        }
+        foreach ($spec in $summarySpecs) {
+            if ($selectedDomains.Count -gt 0 -and $selectedDomains -notcontains $spec.selectedDomain) {
+                continue
+            }
+            foreach ($locale in @($manifest.locales)) {
+                if ($summaryKeys.Contains("$($spec.summaryDomain)|$locale")) {
+                    continue
+                }
+                $wildcardPath = [string]::Format([string]$spec.wildcardPath, [string]$locale)
+                if (-not $retryKeys.Add("path:$wildcardPath")) {
+                    continue
+                }
                 $failedEvents += [pscustomobject]@{
-                    kind         = $kind
-                    domain       = $errorEntry.domain
-                    locale       = $errorEntry.locale
-                    sourceUrl    = $errorEntry.sourceUrl
-                    relativePath = ""
-                    message      = $errorEntry.message
-                    at           = $errorEntry.at
+                    kind         = "fetch_failed"
+                    domain       = $spec.selectedDomain
+                    locale       = $locale
+                    sourceUrl    = ""
+                    relativePath = $wildcardPath
+                    message      = "Missing locale summary: $($spec.summaryDomain)/$locale"
+                    at           = (Get-Date).ToUniversalTime().ToString("o")
                 }
             }
         }
     }
 
     if ($failedEvents.Count -eq 0) {
-        throw "Cannot retry failed: no failed fetch/parse events found."
+        throw "Cannot retry failed: no failed fetch/parse events or page coverage gaps found in $($Context.StagingDir)."
     }
 
     $Context.RetryFailed = $true
@@ -181,7 +251,11 @@ function Add-Poe2DbFetchEvent {
         at             = (Get-Date).ToUniversalTime().ToString("o")
     }
     $eventsPayload.events += ,$entry
-    Write-Poe2DbFetchEventsFile -Context $Context -EventsPayload $eventsPayload
+    try {
+        Write-Poe2DbFetchEventsFile -Context $Context -EventsPayload $eventsPayload
+    } catch {
+        Write-Warning ("Failed to persist fetch event {0} for {1}: {2}" -f $Kind, $SourceUrl, $_.Exception.Message)
+    }
 }
 
 function Test-Poe2DbRetryTarget {
@@ -197,6 +271,9 @@ function Test-Poe2DbRetryTarget {
 
     foreach ($item in @($Context.RetryQueue)) {
         if ($SourceUrl -ne "" -and [string]$item.sourceUrl -eq $SourceUrl) {
+            return $true
+        }
+        if ($RelativePath -ne "" -and [string]$item.relativePath -like "*`**" -and $RelativePath -like [string]$item.relativePath) {
             return $true
         }
         if ($RelativePath -ne "" -and [string]$item.relativePath -eq $RelativePath) {

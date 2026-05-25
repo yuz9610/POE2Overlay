@@ -332,6 +332,22 @@ function Discover-Poe2DbSkills {
     Add-Poe2DbDiscoveryCount -Context $Context -Count $total
 }
 
+function Get-Poe2DbSkillClassPriority {
+    param([string]$GemClass)
+
+    $value = $GemClass.ToLowerInvariant()
+    if ($value.Contains("spirit")) {
+        return 4
+    }
+    if ($value.Contains("lineage")) {
+        return 3
+    }
+    if ($value.Contains("support")) {
+        return 2
+    }
+    return 1
+}
+
 function Invoke-Poe2DbFetchSkills {
     param(
         [Parameter(Mandatory = $true)]$Context
@@ -389,7 +405,17 @@ function Invoke-Poe2DbFetchSkills {
             foreach ($indexPlan in @($plan.indexPlans)) {
                 foreach ($row in @($indexPlan.indexRows)) {
                     $indexSlug = [string]$row.slug
-                    if ($indexSlug -ne "" -and -not $indexBySlug.ContainsKey($indexSlug)) {
+                    if ($indexSlug -eq "") {
+                        continue
+                    }
+                    if (-not $indexBySlug.ContainsKey($indexSlug)) {
+                        $indexBySlug[$indexSlug] = $row
+                        continue
+                    }
+                    $current = $indexBySlug[$indexSlug]
+                    $nextPriority = Get-Poe2DbSkillClassPriority -GemClass ([string]$row.gem_class)
+                    $currentPriority = Get-Poe2DbSkillClassPriority -GemClass ([string]$current.gem_class)
+                    if ($nextPriority -gt $currentPriority) {
                         $indexBySlug[$indexSlug] = $row
                     }
                 }

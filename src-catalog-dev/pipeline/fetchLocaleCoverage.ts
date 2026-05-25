@@ -22,7 +22,8 @@ export function buildLocaleCoverageMatrix(
   const byDomain = new Map<string, Map<string, number>>();
   for (const entry of summaries) {
     const bucket = byDomain.get(entry.domain) ?? new Map<string, number>();
-    bucket.set(entry.locale, (bucket.get(entry.locale) ?? 0) + entry.rowCount);
+    const coverageCount = entry.artifactCount || entry.rowCount;
+    bucket.set(entry.locale, (bucket.get(entry.locale) ?? 0) + coverageCount);
     byDomain.set(entry.domain, bucket);
   }
 

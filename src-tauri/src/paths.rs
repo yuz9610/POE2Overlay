@@ -111,14 +111,6 @@ pub fn sanitize_profile_file_name(name: &str) -> String {
     }
 }
 
-pub fn areas_file() -> Option<PathBuf> {
-    data_file("areas.json")
-}
-
-pub fn areas_file_path() -> PathBuf {
-    data_dir().join("areas.json")
-}
-
 pub fn build_file(build_file: &str) -> Option<PathBuf> {
     let file_name = sanitize_build_json_file_name(build_file)?;
     existing_data_dir().and_then(|dir| {

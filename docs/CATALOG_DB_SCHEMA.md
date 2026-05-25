@@ -4,16 +4,17 @@
 > **不負責**：啟用、匯入與驗證流程請看 [CATALOG_SQLITE.md](./CATALOG_SQLITE.md)；DDL 仍以程式碼中的 `schema.sql` 為最終來源。
 
 **DDL 單一真相來源**：[`src-tauri/src/storage/catalog/sqlite/schema.sql`](../src-tauri/src/storage/catalog/sqlite/schema.sql)  
-**目前版本**：**v2**（正規化 gems / item bases / modifiers；v1 的 `catalog_documents` JSON blob 已移除）
+**目前 schema**：**catalog schema 1.0**（正規化 gems / item bases / modifiers；多語 `catalog_localized_text`；stable-id areas；reward order key）  
+**SQLite migration version**：`schema_version.version = 5`。這是內部 migration 版本，不是對外資料 schema 版本。
 
-多語 vNext schema contract 見 [CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)。本文件仍描述目前實作中的 SQLite v2 DDL；I030-04 實作 migration 前，不把 vNext 表視為已存在。
+多語 schema contract 見 [CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)。本文件描述 catalog schema 1.0 的目前 SQLite DDL；更早的 SQLite / JSON shape 一律視為 legacy。DDL 最終來源仍是 `schema.sql`。
 
 Catalog 由 SQLite（`data/catalog.db`）提供；匯入與驗證見 [CATALOG_SQLITE.md](./CATALOG_SQLITE.md)。
 
 | 項目 | 說明 |
 |------|------|
 | 路徑 | `data/catalog.db` |
-| Git | 不提交；來源仍為 `data/*.json` |
+| Git | `data/catalog.db` 是 runtime DB；候選與中間產物在 ignored `data/stage/` |
 | 外鍵 | `PRAGMA foreign_keys = ON` |
 | 日誌 | `PRAGMA journal_mode = WAL`（連線時設定） |
 
@@ -25,17 +26,15 @@ Catalog 由 SQLite（`data/catalog.db`）提供；匯入與驗證見 [CATALOG_SQ
 erDiagram
     schema_version {
         int id PK "always 1"
-        int version "currently 2"
+        int version "currently 5"
     }
     catalog_imports {
         text resource PK
         int source_mtime
         int row_count
     }
-    area_sections ||--o| area_towns : "1 town / section"
-    area_sections ||--o{ area_maps : section_id
-    area_towns ||--o{ area_maps : town_name
-    area_maps ||--o{ area_map_rewards : map_name
+    catalog_area_sections ||--o{ catalog_area_entries : section_id
+    catalog_area_entries ||--o{ catalog_area_rewards : area_id
     modifiers ||--o{ modifier_families : modifier_id
     gems {
         text resource PK2
@@ -51,11 +50,12 @@ erDiagram
 | 區塊 | 表 | 來源 JSON |
 |------|-----|-----------|
 | Meta | `schema_version`, `catalog_imports` | — |
-| Localized (schema v3) | `catalog_localized_text` | poe2db generated staging schemaVersion 3 |
-| Areas | `area_sections` … `area_map_rewards` | `areas.json` |
-| Gems | `gems` | `data/skills/poe2_*_gems_tw.json`（4 檔） |
-| Item bases | `item_bases` | `poe2_item_bases_tw.json` |
-| Modifiers | `modifiers`, `modifier_families` | `poe2_modifiers_tw.json` |
+| Localized | `catalog_localized_text` | catalog schema 1.0 localized rows |
+| Areas legacy | `area_sections` … `area_map_rewards` | legacy only；schema 1.0 runtime 不讀 |
+| Areas 1.0 | `catalog_area_sections`, `catalog_area_entries`, `catalog_area_rewards` + `catalog_localized_text.resource = areas` | `areasInfo_{locale}.json` + Catalog Dev candidate DB |
+| Gems | `gems` | Catalog Dev pipeline |
+| Item bases | `item_bases` | Catalog Dev pipeline |
+| Modifiers | `modifiers`, `modifier_families` | Catalog Dev pipeline |
 | Reminders | `flask_reminders`, `gem_reminders`, `reminder_sources` | `flask_reminders.json`, `gem_reminders.json` |
 
 **不在 DB**：使用者 `settings` / `profile` / `build`（仍直接讀 JSON）。
@@ -69,10 +69,14 @@ erDiagram
 | 欄位 | 型別 | 說明 |
 |------|------|------|
 | `id` | `INTEGER PK CHECK (id = 1)` | 固定單列 |
-| `version` | `INTEGER NOT NULL` | 目前 **`3`**（v3 新增 `catalog_localized_text`） |
+| `version` | `INTEGER NOT NULL` | 目前 **`5`**；內部 migration 版本，對外 schema 名稱為 **catalog schema 1.0** |
 
-v1 → v2：Rust [`migrate.rs`](../src-tauri/src/storage/catalog/sqlite/migrate.rs) 刪除舊表 `catalog_documents`、更新版本列。  
-v2 → v3：新增 `catalog_localized_text`（poe2db generated **schemaVersion 3** staging 全語系）。
+Legacy migration notes:
+
+- migration 1 → 2：Rust [`migrate.rs`](../src-tauri/src/storage/catalog/sqlite/migrate.rs) 刪除舊表 `catalog_documents`、更新版本列。
+- migration 2 → 3：新增 `catalog_localized_text`。
+- migration 3 → 4：新增 `catalog_area_sections` / `catalog_area_entries` / `catalog_area_rewards`，供 Catalog Dev candidate DB 使用 stable area id。
+- migration 4 → 5：重建 `catalog_area_rewards`，主鍵由 `(area_id, reward_id)` 改為 `(area_id, sort_order)`，避免同一 area 內重複 reward id 失敗。
 
 ### `catalog_imports`
 
@@ -86,7 +90,7 @@ v2 → v3：新增 `catalog_localized_text`（poe2db generated **schemaVersion 3
 
 ---
 
-## Areas（正規化）
+## Areas Legacy（schema 1.0 之前）
 
 區域名必須與 `Client.txt` `[SCENE] Set Source […]` **UTF-8 位元組一致**（[ENCODING.md](./ENCODING.md)）。
 
@@ -127,6 +131,47 @@ v2 → v3：新增 `catalog_localized_text`（poe2db generated **schemaVersion 3
 | `label` / `text` / `priority` | `TEXT` | 收集任務等 |
 
 索引：`idx_area_maps_section`、`idx_area_maps_town`、`idx_area_map_rewards_map`。
+
+## Areas 1.0
+
+Catalog Dev 生成候選 DB 時不再寫入 legacy `area_*` tables；區域結構使用 stable ids，玩家可見文字寫入 `catalog_localized_text`。Overlay、BD Manager 與 Catalog Dev 都以本節新格式為 schema 1.0 areas 來源。
+
+生成規則：
+
+- `areasInfo_zh-TW.json` 是結構基準；sections、town、maps、reward order 由此檔決定。
+- `areasInfo_zh-CN.json` / `areasInfo_en.json` 若存在，會讀取同 id 的 `defaultHint` / `hint` / `townHint` / `rewards[].label` / `rewards[].text`。
+- 其他語系檔案缺失、或缺少對應 area / reward id 時，仍寫入該 locale row，`catalog_localized_text.value = ""`。
+- Candidate DB 的 areas 不支援 legacy `area_sections` / `area_maps` fallback；缺資料應在新 tables 或 localized rows 補齊。
+
+### `catalog_area_sections`
+
+| 欄位 | 型別 | 說明 |
+|------|------|------|
+| `section_id` | `TEXT PK` | stable section id（如 `Act_1`） |
+| `sort_order` | `INTEGER NOT NULL` | 顯示順序 |
+
+### `catalog_area_entries`
+
+| 欄位 | 型別 | 說明 |
+|------|------|------|
+| `area_id` | `TEXT PK` | stable town / map id（poe2db slug 或 `_dev_pending:*`） |
+| `section_id` | `TEXT NOT NULL` → `catalog_area_sections` | 所屬 section |
+| `kind` | `TEXT NOT NULL` | `town` / `map` |
+| `sort_order` | `INTEGER NOT NULL` | section 內順序；town 為 0 |
+| `town_id` | `TEXT NOT NULL` | map 所屬 town id；town entry 為空 |
+| `pending` | `INTEGER NOT NULL` | `_dev_pending:*` marker |
+
+### `catalog_area_rewards`
+
+| 欄位 | 型別 | 說明 |
+|------|------|------|
+| `area_id` | `TEXT NOT NULL` → `catalog_area_entries` | map id |
+| `reward_id` | `TEXT NOT NULL` | stable reward id |
+| `sort_order` | `INTEGER NOT NULL` | map 內 reward 順序 |
+| `priority` | `TEXT NOT NULL` | `""` / `Q` / `M` / `H` / `O` |
+| `tags_json` | `TEXT NOT NULL` | reward tags JSON array |
+
+PK：`(area_id, sort_order)`。`reward_id` 不是唯一鍵，因為同一 area 內可能有多筆相同 reward id 但不同 order 的資料。索引：`idx_catalog_area_entries_section`、`idx_catalog_area_entries_kind`、`idx_catalog_area_rewards_area`。
 
 ---
 
@@ -262,9 +307,9 @@ v2 → v3：新增 `catalog_localized_text`（poe2db generated **schemaVersion 3
 
 讀取：`load_flask_reminders` / `load_gem_reminders` → `read_catalog_json` → 自表重建 `{ source, reminders }` 再反序列化。
 
-### `catalog_localized_text`（schema v3）
+### `catalog_localized_text`（schema 1.0）
 
-poe2db generated **schemaVersion 3** staging 寫入；runtime loader 仍讀 v2 繁中欄位，I030-04 將消費此表。
+Catalog schema 1.0 的多語文字表。Catalog Dev browse 已讀取此表；Overlay runtime loader 目前仍讀 legacy areas 表，後續 I030 runtime migration 會逐步消費此表。
 
 | 欄位 | 型別 | 說明 |
 |------|------|------|
@@ -276,6 +321,15 @@ poe2db generated **schemaVersion 3** staging 寫入；runtime loader 仍讀 v2 �
 
 PK：`(resource, record_key, field, locale)`。
 
+Candidate DB 生成時，`areasInfo_{locale}.json` 也會寫入本表：
+
+| resource | record_key | field |
+|----------|------------|-------|
+| `areas` | area id（如 `The_Riverbank`） | `name` / `hint` / `town_hint` / `default_hint` |
+| `areas` | `{areaId}|{sortOrder}|{rewardId}` | `reward_label` / `reward_text` |
+
+`zh-TW` 是必備基準；`zh-CN` / `en` 檔案不存在或缺少對應 id 時，candidate DB 仍寫入該 locale row，`value` 為空字串。Reward localized row 的 `record_key` 使用 `{areaId}|{sortOrder}|{rewardId}`，與 `catalog_area_rewards` 的 `(area_id, sort_order)` 主鍵一致。
+
 ---
 
 ## 程式入口
@@ -283,6 +337,7 @@ PK：`(resource, record_key, field, locale)`。
 | 資料 | API | SQLite 模組 |
 |------|-----|----------------|
 | Areas | `read_areas_catalog()` | `SqliteAreasCatalogLoader` |
+| Catalog Dev areas browse | `load_catalog_dev_browse_summary` / `load_catalog_dev_browse_detail` | `catalog_area_*` + `catalog_localized_text` |
 | Gems | `read_catalog_json(SkillGems…)` | `import_catalog` + `catalog_store` |
 | Item bases / modifiers（裝備推薦） | `get_equipment_recommendation` | `equipment_query` |
 | Item bases / modifiers（JSON 相容讀取） | `read_catalog_json` | 自表重建陣列 |
@@ -300,7 +355,7 @@ sqlite3 .\data\catalog.db "SELECT level, life_flask FROM flask_reminders LIMIT 5
 sqlite3 .\data\catalog.db "SELECT req_level, skill_level, message FROM gem_reminders LIMIT 5;"
 ```
 
-舊 v1 DB：刪除 `data/catalog.db` 後重啟 app，或依賴自動 migration + JSON re-import。
+Legacy DB：刪除 `data/catalog.db` 後重啟 app，或依賴自動 migration + JSON re-import。
 
 ---
 
