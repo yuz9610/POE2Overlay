@@ -22,15 +22,16 @@
 
 #### Sprint 7
 
-Sprint 7 目標：完成 **I030 多語言 foundation**：定義全鏈路 locale 架構、catalog 多語資料 schema、build JSON catalog reference schema，並 migration 現有資料，使 Overlay、BD Manager、Catalog Dev 能以新 schema 讀取與顯示現有資料。Catalog 新版資料構造流程命名為 **抓取 → 清理 → 生成候選 `catalog.db` → DB 對比 → 編輯 → 發布**；所有中間產物放在 `data/stage/`，生成不 replace runtime DB，發布才自動備份並 replace `data/catalog.db`。
+Sprint 7 目標：完成 **I030 多語言 foundation**：定義全鏈路 locale 架構、catalog 多語資料 schema、build JSON catalog reference schema，使 Overlay、BD Manager、Catalog Dev 能以新 schema 讀取與顯示現有資料。Catalog Dev 新版資料構造流程命名為 **抓取 → 清理 → 生成候選 `catalog.db` → DB 對比 → 編輯 → 發布**；所有中間產物放在 `data/stage/`，生成不 replace runtime DB，發布才自動備份並 replace `data/catalog.db`。
 
-並行方式：I030-01 先定 locale 架構；I030-02 與 I030-07 依賴 I030-01，分別定 catalog 多語 schema 與 build JSON catalog reference schema；I030-04 依賴 I030-02 / I030-07，負責 migration 與三 app 讀取顯示。I029-01 → I029-04 已 Done。
+並行方式：I030-01 先定 locale 架構；I030-02 與 I030-07 依賴 I030-01，分別定 catalog 多語 schema 與 build JSON catalog reference schema；I030-04 依賴 I030-02 / I030-07，負責三 app 多語讀取與顯示。I027-04 承接已完成的 I029 pipeline foundation 與 I027-03 瀏覽能力，優化 Catalog Dev 資料流程。I029-01 → I029-04 已 Done。
 
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
 | I027-03 | Catalog Dev 全 domain 瀏覽（新 schema） | Done | **Conditional Accept 2026-05-24**（areas/zh-TW 端到端 Pass；其他 3 domain × 3 locale 後續觸發再驗）。Breaking；areasInfo + catalog.db。Task doc: [I027-03](./sprints/Sprint%207/I027-03-catalog-dev-full-domain-browse.md) |
+| I027-04 | Catalog Dev 資料流程優化 | Planned | 抓取 → 清理 → 生成候選 `catalog.db` → DB 對比 → 編輯 → 發布；生成不 replace runtime DB，發布才備份並 replace。Task doc: [I027-04](./sprints/Sprint%207/I027-04-catalog-dev-pipeline-workflow.md) |
 | ad-hoc-012 | 強制導入 fallback + db-reimport resume + 清理清空按鈕 | Done | **Conditional Accept 2026-05-24**（CLI force fallback Pass；UI 端三路徑後續觸發再驗）。Task doc: [ad-hoc-012](./sprints/Sprint%207/ad-hoc-012-force-import-and-resume.md) |
-| I030-04 | Migration + 三 app 多語讀取與顯示 | Planned | Overlay/BD；Catalog Dev 瀏覽見 I027-03。Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
+| I030-04 | 三 app 多語讀取與顯示 | Planned | Overlay / BD Manager / Catalog Dev 使用新 schema 與 fallback 顯示；pipeline 流程優化見 I027-04。Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
 | I030-07 | Build JSON 多語 schema | Planned | Task doc: [I030-07](./sprints/Sprint%207/I030-07-build-json-locale-schema.md) |
 | ad-hoc-011 | catalog import 全語系 | Done | staging schemaVersion 3 + blocking 三語；`catalog_localized_text`。**2026-05-24**。Task doc: [ad-hoc-011](./sprints/Sprint%207/ad-hoc-011-import-all-locales.md) |
 | ad-hoc-010 | areas.json v2 schema（catalog id） | Done | AREAS_JSON v2 + `data/schemas/areasInfo.schema.json`、示例 `data/areasInfo_zh-TW.json`。**2026-05-24**。Task doc: [ad-hoc-010](./sprints/Sprint%207/ad-hoc-010-areas-json-v2-schema.md) |
@@ -41,7 +42,7 @@ Sprint 7 目標：完成 **I030 多語言 foundation**：定義全鏈路 locale 
 | I030-01 | 全鏈路 locale 架構 | Done | **Accept 2026-05-24**。Task doc: [I030-01](./sprints/Sprint%207/I030-01-locale-architecture.md) |
 | I030-02 | Catalog 多語 schema | Done | **Accept 2026-05-24**。Task doc: [I030-02](./sprints/Sprint%207/I030-02-multilingual-data-schema.md) |
 
-本 sprint 刻意不包含：I027-02（Catalog Dev DB 編輯）；I004（passives）；I032-03（發布 gate）；I011 大批量補資料；ad-hoc-005（Deferred）。
+本 sprint 刻意不包含：I027-02（runtime Catalog Dev DB 編輯 polish；I027-04 只處理 candidate DB workflow 所需編輯入口）；I004（passives）；I032-03（發布 gate）；I011 大批量補資料；ad-hoc-005（Deferred）。
 
 ## Planning Pool
 
@@ -107,12 +108,13 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 |----|----------|------|--------|--------|--------------|-------|
 | I027-01 | I027 | Catalog Dev 第三 exe 與 dev `--target` | Sprint 6 | Done | 無 | 新增 `poe2-catalog-dev` binary（v1 唯讀瀏覽 `catalog.db`）；`npm run tauri -- dev --target overlay\|bd-manager\|catalog-dev\|all`（預設 `all` = Vite + 所選 exe）；release / portable 統一打包三個 exe。**Accept 2026-05-23**。Task doc: [I027-01](./sprints/Sprint%206/I027-01-catalog-dev-exe.md) |
 | I027-03 | I027 | Catalog Dev 全 domain 瀏覽（新 schema） | Sprint 7 | Done | I029-04, I030-02, ad-hoc-010 | Catalog Dev 瀏覽 areas/skills/item-bases/modifiers；breaking 停 legacy 瀏覽。**Conditional Accept 2026-05-24**。Task doc: [I027-03](./sprints/Sprint%207/I027-03-catalog-dev-full-domain-browse.md) |
+| I027-04 | I027 | Catalog Dev 資料流程優化 | Sprint 7 | Planned | I027-03, I029-01, I029-02, I029-03, I029-04 | Catalog Dev 流程改為抓取 → 清理 → 生成候選 `catalog.db` → DB 對比 → 編輯 → 發布；生成不 replace runtime DB，發布才備份並 replace。Task doc: [I027-04](./sprints/Sprint%207/I027-04-catalog-dev-pipeline-workflow.md) |
 | I027-02 | I027 | Catalog Dev DB 編輯 | Unscheduled | Unscheduled | I027-03 | 在第三 exe 內寫入 `catalog.db`；不寫 JSON staging |
 | I030-01 | I030 | 全鏈路 locale 架構 | Sprint 7 | Done | 無 | 定義 locale source、fallback、Client.txt 多語 alias identity、資料讀寫責任與 Overlay / BD Manager / Catalog Dev 契約。**Accept 2026-05-24**。Task doc: [I030-01](./sprints/Sprint%207/I030-01-locale-architecture.md) |
 | I030-02 | I030 | Catalog 多語 schema | Sprint 7 | Done | I030-01 | 定義 areas / sections / maps / towns / rewards / hints / Client.txt aliases，以及 skills / bases / modifiers 等 catalog domain 多語 schema。**Accept 2026-05-24**。Task doc: [I030-02](./sprints/Sprint%207/I030-02-multilingual-data-schema.md) |
 | I029-01 | I029 | poe2db 抓取 orchestration | Sprint 7 | Done | 無 | PS1 orchestration；新版產物歸到 `data/stage/fetch/`，舊 `data/poe2db-staging/` 作 transitional path；Catalog Dev 資料管線（选域 / Resume / discover 进度）。**Accept 2026-05-24**。Task doc: [I029-01](./sprints/Sprint%207/I029-01-poe2db-fetch-orchestration.md) |
 | I029-02 | I029 | Catalog JSON 清理 | Sprint 7 | Done | I029-01 | 清理 staging → cleaned records + validation summary；Pipeline Tab UI、範圍／語系局部 process、摘要含語系數；新版流程清理不作 gate。**Accept 2026-05-22**。Task doc: [I029-02](./sprints/Sprint%207/I029-02-catalog-json-clean-validate.md) |
-| I030-04 | I030 | Migration + 三 app 多語讀取與顯示 | Sprint 7 | Planned | I030-02, I030-07 | Migration 現有資料，並讓 Overlay / BD Manager / Catalog Dev 使用新 schema 讀取與顯示。Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
+| I030-04 | I030 | 三 app 多語讀取與顯示 | Sprint 7 | Planned | I030-02, I030-07 | 讓 Overlay / BD Manager / Catalog Dev 使用新 schema、runtime locale 與 fallback 讀取顯示現有資料；pipeline workflow 見 I027-04。Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
 | ad-hoc-011 | — | catalog import 全語系 | Sprint 7 | Done | I029-04 | 舊 import 全語系；新版納入「生成候選 DB / 發布」語意，保留 schemaVersion 3 與 `catalog_localized_text`。**2026-05-24**。Task doc: [ad-hoc-011](./sprints/Sprint%207/ad-hoc-011-import-all-locales.md) |
 | ad-hoc-012 | — | 強制導入 fallback + db-reimport resume + 清理清空按鈕 | Sprint 7 | Done | ad-hoc-011, I029-04 | force 模式以 `sourceLocale → zh-TW → 任一` fallback 補缺 locale；`awaiting-db-reimport` 階段；orphan running auto-resume；清理 tab 清空按鈕；`catalog_json_reimport` CLI 加 `--staging-dir/--catalog-db`。**Conditional Accept 2026-05-24**。Task doc: [ad-hoc-012](./sprints/Sprint%207/ad-hoc-012-force-import-and-resume.md) |
 | ad-hoc-010 | — | areas.json v2 schema（catalog id） | Sprint 7 | Done | I030-02 | `schemaVersion: 2` + poe2db catalog id；`areasInfo_{locale}.json` + `data/schemas/areasInfo.schema.json`。**2026-05-24**。Task doc: [ad-hoc-010](./sprints/Sprint%207/ad-hoc-010-areas-json-v2-schema.md) |
