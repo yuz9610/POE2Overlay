@@ -3,9 +3,7 @@ use std::collections::{HashMap, HashSet};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::storage::{
-    areas_loader_locale, read_areas_catalog, read_catalog_json, CatalogResource,
-};
+use crate::storage::{areas_loader_locale, read_areas_catalog, read_catalog_json, CatalogResource};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
