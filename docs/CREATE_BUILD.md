@@ -29,27 +29,17 @@
 
 ## Draft 與 Published
 
-| | Draft | Published（現行） |
-|--|-------|-------------------|
-| 入庫方式 | BD Manager **Import**（draft-1） | 手動或發布寫入 `data/build/` |
-| `schemaVersion` | `"draft-1"` | `2` |
-| 技能／裝備名 | 自由文本，語言隨攻略 | 英文 slug + 繁中底材等 |
-| Overlay 可選 | 否 | 是 |
+| | Draft | Published Legacy | Published 1.0 |
+|--|-------|-----------------|---------------|
+| 入庫方式 | BD Manager **Import**（draft-1） | 手動或發布寫入 `data/build/` | BD Manager 升級或發布（I030-09） |
+| `schemaVersion` | `"draft-1"` | `2` | `"1.0"` |
+| 技能／裝備名 | 自由文本，語言隨攻略 | 英文 slug + 繁中底材等 | catalog slug（`gemRefs`、`baseRefs`、`areaRef`） |
+| Overlay 可選 | 否 | 是 | 是（runtime 待 I030-09） |
 
-規劃中的 **schema v3**（catalog 強綁定 + locale 顯示）見 [BUILD_JSON_DRAFT.md § 版本對照](./BUILD_JSON_DRAFT.md#版本對照)。
+**schema 1.0** 是 published build 的新基線（catalog 強綁定 + locale refs）；v2 為 Legacy，仍可讀取但不建議新建。schema 詳見 [BUILD_JSON.md § Build JSON 1.0 Schema](./BUILD_JSON.md#build-json-10-schema)。
 
 ---
 
 ## 手動補 `extraHints`
 
 Draft 階段 AI 一律輸出 `"extraHints": []`。若要地圖提醒，在 BD Manager 編輯 draft 或發布後對照 `data/areas.json` 填寫（見 [BUILD_JSON.md § extraHints](./BUILD_JSON.md)）。
-
----
-
-## 相關文件
-
-| 文件 | 內容 |
-|------|------|
-| [BUILD_JSON_DRAFT.md](./BUILD_JSON_DRAFT.md) | draft-1 schema |
-| [BUILD_JSON.md](./BUILD_JSON.md) | published v2 |
-| [USER_GUIDE.md](./USER_GUIDE.md) | BD Manager 與 Overlay 設定 |

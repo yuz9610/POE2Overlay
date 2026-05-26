@@ -161,7 +161,7 @@ POE2Overlay/
 | Runtime default | 未設定時 default `zh-TW`；I030 v1 暫不自動採用 OS locale |
 | `Client.txt` identity | `Client.txt` area name 是 lookup alias；catalog 需支援 `zh-CN` / `zh-TW` / `en` aliases 對應 stable area id |
 | Overlay 寫入 | 正常模式只讀；dev mode area card edit 是 area catalog 寫入例外 |
-| Build JSON | 只有來自 catalog 的資料透過 catalog reference 做多語顯示；自由文字欄位不在 I030 v1 做多語 |
+| Build JSON | 只有來自 catalog 的資料透過 catalog reference 做多語顯示；`schemaVersion "1.0"` 為新基線（`gemRefs`、`baseRefs`、`areaRef`）；v2 為 Legacy；schema 見 [BUILD_JSON.md](./BUILD_JSON.md) |
 
 Task ownership：
 
@@ -169,9 +169,10 @@ Task ownership：
 |------|------|
 | I030-01 | 本節與 [LOCALE_ARCHITECTURE.md](./LOCALE_ARCHITECTURE.md) 的架構決策 |
 | I030-02 | [CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)：areas、Client.txt aliases、rewards、skills、bases、modifiers 等 catalog 多語 schema |
-| I030-04 | Migration + Overlay / BD Manager / Catalog Dev 讀取與顯示 |
-| I030-07 | Build JSON catalog-reference schema |
+| I030-04 | Catalog locale 讀取與顯示（Overlay / BD Manager / Catalog Dev）+ Settings UI locale 下拉 + locale 切換 reload |
+| I030-07 | Build JSON catalog-reference schema（[BUILD_JSON.md § 1.0 Schema](./BUILD_JSON.md#build-json-10-schema)） |
 | I030-08 | UI chrome i18n framework / resource 結構 |
+| I030-09 | Build JSON 1.0 runtime 讀取 + v2 → 1.0 migration（從 I030-07 schema contract 實作） |
 
 ### Rust 模組對照
 
@@ -536,6 +537,6 @@ npm.cmd run check:encoding
 | [USER_GUIDE.md](./USER_GUIDE.md) | 玩家界面說明 |
 | [CREATE_BUILD.md](./CREATE_BUILD.md) | AI 自建 BD 流程與 Prompt 模板 |
 | [ENCODING.md](./ENCODING.md) | 編碼、換行、工具矩陣 |
-| [CATALOG_SQLITE.md](./CATALOG_SQLITE.md) | 可選 SQLite catalog 後端啟用與驗證 |
+| [CATALOG_SQLITE.md](./CATALOG_SQLITE.md) | 可選 SQLite catalog 後端用與驗證 |
 | [CATALOG_DB_SCHEMA.md](./CATALOG_DB_SCHEMA.md) | `catalog.db` schema |
 | [AGENTS.md](../AGENTS.md) | AI agent 入口（Codex / Cursor 摘要） |
