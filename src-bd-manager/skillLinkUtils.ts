@@ -1,6 +1,5 @@
 import type { BuildSkillLinkEntry, BuildWeaponSet } from "../src/types";
-import { normalizeSkillLink, skillLinkText } from "../src/utils/buildSkillLinks";
-import { parseSkillLinkParts } from "../src/utils/gemIndex";
+import { normalizeSkillLink, skillLinkGemRefs } from "../src/utils/buildSkillLinks";
 import type { TFunction } from "i18next";
 import type { WeaponSetChoice } from "./characterOptions";
 import { WEAPON_SET_OPTIONS } from "./characterOptions";
@@ -28,47 +27,41 @@ export function applyWeaponSet(
   entry: BuildSkillLinkEntry,
   choice: WeaponSetChoice,
 ): BuildSkillLinkEntry {
-  const normalized = normalizeSkillLink(entry);
+  const gemRefs = skillLinkGemRefs(entry);
   if (choice === "none") {
-    return normalized.link;
+    return { gemRefs };
   }
-  return {
-    link: normalized.link,
-    weaponSet: choice as BuildWeaponSet,
-  };
+  return { gemRefs, weaponSet: choice as BuildWeaponSet };
 }
 
 export function partsFromEntry(entry: BuildSkillLinkEntry): string[] {
-  return parseSkillLinkParts(skillLinkText(entry));
+  return skillLinkGemRefs(entry);
 }
 
 export function entryFromParts(
   parts: string[],
   weaponSet: BuildWeaponSet | undefined,
 ): BuildSkillLinkEntry {
-  const link = parts.join(" - ");
-  if (!link) {
-    return "";
-  }
+  const gemRefs = parts.filter((slug) => slug.trim().length > 0);
   if (weaponSet) {
-    return { link, weaponSet };
+    return { gemRefs, weaponSet };
   }
-  return link;
+  return { gemRefs };
 }
 
-export function toggleMainSkill(
-  mainSkills: string[],
-  englishName: string,
+export function toggleMainSkillRef(
+  mainSkillRefs: string[],
+  slug: string,
   upgrade: boolean,
 ): string[] {
-  if (!englishName) {
-    return mainSkills;
+  if (!slug) {
+    return mainSkillRefs;
   }
   if (upgrade) {
-    if (mainSkills.includes(englishName)) {
-      return mainSkills;
+    if (mainSkillRefs.includes(slug)) {
+      return mainSkillRefs;
     }
-    return [...mainSkills, englishName];
+    return [...mainSkillRefs, slug];
   }
-  return mainSkills.filter((skill) => skill !== englishName);
+  return mainSkillRefs.filter((ref) => ref !== slug);
 }

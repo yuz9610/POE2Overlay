@@ -21,6 +21,10 @@ pub struct TownEntry {
     pub name: String,
     #[serde(default)]
     pub default_hint: String,
+    /// Stable area id (poe2db page slug). Populated by catalog loaders; may be
+    /// empty for older snapshots.
+    #[serde(default)]
+    pub stable_id: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -33,6 +37,10 @@ pub struct AreaEntry {
     pub rewards: Vec<AreaMapReward>,
     #[serde(default)]
     pub town_hint: String,
+    /// Stable area id (poe2db page slug). Populated by catalog loaders; may be
+    /// empty for older snapshots.
+    #[serde(default)]
+    pub stable_id: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

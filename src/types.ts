@@ -128,13 +128,15 @@ export interface BuildCharacter {
 }
 
 export interface BuildExtraHint {
-  name: string;
+  /** Stable area id (poe2db page slug), e.g. `Clearfell`. */
+  areaRef: string;
   hint: string;
 }
 
 export interface BuildGearAffix {
-  label: string;
+  /** Modifier family id (catalog stable id, English), e.g. `PhysicalDamage`. */
   modFamily: string;
+  /** `"prefix"` or `"suffix"` (Build JSON 1.0). */
   generationType: string;
 }
 
@@ -142,21 +144,22 @@ export type BuildWeaponSet = "set1" | "set2";
 
 export interface BuildGearPlan {
   id: string;
+  /** `weapon` / `offhand` / `helm` / `body` / `gloves` / `boots` / `ring` / `amulet` / `belt` / `quiver`. */
   slot: string;
-  label: string;
-  group: string;
-  category: string;
-  basePool: string[];
+  /** Item base ids (catalog `item_slug`, e.g. `Bows|Crude_Bow`). */
+  baseRefs: string[];
   affixes: BuildGearAffix[];
   weaponSet?: BuildWeaponSet;
 }
 
 export interface BuildSkillLink {
-  link: string;
+  /** Gem ids (catalog `slug`, e.g. `Lightning_Arrow`). */
+  gemRefs: string[];
   weaponSet?: BuildWeaponSet;
 }
 
-export type BuildSkillLinkEntry = string | BuildSkillLink;
+/** Build JSON 1.0 represents every skill link as a `BuildSkillLink` object. */
+export type BuildSkillLinkEntry = BuildSkillLink;
 
 export interface BuildPassivePlan {
   type: string;
@@ -187,7 +190,8 @@ export interface BuildStage {
   label: string;
   levelRange: number[];
   skillLinks: BuildSkillLinkEntry[];
-  mainSkills?: string[];
+  /** Gem slugs (poe2db page slug). */
+  mainSkillRefs?: string[];
   passivePoints?: BuildPassivePoints;
   passives: BuildPassivePlan[];
   gear?: BuildGearPlan[];
@@ -196,8 +200,12 @@ export interface BuildStage {
   notes?: BuildStageTextSection[];
 }
 
+/** Build JSON schema version supported by Overlay / BD Manager runtime. */
+export const SUPPORTED_BUILD_SCHEMA_VERSION = "1.0";
+
 export interface BuildInfo {
-  schemaVersion?: number;
+  /** Must be `"1.0"` (Build JSON 1.0). */
+  schemaVersion: typeof SUPPORTED_BUILD_SCHEMA_VERSION;
   id: string;
   name: string;
   gameVersion: string;
@@ -310,6 +318,8 @@ export interface AreaCatalogRewardSummary {
 
 export interface AreaCatalogEntrySummary {
   name: string;
+  /** Stable area id (poe2db page slug). Used by Build JSON 1.0 `areaRef`. */
+  stableId: string;
   section: string;
   sectionOrder: number;
   order: number;
@@ -727,10 +737,20 @@ export interface GearAffixOption {
   generationType: string;
 }
 
+export interface GearBaseEntry {
+  /** Catalog `item_slug`, e.g. `Bows|Crude_Bow`. */
+  itemSlug: string;
+  /** Localized display name for the current catalog locale, e.g. `粗製弓`. */
+  name: string;
+  /** Requirement level (0 if not provided). */
+  requirementLevel: number;
+}
+
 export interface GearCategoryCatalog {
   category: string;
   group: string;
-  baseNames: string[];
+  /** Items in this category. Display names come from `name`; persist with `itemSlug`. */
+  bases: GearBaseEntry[];
   affixOptions: GearAffixOption[];
 }
 

@@ -16,7 +16,7 @@ use serde::de::DeserializeOwned;
 
 pub use catalog::sqlite::{
     best_modifier_tier, ensure_resource_imported, import_resource, import_resource_from_path,
-    item_bases_for_pool, ItemBaseRow,
+    item_bases_for_slugs, ItemBaseRow,
 };
 pub use catalog::{
     AreaBook, AreaMapReward, AreasCatalog, AreasCatalogLoader, CatalogDb, CatalogResource,

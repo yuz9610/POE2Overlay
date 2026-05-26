@@ -38,7 +38,6 @@ function applyStageGear(
 function createDefaultGearPlan(
   catalogIndex: ReturnType<typeof indexGearCatalog>,
   existingCount: number,
-  fallbackLabel: string,
 ): BuildGearPlan {
   const defaultOption =
     catalogIndex.slotOptions.find((option) => option.slot === "weapon") ??
@@ -46,10 +45,7 @@ function createDefaultGearPlan(
   return {
     id: `gear-${existingCount + 1}`,
     slot: defaultOption?.slot ?? "weapon",
-    label: defaultOption?.label ?? fallbackLabel,
-    group: defaultOption?.group ?? "",
-    category: defaultOption?.category ?? "",
-    basePool: [],
+    baseRefs: [],
     affixes: [],
   };
 }
@@ -113,11 +109,7 @@ export function StageGearPanel({
     onChange(
       applyStageGear(build, stageIndex, [
         ...resolvedGear,
-        createDefaultGearPlan(
-          catalogIndex,
-          resolvedGear.length,
-          t("gear.fallbackLabel"),
-        ),
+        createDefaultGearPlan(catalogIndex, resolvedGear.length),
       ]),
     );
     setSelectedGearIndex(nextIndex);
@@ -186,7 +178,7 @@ export function StageGearPanel({
                   }
                   onClick={() => setSelectedGearIndex(gearIndex)}
                 >
-                  {gearPlanSummaryLabel(plan, t)}
+                  {gearPlanSummaryLabel(catalogIndex, plan, t)}
                 </button>
               );
             })}
@@ -204,7 +196,7 @@ export function StageGearPanel({
               <GearPlanEditForm
                 plan={selectedPlan}
                 slotOptions={catalogIndex.slotOptions}
-                categoryByName={catalogIndex.categoryByName}
+                catalog={catalogIndex}
                 onChange={(plan) => updateGear(selectedGearIndex, plan)}
               />
               <div className="bd-skill-link-detail-actions">

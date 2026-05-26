@@ -1,5 +1,9 @@
 import type { GemIndex } from "../src/utils/gemIndex";
-import { formatGemLabel, isSupportGem } from "../src/utils/gemIndex";
+import {
+  formatGemLabel,
+  isSupportGem,
+  slugToFallbackLabel,
+} from "../src/utils/gemIndex";
 import type { BuildSkillLinkEntry } from "../src/types";
 import type { TFunction } from "i18next";
 import { partsFromEntry } from "./skillLinkUtils";
@@ -7,13 +11,10 @@ import { partsFromEntry } from "./skillLinkUtils";
 export type GemPickerKind = "skill" | "support" | "lineage" | "spirit";
 
 export interface GemPickerOption {
-  englishName: string;
+  /** Catalog slug (poe2db page slug), e.g. `Lightning_Arrow`. */
+  slug: string;
   displayName: string;
   kind: GemPickerKind;
-}
-
-function slugToEnglishName(slug: string): string {
-  return slug.replace(/_/g, " ");
 }
 
 function kindFromGemClass(gemClass: string | undefined): GemPickerKind {
@@ -48,11 +49,10 @@ export function buildGemPickerOptions(index: GemIndex): GemPickerOption[] {
     .allGems()
     .filter((gem) => gem.slug)
     .map((gem) => {
-      const englishName = slugToEnglishName(gem.slug);
       const kind = kindFromGemClass(gem.gem_class);
       const displayName = formatGemLabel(gem.name, gem.cut_level);
       return {
-        englishName,
+        slug: gem.slug,
         displayName,
         kind,
       };
@@ -86,16 +86,16 @@ export function groupedGemOptions(options: GemPickerOption[], t?: TFunction) {
   }));
 }
 
-export function gemDisplayForEnglishName(
+export function gemDisplayForSlug(
   index: GemIndex | null,
-  englishName: string,
+  slug: string,
 ): string {
   if (!index) {
-    return englishName;
+    return slugToFallbackLabel(slug);
   }
-  const gem = index.lookupByEnglishName(englishName);
+  const gem = index.lookupBySlug(slug);
   if (!gem) {
-    return englishName;
+    return slugToFallbackLabel(slug);
   }
   return formatGemLabel(gem.name, gem.cut_level);
 }
@@ -109,7 +109,7 @@ export function skillLinkSummaryLabel(
   if (parts.length === 0) {
     return t ? t("skills.chainPlaceholder") : "新連結";
   }
-  const skillName = gemDisplayForEnglishName(index, parts[0]);
+  const skillName = gemDisplayForSlug(index, parts[0]);
   return t
     ? t("skills.chainSummary", { name: skillName, count: parts.length })
     : `${skillName} - ${parts.length}連`;
@@ -117,14 +117,14 @@ export function skillLinkSummaryLabel(
 
 export const FIRST_LINK_GEM_KINDS: readonly GemPickerKind[] = ["skill", "spirit"];
 
-export function gemPickerKindForEnglishName(
+export function gemPickerKindForSlug(
   index: GemIndex | null,
-  englishName: string,
+  slug: string,
 ): GemPickerKind | null {
   if (!index) {
     return null;
   }
-  const gem = index.lookupByEnglishName(englishName);
+  const gem = index.lookupBySlug(slug);
   if (!gem) {
     return null;
   }
@@ -133,18 +133,18 @@ export function gemPickerKindForEnglishName(
 
 export function isValidFirstLinkGem(
   index: GemIndex | null,
-  englishName: string,
+  slug: string,
 ): boolean {
-  const kind = gemPickerKindForEnglishName(index, englishName);
+  const kind = gemPickerKindForSlug(index, slug);
   return kind === "skill" || kind === "spirit";
 }
 
-export function isSupportEnglishName(
+export function isSupportSlug(
   index: GemIndex | null,
-  englishName: string,
+  slug: string,
 ): boolean {
   if (!index) {
     return false;
   }
-  return isSupportGem(index.lookupByEnglishName(englishName));
+  return isSupportGem(index.lookupBySlug(slug));
 }

@@ -116,9 +116,9 @@ fn import_build_json_inner(
             write_pretty_json(&path, &value)?;
             Ok(build_import_result("published", file_name, path))
         }
-        SchemaVersionKind::Unsupported => {
-            Err("unsupported or missing schemaVersion (expected \"draft-1\", 2, or 3)".to_string())
-        }
+        SchemaVersionKind::Unsupported => Err(
+            "unsupported or missing schemaVersion (expected \"draft-1\" or \"1.0\")".to_string(),
+        ),
     }
 }
 
@@ -290,9 +290,10 @@ fn ensure_string_array_field(obj: &mut Map<String, Value>, key: &str) {
     }
 }
 
+#[derive(Debug)]
 enum SchemaVersionKind {
     Draft,
-    Published(u64),
+    Published(String),
     Unsupported,
 }
 
@@ -304,11 +305,8 @@ fn schema_version_kind(value: &Value) -> SchemaVersionKind {
         if text == DRAFT_SCHEMA_VERSION {
             return SchemaVersionKind::Draft;
         }
-        return SchemaVersionKind::Unsupported;
-    }
-    if let Some(number) = schema.as_u64() {
-        if number == 2 || number == 3 {
-            return SchemaVersionKind::Published(number);
+        if text == crate::build_data::SUPPORTED_BUILD_SCHEMA_VERSION {
+            return SchemaVersionKind::Published(text.to_string());
         }
     }
     SchemaVersionKind::Unsupported
@@ -518,13 +516,25 @@ mod tests {
             schema_version_kind(&json!({"schemaVersion":"draft-1"})),
             SchemaVersionKind::Draft
         ));
+        match schema_version_kind(&json!({"schemaVersion":"1.0"})) {
+            SchemaVersionKind::Published(v) => assert_eq!(v, "1.0"),
+            other => panic!("expected Published(\"1.0\"), got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn schema_version_kind_rejects_legacy_numeric_versions() {
         assert!(matches!(
             schema_version_kind(&json!({"schemaVersion":2})),
-            SchemaVersionKind::Published(2)
+            SchemaVersionKind::Unsupported
         ));
         assert!(matches!(
             schema_version_kind(&json!({"schemaVersion":3})),
-            SchemaVersionKind::Published(3)
+            SchemaVersionKind::Unsupported
+        ));
+        assert!(matches!(
+            schema_version_kind(&json!({"schemaVersion":"2"})),
+            SchemaVersionKind::Unsupported
         ));
     }
 }

@@ -1,28 +1,20 @@
-export type BuildWeaponSet = "set1" | "set2";
+import type { BuildSkillLink, BuildSkillLinkEntry, BuildWeaponSet } from "../types";
 
-export interface BuildSkillLink {
-  link: string;
-  weaponSet?: BuildWeaponSet;
-}
-
-export type BuildSkillLinkEntry = string | BuildSkillLink;
+export type { BuildSkillLink, BuildSkillLinkEntry, BuildWeaponSet };
 
 export function normalizeSkillLink(entry: BuildSkillLinkEntry): BuildSkillLink {
-  if (typeof entry === "string") {
-    return { link: entry };
-  }
   return {
-    link: entry.link,
+    gemRefs: entry.gemRefs ?? [],
     weaponSet: entry.weaponSet,
   };
 }
 
-export function skillLinkText(entry: BuildSkillLinkEntry): string {
-  return normalizeSkillLink(entry).link;
+export function skillLinkGemRefs(entry: BuildSkillLinkEntry): string[] {
+  return entry.gemRefs ?? [];
 }
 
-export function skillLinksText(entries: BuildSkillLinkEntry[]): string[] {
-  return entries.map(skillLinkText);
+export function skillLinksGemRefs(entries: BuildSkillLinkEntry[]): string[][] {
+  return entries.map(skillLinkGemRefs);
 }
 
 export function weaponSetLabel(weaponSet?: BuildWeaponSet): string | undefined {

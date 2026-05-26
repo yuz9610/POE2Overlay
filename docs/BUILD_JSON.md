@@ -24,8 +24,8 @@
 | `schemaVersion` | 路徑 | 類別 | 說明 |
 |-----------------|------|------|------|
 | `"draft-1"` | `data/build/.drafts/` | **AI 初稿**（獨立類別） | 鬆散自由文字；不可直接用於 Overlay。見 [BUILD_JSON_DRAFT.md](./BUILD_JSON_DRAFT.md) |
-| `2` | `data/build/` | **Legacy published** | 現行 runtime；本文件 Legacy 節說明 |
-| `"1.0"` | `data/build/` | **Published 1.0** | catalog 強綁定 + locale refs；本文件主要規格；runtime + migration 待 I030-09 |
+| `"1.0"` | `data/build/` | **Published 1.0**（唯一支援的 published schema） | catalog 強綁定 + locale refs；Overlay／BD Manager runtime 自 I030-09 起只讀寫此版本 |
+| `2` | `data/build/` | **Legacy（已停止支援）** | 舊版 runtime schema；I030-09 已 offline migrate 至 `"1.0"`，不再被 runtime 接受 |
 
 > `draft-1` 是 AI 初稿的獨立 schema 類別，與 published build 版本線（Legacy `2` → `"1.0"`）無關，不在本文件主要描述範圍。
 
@@ -225,14 +225,27 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 | `gear[].label` / `group` / `category` | 繁中自由文字 | 移除；從 catalog derive |
 | `extraHints[].name` | 繁中區域名 | 移除；改用 `areaRef`（stable id） |
 
-v2 → 1.0 升級需要 catalog lookup（從繁中名稱 / 英文名稱解析出 stable id / slug），由 I030-09 實作。  
-**本 task（I030-07）只定義 schema contract，不實作 migration；runtime 讀取與 migration 由 I030-09 負責。**
+v2 → 1.0 升級需要 catalog lookup（從繁中名稱 / 英文名稱解析出 stable id / slug）。  
+**I030-09 已執行**：兩份內建 leveling guide（`ice-shot-snipe-ranger-leveling.json`、`twister-huntress-leveling.json`）與 `onboarding-sample.json` 透過 catalog 一次性離線 migrate 至 `"1.0"`；Overlay 與 BD Manager runtime 自此 **只接受 `schemaVersion: "1.0"`**，不再嘗試在啟動時做 v2 → 1.0 即時轉換。  
+若手上有 v2 檔，請以 catalog（gem slug、`item_slug = category|item_slug`、area `stable_id`）對應為 1.0 後再放回 `data/build/`；未對應的 ref 在 UI 會顯示原始 ref 並寫入 `logs/overlay.log` 警告。
+
+#### baseRefs 格式說明
+
+`item_slug` 採 catalog 的複合鍵 `category|item_slug`（如 `Bows|Crude_Bow`、`Helmets|Furtive_Wraps`），與 `catalog.db` `item_bases` 表完全一致。BD Manager 在儲存時直接使用該複合 slug，Overlay runtime 透過 catalog lookup 得到顯示名與 `requirement_level`；任何僅含 `item_slug` 短名（無 `category|` 前綴）的舊資料都需離線補齊 category 前綴。
+
+#### 解析失敗的 fallback
+
+| Ref | Catalog 查無對應時的行為 |
+|------|--------------------------|
+| `gemRefs[]` / `mainSkillRefs[]` | UI 將 slug 以底線轉空白後直接顯示（例如 `Lightning_Arrow` → `Lightning Arrow`），並標 `build-card__skill-missing`；`logs/overlay.log` 警告 |
+| `baseRefs[]` | UI 顯示原始 ref（`Bows|Crude_Bow`），裝備卡片不渲染詞綴 tier；BD Manager 卡片顯示「未對應的 baseRef」摘要 |
+| `extraHints[].areaRef` | 該條 hint 整條丟棄，`logs/overlay.log` 警告 `extraHints areaRef not found in catalog` |
 
 ---
 
-## Legacy Build JSON v2 Schema
+## Legacy Build JSON v2 Schema（歷史紀錄；runtime 不再支援）
 
-> **Legacy**：`schemaVersion: 2` 為現行 runtime schema，仍可讀取。新建 build 請使用 1.0。
+> **歷史紀錄**：`schemaVersion: 2` 自 I030-09 起 **不再被 Overlay/BD Manager runtime 接受**；下列章節保留作為 migration 對照與閱讀舊檔的參考。新建 build 與內建 sample／leveling guide 一律使用 `"1.0"`。
 
 ### 頂層結構（v2）
 
@@ -318,9 +331,11 @@ v2 → 1.0 升級需要 catalog lookup（從繁中名稱 / 英文名稱解析出
 
 這些在 1.0 schema 下語意不變，但 1.0 版本的 `extraHints` 改用 `areaRef`（stable id）。
 
-### BD Manager 可編輯範圍（v2，I002-04）
+### BD Manager 可編輯範圍（1.0，I030-09 起）
 
-BD Manager 第一版結構化編輯 v2 欄位：`name`、`tags`、`source`、`character`（多選）、`language`（`zh-CN`／`zh-TW`／`en`）、`overview`；`stages[]` 的 `label`、`levelRange`、`skillLinks`、`gear`（含「與上一階段相同」）；`extraHints[]`。`id`／`gameVersion` 唯讀。存檔使用 pretty-print、UTF-8 無 BOM、LF，`schemaVersion: 2` 寫回。
+BD Manager 結構化編輯 1.0 欄位：`name`、`tags`、`source`、`character`（多選）、`language`（`zh-CN`／`zh-TW`／`en`）、`overview`；`stages[]` 的 `label`、`levelRange`、`skillLinks`（`gemRefs`）、`mainSkillRefs`、`gear`（`baseRefs` + 詞綴；含「與上一階段相同」）；`extraHints[]`（`areaRef`）。`id`／`gameVersion` 唯讀。存檔使用 pretty-print、UTF-8 無 BOM、LF，固定 `schemaVersion: "1.0"`；BD Manager **拒絕** 開啟任何 `schemaVersion != "1.0"` 的檔案並在 UI 顯示錯誤。
+
+BD Manager UI 內部仍保留 `slot`／`group`／`category`／顯示名等 **derived 欄位** 來驅動 picker 與摘要列，但這些都從 catalog 解析，不寫回 JSON。
 
 ---
 
@@ -362,32 +377,26 @@ Transition 卡片在 **最後一個 stage** 之後自動隱藏。
 
 ## 支援狀態總表
 
-### 1.0 Schema
+### 1.0 Schema（runtime 唯一支援版本，I030-09 起）
 
 | 區塊 | 欄位 | 狀態 |
 |------|------|------|
 | 元資料 | `id`, `source`, … | 可寫；多數未在 UI 展示 |
-| 裝備 | `stages[].gear[]`（`baseRefs`）、`gear[].weaponSet` | **Schema 定義完成**；runtime 待 I030-09 |
-| 裝備 | `stages[].gearSameAsPrevious` | **Schema 定義完成** |
-| 技能 | `stages[].skillLinks`（`gemRefs`）、`mainSkillRefs` | **Schema 定義完成**；runtime 待 I030-09 |
+| 裝備 | `stages[].gear[]`（`baseRefs`）、`gear[].weaponSet` | **已支援**（slot 與 group/category 由 catalog 從首個可解析的 `baseRef` derive） |
+| 裝備 | `stages[].gearSameAsPrevious` | **已支援** |
+| 技能 | `stages[].skillLinks`（`gemRefs`）、`mainSkillRefs` | **已支援**（gem slug 經 catalog 解析多語顯示名；命中 `mainSkillRefs` 加粗） |
 | 天賦 | `passivePoints` | **部分支援**（僅點數摘要） |
 | 天賦 | `passives[]` | 結構支援，**內容未使用** |
 | 轉換文案 | `stages[].transition`, `notes` | 預留，**UI 未顯示** |
-| 區域 | `extraHints`（`areaRef`） | **Schema 定義完成**；runtime 待 I030-09 |
+| 區域 | `extraHints`（`areaRef`） | **已支援**（stable area id 經 catalog 解析回 Client.txt 顯示名） |
+| 區域 | `sections`, `maps`, `towns` | **已支援**（後端覆寫） |
 | 被動樹節點 | — | **不支援** |
 
-### Legacy v2 Schema（現行 runtime）
+### Legacy v2 Schema（不再支援）
 
 | 區塊 | 欄位 | 狀態 |
 |------|------|------|
-| 裝備 | `stages[].gear[]`（`basePool`）、`gear[].weaponSet` | **已支援** |
-| 裝備 | `stages[].gearSameAsPrevious` | **已支援** |
-| 技能 | `stages[].skillLinks`（`link`）、`mainSkills` | **已支援** |
-| 天賦 | `passivePoints` | **部分支援** |
-| 天賦 | `passives[]` | 結構支援，**內容未使用** |
-| 區域 | `extraHints`（`name`） | **已支援** |
-| 區域 | `sections`, `maps`, `towns` | **已支援**（後端覆寫） |
-| 被動樹節點 | — | **不支援** |
+| 全部 | — | **runtime 不再讀取**；如有舊檔需先離線 migrate（見 [Migration contract](#migration-contract)） |
 
 ---
 
@@ -395,22 +404,23 @@ Transition 卡片在 **最後一個 stage** 之後自動隱藏。
 
 | 檔案 | 說明 |
 |------|------|
-| [`ice-shot-snipe-ranger-leveling.json`](../data/build/ice-shot-snipe-ranger-leveling.json) | 單武器（弓）+ 字串 `skillLinks`（Legacy v2） |
-| [`twister-huntress-leveling.json`](../data/build/twister-huntress-leveling.json) | 雙武器套裝 + `weaponSet`（Legacy v2） |
+| [`ice-shot-snipe-ranger-leveling.json`](../data/build/ice-shot-snipe-ranger-leveling.json) | 單武器（弓）+ `gemRefs` + `baseRefs`（1.0） |
+| [`twister-huntress-leveling.json`](../data/build/twister-huntress-leveling.json) | 雙武器套裝 + `weaponSet` + `gemRefs` / `baseRefs`（1.0） |
+| [`onboarding-sample.json`](../data/build/onboarding-sample.json) | 最小 1.0 範例（單 stage、單 `extraHints`，供新使用者首啟動展示） |
 
 ### ice-shot-snipe-ranger-leveling
 
 - 檔案：[`data/build/ice-shot-snipe-ranger-leveling.json`](../data/build/ice-shot-snipe-ranger-leveling.json)
 - 出處：[Mobalytics — Ice Shot Snipe Ranger Leveling](https://mobalytics.gg/poe-2/builds/ice-shot-snipe-ranger-leveling)
 
-該檔展示了（Legacy v2）：三階段 `stages`（1–30、31 轉換、31–58）；第一 stage 含完整 `gear[]`；31 級轉換 stage 使用 `gearSameAsPrevious`；弓系底材池與傷害向詞綴；`passives` 留空；`extraHints` 預設 `[]`。
+該檔展示了 1.0：三階段 `stages`（1–30、31 轉換、31–58）；第一 stage 含完整 `gear[]` 使用 `baseRefs`；31 級轉換 stage 使用 `gearSameAsPrevious`；弓系底材 slug 池與傷害向詞綴；`passives` 留空；`extraHints` 預設 `[]`。原始檔案於 I030-09 透過 catalog 一次性 migrate。
 
 ### twister-huntress-leveling
 
 - 檔案：[`data/build/twister-huntress-leveling.json`](../data/build/twister-huntress-leveling.json)
 - 出處：[Mobalytics — Twister Huntress Levelling](https://mobalytics.gg/poe-2/builds/twister-huntress-levelling)
 
-該檔展示了（Legacy v2）：三階段（1–14、15–28、29–58+）；雙武器套裝 `skillLinks` 物件 + `weaponSet`；三階段各含完整 `gear[]`；`ascendancies: []`；`extraHints: []`。
+該檔展示了 1.0：三階段（1–14、15–28、29–58+）；雙武器套裝 `skillLinks` 物件 + `weaponSet` + `gemRefs`；三階段各含完整 `gear[]`（`baseRefs`）；`ascendancies: []`；`extraHints: []`。原始檔案於 I030-09 透過 catalog 一次性 migrate。
 
 ---
 

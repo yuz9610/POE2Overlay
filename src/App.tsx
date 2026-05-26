@@ -108,7 +108,7 @@ import { WindowControls } from "./components/WindowControls";
 import { ReminderStack, useReminders } from "./reminders";
 import { isOverlayHotkeyConflict } from "./utils/hotkeyFormat";
 import { displayableRewards } from "./utils/rewardDisplay";
-import { migrateBuildInfo } from "./utils/buildSchema";
+import { ensureSupportedBuild } from "./utils/buildSchema";
 import type { AppSettings, AreaEvent, BuildInfo } from "./types";
 import { useTranslation } from "react-i18next";
 
@@ -251,7 +251,14 @@ export default function App() {
     void (async () => {
       const loaded = await loadBuildInfo(ONBOARDING_SAMPLE_BUILD_FILE);
       if (!cancelled) {
-        setDemoBuildInfo(loaded ? migrateBuildInfo(loaded) : null);
+        try {
+          setDemoBuildInfo(loaded ? ensureSupportedBuild(loaded) : null);
+        } catch (error) {
+          appLog.warn("build-i030-09", "demo.unsupportedSchema", {
+            error: error instanceof Error ? error.message : String(error),
+          });
+          setDemoBuildInfo(null);
+        }
       }
     })();
     return () => {

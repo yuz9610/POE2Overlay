@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": "1.0",
   "id": "twister-huntress-leveling",
   "name": "[0.4] 旋風 女獵手/遊俠 升級",
   "gameVersion": "0.4 TLotD",
@@ -23,336 +23,403 @@
   "overview": "女獵手 / 遊俠劇情開荒：雙武器套裝長矛，Whirling Slash 叠层後 Twister 清圖；15 級起 Set1 副手權杖 + Malice。Ice-Tipped Arrows + Frost Nexus 轉冰冷凍結。",
   "stages": [
     {
-      "gear": [
-        {
-          "affixes": [
-            {
-              "generationType": "前綴",
-              "label": "物理點傷",
-              "modFamily": "PhysicalDamage"
-            },
-            {
-              "generationType": "前綴",
-              "label": "元素點傷",
-              "modFamily": "ElementalDamage"
-            },
-            {
-              "generationType": "後綴",
-              "label": "攻擊速度",
-              "modFamily": "LocalIncreasedAttackSpeed"
-            }
-          ],
-          "basePool": [
-            "硬木長矛",
-            "鐵木長矛",
-            "狩獵長矛",
-            "羽翅長矛",
-            "戰爭長矛",
-            "叉狀長矛"
-          ],
-          "category": "長矛",
-          "group": "單手武器",
-          "id": "main-spear",
-          "label": "長矛",
-          "slot": "weapon"
-        }
-      ],
       "id": "level-1-14",
       "label": "1-14 級 (Act 1)",
       "levelRange": [
         1,
         14
       ],
-      "mainSkills": [
+      "skillLinks": [
+        {
+          "gemRefs": [
+            "Whirling_Slash",
+            "Rage_I",
+            "Rapid_Attacks_I"
+          ],
+          "weaponSet": "set1"
+        },
+        {
+          "gemRefs": [
+            "Twister",
+            "Retreat_I"
+          ],
+          "weaponSet": "set2"
+        },
+        {
+          "gemRefs": [
+            "War_Banner",
+            "Prolonged_Duration_I"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Frost_Bomb"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Barrage",
+            "Rapid_Casting_I"
+          ],
+          "weaponSet": "set1"
+        },
+        {
+          "gemRefs": [
+            "Fangs_of_Frost"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Parry"
+          ]
+        }
+      ],
+      "mainSkillRefs": [
         "Twister",
         "Barrage"
       ],
-      "notes": [],
       "passives": [],
-      "skillLinks": [
-        {
-          "link": "Whirling Slash - Rage I - Rapid Attacks I",
-          "weaponSet": "set1"
-        },
-        {
-          "link": "Twister - Retreat I",
-          "weaponSet": "set2"
-        },
-        "War Banner - Prolonged Duration I",
-        "Frost Bomb",
-        {
-          "link": "Barrage - Rapid Casting I",
-          "weaponSet": "set1"
-        },
-        "Fangs of Frost",
-        "Parry"
-      ],
-      "transition": []
-    },
-    {
       "gear": [
         {
+          "id": "main-spear",
+          "slot": "weapon",
+          "baseRefs": [
+            "Spears|Hardwood_Spear",
+            "Spears|Ironhead_Spear",
+            "Spears|Hunting_Spear",
+            "Spears|Winged_Spear",
+            "Spears|War_Spear",
+            "Spears|Forked_Spear"
+          ],
           "affixes": [
             {
-              "generationType": "前綴",
-              "label": "物理點傷",
-              "modFamily": "PhysicalDamage"
+              "modFamily": "PhysicalDamage",
+              "generationType": "prefix"
             },
             {
-              "generationType": "前綴",
-              "label": "元素點傷",
-              "modFamily": "ElementalDamage"
+              "modFamily": "ElementalDamage",
+              "generationType": "prefix"
             },
             {
-              "generationType": "前綴",
-              "label": "物理傷害提高",
-              "modFamily": "LocalPhysicalDamagePercent"
-            },
-            {
-              "generationType": "後綴",
-              "label": "攻擊速度",
-              "modFamily": "LocalIncreasedAttackSpeed"
+              "modFamily": "LocalIncreasedAttackSpeed",
+              "generationType": "suffix"
             }
-          ],
-          "basePool": [
-            "硬木長矛",
-            "鐵木長矛",
-            "狩獵長矛",
-            "羽翅長矛",
-            "戰爭長矛",
-            "叉狀長矛",
-            "鉤刺長矛",
-            "闊刃長矛"
-          ],
-          "category": "長矛",
-          "group": "單手武器",
-          "id": "spear-set1",
-          "label": "長矛 S1",
-          "slot": "weapon",
-          "weaponSet": "set1"
-        },
-        {
-          "affixes": [
-            {
-              "generationType": "前綴",
-              "label": "物理點傷",
-              "modFamily": "PhysicalDamage"
-            },
-            {
-              "generationType": "前綴",
-              "label": "元素點傷",
-              "modFamily": "ElementalDamage"
-            },
-            {
-              "generationType": "前綴",
-              "label": "物理傷害提高",
-              "modFamily": "LocalPhysicalDamagePercent"
-            },
-            {
-              "generationType": "後綴",
-              "label": "投射物技能等級",
-              "modFamily": "GemLevelProjectile"
-            }
-          ],
-          "basePool": [
-            "硬木長矛",
-            "鐵木長矛",
-            "狩獵長矛",
-            "羽翅長矛",
-            "戰爭長矛",
-            "叉狀長矛",
-            "鉤刺長矛",
-            "闊刃長矛"
-          ],
-          "category": "長矛",
-          "group": "單手武器",
-          "id": "spear-set2",
-          "label": "長矛 S2",
-          "slot": "weapon",
-          "weaponSet": "set2"
+          ]
         }
-      ],
+      ]
+    },
+    {
       "id": "level-15-28",
       "label": "15-28 級 (Act 2)",
       "levelRange": [
         15,
         28
       ],
-      "mainSkills": [
-        "Twister",
-        "Ice-Tipped Arrows",
-        "Barrage",
-        "Herald of Ice",
-        "Freezing Mark"
-      ],
-      "notes": [],
-      "passives": [],
       "skillLinks": [
         {
-          "link": "Twister - Retreat I - Frost Nexus - Elemental Armament II",
+          "gemRefs": [
+            "Twister",
+            "Retreat_I",
+            "Frost_Nexus",
+            "Elemental_Armament_II"
+          ],
           "weaponSet": "set2"
         },
         {
-          "link": "Whirling Slash - Rage I - Rapid Attacks I",
+          "gemRefs": [
+            "Whirling_Slash",
+            "Rage_I",
+            "Rapid_Attacks_I"
+          ],
           "weaponSet": "set1"
         },
-        "Herald of Ice - Magnified Area I - Elemental Armament II",
-        "Freezing Mark - Prolonged Duration I",
-        "War Banner - Prolonged Duration I",
         {
-          "link": "Ice-Tipped Arrows - Elemental Armament II - Magnified Area I",
+          "gemRefs": [
+            "Herald_of_Ice",
+            "Magnified_Area_I",
+            "Elemental_Armament_II"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Freezing_Mark",
+            "Prolonged_Duration_I"
+          ]
+        },
+        {
+          "gemRefs": [
+            "War_Banner",
+            "Prolonged_Duration_I"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Ice-Tipped_Arrows",
+            "Elemental_Armament_II",
+            "Magnified_Area_I"
+          ],
           "weaponSet": "set2"
         },
         {
-          "link": "Barrage - Rapid Casting I",
+          "gemRefs": [
+            "Barrage",
+            "Rapid_Casting_I"
+          ],
           "weaponSet": "set1"
         },
         {
-          "link": "Malice",
+          "gemRefs": [
+            "Malice"
+          ],
           "weaponSet": "set1"
         }
       ],
-      "transition": []
-    },
-    {
+      "mainSkillRefs": [
+        "Twister",
+        "Ice-Tipped_Arrows",
+        "Barrage",
+        "Herald_of_Ice",
+        "Freezing_Mark"
+      ],
+      "passives": [],
       "gear": [
         {
+          "id": "spear-set1",
+          "slot": "weapon",
+          "baseRefs": [
+            "Spears|Hardwood_Spear",
+            "Spears|Ironhead_Spear",
+            "Spears|Hunting_Spear",
+            "Spears|Winged_Spear",
+            "Spears|War_Spear",
+            "Spears|Forked_Spear",
+            "Spears|Barbed_Spear",
+            "Spears|Broad_Spear"
+          ],
           "affixes": [
             {
-              "generationType": "前綴",
-              "label": "物理點傷",
-              "modFamily": "PhysicalDamage"
+              "modFamily": "PhysicalDamage",
+              "generationType": "prefix"
             },
             {
-              "generationType": "前綴",
-              "label": "元素點傷",
-              "modFamily": "ElementalDamage"
+              "modFamily": "ElementalDamage",
+              "generationType": "prefix"
             },
             {
-              "generationType": "前綴",
-              "label": "物理傷害提高",
-              "modFamily": "LocalPhysicalDamagePercent"
+              "modFamily": "LocalPhysicalDamagePercent",
+              "generationType": "prefix"
             },
             {
-              "generationType": "後綴",
-              "label": "攻擊速度",
-              "modFamily": "LocalIncreasedAttackSpeed"
+              "modFamily": "LocalIncreasedAttackSpeed",
+              "generationType": "suffix"
             }
           ],
-          "basePool": [
-            "硬木長矛",
-            "鐵木長矛",
-            "狩獵長矛",
-            "羽翅長矛",
-            "戰爭長矛",
-            "叉狀長矛",
-            "鉤刺長矛",
-            "闊刃長矛",
-            "十字刃長矛",
-            "追獵長矛",
-            "海玻璃長矛",
-            "劍刃長矛",
-            "突擊長矛"
-          ],
-          "category": "長矛",
-          "group": "單手武器",
-          "id": "spear-set1",
-          "label": "長矛 S1",
-          "slot": "weapon",
           "weaponSet": "set1"
         },
         {
+          "id": "spear-set2",
+          "slot": "weapon",
+          "baseRefs": [
+            "Spears|Hardwood_Spear",
+            "Spears|Ironhead_Spear",
+            "Spears|Hunting_Spear",
+            "Spears|Winged_Spear",
+            "Spears|War_Spear",
+            "Spears|Forked_Spear",
+            "Spears|Barbed_Spear",
+            "Spears|Broad_Spear"
+          ],
           "affixes": [
             {
-              "generationType": "前綴",
-              "label": "物理點傷",
-              "modFamily": "PhysicalDamage"
+              "modFamily": "PhysicalDamage",
+              "generationType": "prefix"
             },
             {
-              "generationType": "前綴",
-              "label": "元素點傷",
-              "modFamily": "ElementalDamage"
+              "modFamily": "ElementalDamage",
+              "generationType": "prefix"
             },
             {
-              "generationType": "前綴",
-              "label": "物理傷害提高",
-              "modFamily": "LocalPhysicalDamagePercent"
+              "modFamily": "LocalPhysicalDamagePercent",
+              "generationType": "prefix"
             },
             {
-              "generationType": "後綴",
-              "label": "投射物技能等級",
-              "modFamily": "GemLevelProjectile"
+              "modFamily": "GemLevelProjectile",
+              "generationType": "suffix"
             }
           ],
-          "basePool": [
-            "硬木長矛",
-            "鐵木長矛",
-            "狩獵長矛",
-            "羽翅長矛",
-            "戰爭長矛",
-            "叉狀長矛",
-            "鉤刺長矛",
-            "闊刃長矛",
-            "十字刃長矛",
-            "追獵長矛",
-            "海玻璃長矛",
-            "劍刃長矛",
-            "突擊長矛"
-          ],
-          "category": "長矛",
-          "group": "單手武器",
-          "id": "spear-set2",
-          "label": "長矛 S2",
-          "slot": "weapon",
           "weaponSet": "set2"
         }
-      ],
+      ]
+    },
+    {
       "id": "level-29-58",
       "label": "29-58+ 級 (Act 3+)",
       "levelRange": [
         29,
         58
       ],
-      "mainSkills": [
-        "Twister",
-        "Ice-Tipped Arrows",
-        "Barrage",
-        "Herald of Ice",
-        "Freezing Mark"
-      ],
-      "notes": [],
-      "passives": [],
       "skillLinks": [
         {
-          "link": "Twister - Retreat III - Frost Nexus - Elemental Armament II - Projectile Acceleration III",
+          "gemRefs": [
+            "Twister",
+            "Retreat_III",
+            "Frost_Nexus",
+            "Elemental_Armament_II",
+            "Projectile_Acceleration_III"
+          ],
           "weaponSet": "set2"
         },
         {
-          "link": "Whirling Slash - Rage III - Rapid Attacks III - Knockback",
+          "gemRefs": [
+            "Whirling_Slash",
+            "Rage_III",
+            "Rapid_Attacks_III",
+            "Knockback"
+          ],
           "weaponSet": "set1"
         },
-        "Herald of Ice - Magnified Area II - Elemental Armament II - Cold Attunement",
-        "Freezing Mark - Prolonged Duration II - Charged Mark",
-        "War Banner - Prolonged Duration II",
         {
-          "link": "Ice-Tipped Arrows - Elemental Armament II - Elemental Focus - Cooldown Recovery I",
+          "gemRefs": [
+            "Herald_of_Ice",
+            "Magnified_Area_II",
+            "Elemental_Armament_II",
+            "Cold_Attunement"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Freezing_Mark",
+            "Prolonged_Duration_II",
+            "Charged_Mark"
+          ]
+        },
+        {
+          "gemRefs": [
+            "War_Banner",
+            "Prolonged_Duration_II"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Ice-Tipped_Arrows",
+            "Elemental_Armament_II",
+            "Elemental_Focus",
+            "Cooldown_Recovery_I"
+          ],
           "weaponSet": "set2"
         },
         {
-          "link": "Barrage - Rapid Casting II",
+          "gemRefs": [
+            "Barrage",
+            "Rapid_Casting_II"
+          ],
           "weaponSet": "set1"
         },
         {
-          "link": "Thunderous Leap - Rapid Attacks III",
+          "gemRefs": [
+            "Thunderous_Leap",
+            "Rapid_Attacks_III"
+          ],
           "weaponSet": "set1"
         },
-        "Wind Dancer",
         {
-          "link": "Malice",
+          "gemRefs": [
+            "Wind_Dancer"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Malice"
+          ],
           "weaponSet": "set1"
         }
       ],
-      "transition": []
+      "mainSkillRefs": [
+        "Twister",
+        "Ice-Tipped_Arrows",
+        "Barrage",
+        "Herald_of_Ice",
+        "Freezing_Mark"
+      ],
+      "passives": [],
+      "gear": [
+        {
+          "id": "spear-set1",
+          "slot": "weapon",
+          "baseRefs": [
+            "Spears|Hardwood_Spear",
+            "Spears|Ironhead_Spear",
+            "Spears|Hunting_Spear",
+            "Spears|Winged_Spear",
+            "Spears|War_Spear",
+            "Spears|Forked_Spear",
+            "Spears|Barbed_Spear",
+            "Spears|Broad_Spear",
+            "Spears|Crossblade_Spear",
+            "Spears|Coursing_Spear",
+            "Spears|Seaglass_Spear",
+            "Spears|Sword_Spear",
+            "Spears|Striking_Spear"
+          ],
+          "affixes": [
+            {
+              "modFamily": "PhysicalDamage",
+              "generationType": "prefix"
+            },
+            {
+              "modFamily": "ElementalDamage",
+              "generationType": "prefix"
+            },
+            {
+              "modFamily": "LocalPhysicalDamagePercent",
+              "generationType": "prefix"
+            },
+            {
+              "modFamily": "LocalIncreasedAttackSpeed",
+              "generationType": "suffix"
+            }
+          ],
+          "weaponSet": "set1"
+        },
+        {
+          "id": "spear-set2",
+          "slot": "weapon",
+          "baseRefs": [
+            "Spears|Hardwood_Spear",
+            "Spears|Ironhead_Spear",
+            "Spears|Hunting_Spear",
+            "Spears|Winged_Spear",
+            "Spears|War_Spear",
+            "Spears|Forked_Spear",
+            "Spears|Barbed_Spear",
+            "Spears|Broad_Spear",
+            "Spears|Crossblade_Spear",
+            "Spears|Coursing_Spear",
+            "Spears|Seaglass_Spear",
+            "Spears|Sword_Spear",
+            "Spears|Striking_Spear"
+          ],
+          "affixes": [
+            {
+              "modFamily": "PhysicalDamage",
+              "generationType": "prefix"
+            },
+            {
+              "modFamily": "ElementalDamage",
+              "generationType": "prefix"
+            },
+            {
+              "modFamily": "LocalPhysicalDamagePercent",
+              "generationType": "prefix"
+            },
+            {
+              "modFamily": "GemLevelProjectile",
+              "generationType": "suffix"
+            }
+          ],
+          "weaponSet": "set2"
+        }
+      ]
     }
   ],
   "extraHints": []

@@ -62,15 +62,15 @@ export function StageSkillsPanel({
     updateStage({ ...stage, skillLinks });
   };
 
-  const updateMainSkills = (mainSkills: string[]) => {
-    updateStage({ ...stage, mainSkills });
+  const updateMainSkillRefs = (mainSkillRefs: string[]) => {
+    updateStage({ ...stage, mainSkillRefs });
   };
 
   const addSkillLink = () => {
     const nextIndex = stage.skillLinks.length;
     updateStage({
       ...stage,
-      skillLinks: [...stage.skillLinks, ""],
+      skillLinks: [...stage.skillLinks, { gemRefs: [] }],
     });
     setSelectedLinkIndex(nextIndex);
   };
@@ -136,8 +136,8 @@ export function StageSkillsPanel({
           <SkillLinkEditForm
             entry={selectedEntry}
             gemIndex={gemIndex}
-            mainSkills={stage.mainSkills ?? []}
-            onMainSkillsChange={updateMainSkills}
+            mainSkillRefs={stage.mainSkillRefs ?? []}
+            onMainSkillRefsChange={updateMainSkillRefs}
             onDraftChange={(entry) => updateSkillLink(selectedLinkIndex, entry)}
           />
           <div className="bd-skill-link-detail-actions">

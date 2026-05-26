@@ -90,10 +90,18 @@ import type { GemData } from "../utils/gemIndex";
 
 export interface EquipmentRecommendation {
   baseNames: string[];
+  /** Localized slot label derived from the first resolvable `baseRef` (e.g. `弓`). */
+  slotLabel: string | null;
+  /** Catalog group derived from the first resolvable `baseRef` (e.g. `雙手武器`). */
+  group: string | null;
+  /** Catalog category derived from the first resolvable `baseRef` (e.g. `弓`). */
+  category: string | null;
   affixes: {
     modFamily: string;
     tierLabel?: string | null;
   }[];
+  /** `baseRefs` slugs that could not be resolved against the catalog. */
+  missingBaseRefs: string[];
 }
 
 export interface WindowFrameState {

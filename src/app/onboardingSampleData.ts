@@ -134,10 +134,13 @@ export function withOnboardingExtraHint(
   if (!buildInfo) {
     return area;
   }
+  // Onboarding fallback: try matching against the localized area name field
+  // exposed by the demo build, or fall back to the canned hint copy. The
+  // area lookup is best-effort because Build JSON 1.0 stores stable area
+  // refs which the overlay resolves server-side before reaching here.
   const extra =
-    buildInfo.extraHints
-      ?.find((entry) => entry.name === area.area)
-      ?.hint?.trim() ?? t("onboarding.sampleExtraHintFallback");
+    buildInfo.extraHints?.find((entry) => entry.areaRef === area.area)?.hint?.trim() ??
+    t("onboarding.sampleExtraHintFallback");
   return {
     ...area,
     extraHint: extra || area.extraHint,

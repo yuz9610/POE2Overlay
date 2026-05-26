@@ -1,18 +1,16 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BuildGearPlan } from "../src/types";
-import type { GearAffixOption, GearSlotOption } from "../src/types";
+import type { GearSlotOption } from "../src/types";
 import { WEAPON_SET_OPTIONS } from "./characterOptions";
 import { EditModal } from "./components/EditModal";
 import { GearPlanEditForm } from "./GearPlanEditForm";
+import { affixOptionsForCategory, derivedGearMeta, type GearCatalogIndex } from "./gearCatalogUtils";
 
 interface GearPlanCardProps {
   plan: BuildGearPlan;
   slotOptions: GearSlotOption[];
-  categoryByName: Map<
-    string,
-    { category: string; group: string; baseNames: string[]; affixOptions: GearAffixOption[] }
-  >;
+  catalog: GearCatalogIndex;
   title: string;
   onChange: (plan: BuildGearPlan) => void;
   onRemove?: () => void;
@@ -38,7 +36,7 @@ function weaponSetDisplay(
 export function GearPlanCard({
   plan,
   slotOptions,
-  categoryByName,
+  catalog,
   title,
   onChange,
   onRemove,
@@ -54,6 +52,24 @@ export function GearPlanCard({
   }, [plan, editing]);
 
   const weaponSetLabel = weaponSetDisplay(plan, t);
+  const { category, missingRefs } = derivedGearMeta(catalog, plan);
+  const affixCatalog = affixOptionsForCategory(catalog.categoryByName, category);
+
+  const baseDisplay = plan.baseRefs
+    .map((slug) => {
+      const entry = catalog.baseBySlug.get(slug);
+      return entry ? entry.name : `${slug} ⚠`;
+    })
+    .join("，");
+
+  const affixDisplay = plan.affixes
+    .map((affix) => {
+      const label = affixCatalog.find(
+        (option) => option.modFamily === affix.modFamily,
+      )?.label;
+      return label ?? affix.modFamily;
+    })
+    .join("，");
 
   const confirmEdit = () => {
     onChange(draft);
@@ -84,19 +100,23 @@ export function GearPlanCard({
           </div>
         </div>
         <div className="bd-gear-plan-summary">
-          {plan.basePool.length > 0 && (
+          {plan.baseRefs.length > 0 && (
             <div className="bd-gear-plan-summary-row">
               <span className="bd-gear-plan-summary-label">{t("gear.cardSummaryBase")}</span>
-              <span className="bd-gear-plan-summary-value">
-                {plan.basePool.join("，")}
-              </span>
+              <span className="bd-gear-plan-summary-value">{baseDisplay}</span>
             </div>
           )}
           {plan.affixes.length > 0 && (
             <div className="bd-gear-plan-summary-row">
               <span className="bd-gear-plan-summary-label">{t("gear.cardSummaryAffixes")}</span>
+              <span className="bd-gear-plan-summary-value">{affixDisplay}</span>
+            </div>
+          )}
+          {missingRefs.length > 0 && (
+            <div className="bd-gear-plan-summary-row bd-gear-plan-summary-row--warning">
+              <span className="bd-gear-plan-summary-label">{t("gear.cardSummaryMissing", "未對應的 baseRef")}</span>
               <span className="bd-gear-plan-summary-value">
-                {plan.affixes.map((affix) => affix.label).join("，")}
+                {missingRefs.join("，")}
               </span>
             </div>
           )}
@@ -120,7 +140,7 @@ export function GearPlanCard({
           <GearPlanEditForm
             plan={draft}
             slotOptions={slotOptions}
-            categoryByName={categoryByName}
+            catalog={catalog}
             onChange={setDraft}
           />
         </EditModal>

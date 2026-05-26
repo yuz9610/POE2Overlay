@@ -8,7 +8,7 @@ mod migrate;
 
 pub use catalog_store::SqliteCatalogStore;
 pub use db::CatalogDb;
-pub use equipment_query::{best_modifier_tier, item_bases_for_pool, ItemBaseRow};
+pub use equipment_query::{best_modifier_tier, item_bases_for_slugs, ItemBaseRow};
 pub use import_catalog::{ensure_resource_imported, import_resource, import_resource_from_path};
 
 use std::path::PathBuf;
@@ -125,6 +125,7 @@ impl SqliteAreasCatalogLoader {
                             locale,
                             "",
                         )?,
+                        stable_id: town_id,
                     })
                 },
             )?;
@@ -146,6 +147,7 @@ impl SqliteAreasCatalogLoader {
                     hint: localized_area_value(conn, &area_id, "hint", locale, "")?,
                     rewards,
                     town_hint: localized_area_value(conn, &area_id, "town_hint", locale, "")?,
+                    stable_id: area_id,
                 });
             }
 

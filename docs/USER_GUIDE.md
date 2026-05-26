@@ -217,12 +217,12 @@ PoE2 Area Overlay 是一個 **疊在遊戲上的透明視窗**。它讀取遊戲
 | 視覺 | 含義 |
 |------|------|
 | 行首 **S1** / **S2** 小標 | 該連結綁定 **武器套裝 1 / 2**（雙套裝 BD） |
-| **底線／加粗** | 在 BD `mainSkills` 中、需 **優先升級** 的主動技能 |
+| **底線／加粗** | 在 BD `mainSkillRefs` 中、需 **優先升級** 的主動技能 |
 | **紫色整行** | 精魂保留技能（如 Herald of Ice） |
 | 輔助 **紅 / 綠 / 藍** | 該輔助主要要求的力 / 敏 / 智 |
 | 寶石名後 **(N)** | 該寶石在資料庫中的 **cut 等級** 參考，不是「你現在應升到的等級」 |
 
-升級優先順序以 BD 的 `mainSkills` 列表為準（越前越優先）；不在列表中的連結技能通常只需低級或功能用途。詳見 [BUILD_JSON.md](./BUILD_JSON.md#mainskills--已支援)。
+升級優先順序以 BD 的 `mainSkillRefs` 列表為準（越前越優先）；不在列表中的連結技能通常只需低級或功能用途。詳見 [BUILD_JSON.md](./BUILD_JSON.md#mainskillrefs--升級優先順序)。
 
 ---
 
@@ -256,7 +256,7 @@ PoE2 Area Overlay 是一個 **疊在遊戲上的透明視窗**。它讀取遊戲
 | **技能寶石 lvN × M** | 新主動技能 |
 | **精魂寶石 lvN × M** | 新精魂保留技能 |
 
-在 `mainSkills` 中的新主動技能，等級會按 **下一 stage 起始等級可裝的最高 gem 等級** 顯示；不在列表中的則顯示較低的初始／cut 等級。
+在 `mainSkillRefs` 中的新主動技能，等級會按 **下一 stage 起始等級可裝的最高 gem 等級** 顯示；不在列表中的則顯示較低的初始／cut 等級。
 
 ---
 
@@ -368,7 +368,7 @@ Client.txt 偵測到新角色會自動切 profile；也可在設定中手動切�
 | 項目 | 說明 |
 |------|------|
 | 啟動 | 開發時 `npm.cmd run tauri -- dev` 會同時開 Overlay 與 BD Manager；正式打包後在便攜包目錄執行 `poe2-bd-manager.exe` |
-| **Import** | 列表 **Import** 選取 `.json`。`draft-1` 會校驗後存入 Draft；`schemaVersion` `2`／`3` 暫不校驗，直接寫入 `data/build/`（Published）。失敗顯示錯誤（見 [CREATE_BUILD.md](./CREATE_BUILD.md)） |
+| **Import** | 列表 **Import** 選取 `.json`。`draft-1` 會校驗後存入 Draft；published 必須是 `"1.0"`（runtime 自 I030-09 起 1.0-only，舊 `schemaVersion` `2` 會被拒絕）。失敗顯示錯誤（見 [CREATE_BUILD.md](./CREATE_BUILD.md)） |
 | 列表 | 顯示名、檔名、職業／昇華、標籤、來源、語言／版本；Draft 與 published 可區分；**點選列**進入詳情 |
 | 詳情／編輯 | 結構化表單：語言下拉；職業／昇華多選；stages **分頁**（標籤／等級、**技能**連結主從編輯 + 階段屬性需求、**裝備**槽位主從編輯、天賦占位）；底材／詞綴彈窗多選；寶石搜尋／更換；`extraHints` 雙欄編輯 |
 | Catalog 輔助 | areas datalist 校驗；裝備／技能／詞綴來自 `catalog.db` |

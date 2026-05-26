@@ -18,10 +18,22 @@ export type CatalogLoadState<T> =
   | { status: "ready"; data: T }
   | { status: "error"; message: string };
 
+/**
+ * Indexed view of the area catalog for BD Manager.
+ *  - `byName` keyed by localized display name (legacy lookup path).
+ *  - `bySlug` keyed by `stableId` (poe2db page slug; Build JSON 1.0 areaRef).
+ *  - `summary` is the raw response so the UI can populate datalists.
+ */
+export interface AreasCatalogIndex {
+  byName: Map<string, AreaCatalogEntrySummary>;
+  bySlug: Map<string, AreaCatalogEntrySummary>;
+  summary: AreaCatalogEntrySummary[];
+}
+
 export function useAreasCatalog() {
-  const [state, setState] = useState<
-    CatalogLoadState<Map<string, AreaCatalogEntrySummary>>
-  >({ status: "loading" });
+  const [state, setState] = useState<CatalogLoadState<AreasCatalogIndex>>({
+    status: "loading",
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -30,10 +42,18 @@ export function useAreasCatalog() {
         if (cancelled) {
           return;
         }
-        const byName = new Map(
-          summary.areas.map((entry) => [entry.name, entry]),
-        );
-        setState({ status: "ready", data: byName });
+        const byName = new Map<string, AreaCatalogEntrySummary>();
+        const bySlug = new Map<string, AreaCatalogEntrySummary>();
+        for (const entry of summary.areas) {
+          byName.set(entry.name, entry);
+          if (entry.stableId) {
+            bySlug.set(entry.stableId, entry);
+          }
+        }
+        setState({
+          status: "ready",
+          data: { byName, bySlug, summary: summary.areas },
+        });
         appLog.debug("bd-ui-catalog", "areas.ready", { count: byName.size });
       })
       .catch((error: unknown) => {

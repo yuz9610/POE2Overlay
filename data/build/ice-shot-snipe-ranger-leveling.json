@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": "1.0",
   "id": "ice-shot-snipe-ranger-leveling",
   "name": "[0.4] 冰霜射擊/狙擊 遊俠/女獵手 升級",
   "gameVersion": "0.4 TLotD",
@@ -35,165 +35,154 @@
         "weaponSet2": 1
       },
       "skillLinks": [
-        "Lightning Arrow - Elemental Armament I - Rapid Attacks I",
-        "Lightning Rod - Concentrated Area - Elemental Armament I",
-        "Frost Bomb",
-        "Herald of Thunder - Concentrated Area",
-        "Barrage"
+        {
+          "gemRefs": [
+            "Lightning_Arrow",
+            "Elemental_Armament_I",
+            "Rapid_Attacks_I"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Lightning_Rod",
+            "Concentrated_Area",
+            "Elemental_Armament_I"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Frost_Bomb"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Herald_of_Thunder",
+            "Concentrated_Area"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Barrage"
+          ]
+        }
       ],
-      "mainSkills": [
-        "Lightning Arrow",
-        "Lightning Rod",
+      "mainSkillRefs": [
+        "Lightning_Arrow",
+        "Lightning_Rod",
         "Barrage"
       ],
       "passives": [],
-      "transition": [],
-      "notes": [],
       "gear": [
         {
           "id": "main-bow",
           "slot": "weapon",
-          "label": "弓",
-          "group": "雙手武器",
-          "category": "弓",
-          "basePool": [
-            "粗製弓",
-            "短弓",
-            "守護者之弓",
-            "反曲弓",
-            "教徒之弓",
-            "砲火弓"
+          "baseRefs": [
+            "Bows|Crude_Bow",
+            "Bows|Shortbow",
+            "Bows|Warden_Bow",
+            "Bows|Recurve_Bow",
+            "Bows|Cultist_Bow",
+            "Bows|Artillery_Bow"
           ],
           "affixes": [
             {
-              "label": "物理點傷",
               "modFamily": "PhysicalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "元素點傷",
               "modFamily": "ElementalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "物理傷害提高",
               "modFamily": "LocalPhysicalDamagePercent",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "投射物技能等級",
               "modFamily": "GemLevelProjectile",
-              "generationType": "後綴"
+              "generationType": "suffix"
             },
             {
-              "label": "攻擊速度",
               "modFamily": "LocalIncreasedAttackSpeed",
-              "generationType": "後綴"
+              "generationType": "suffix"
             }
           ]
         },
         {
           "id": "main-quiver",
           "slot": "quiver",
-          "label": "箭袋",
-          "group": "副手",
-          "category": "箭袋",
-          "basePool": [],
+          "baseRefs": [],
           "affixes": [
             {
-              "label": "投射物技能等級",
               "modFamily": "GemLevelProjectile",
-              "generationType": "後綴"
+              "generationType": "suffix"
             },
             {
-              "label": "攻擊速度",
               "modFamily": "IncreasedAttackSpeed",
-              "generationType": "後綴"
+              "generationType": "suffix"
             },
             {
-              "label": "物理點傷",
               "modFamily": "PhysicalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "元素點傷",
               "modFamily": "ElementalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "弓技能傷害提高",
               "modFamily": "DamageWithWeaponTypeSkill",
-              "generationType": "前綴"
+              "generationType": "prefix"
             }
           ]
         },
         {
           "id": "main-boots",
           "slot": "boots",
-          "label": "鞋子",
-          "group": "鞋子",
-          "category": "鞋子",
-          "basePool": [],
+          "baseRefs": [],
           "affixes": [
             {
-              "label": "移動速度",
               "modFamily": "MovementVelocity",
-              "generationType": "前綴"
+              "generationType": "prefix"
             }
           ]
         },
         {
           "id": "main-gloves",
           "slot": "gloves",
-          "label": "手套",
-          "group": "手套",
-          "category": "手套",
-          "basePool": [],
+          "baseRefs": [],
           "affixes": [
             {
-              "label": "物理點傷",
               "modFamily": "PhysicalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "元素點傷",
               "modFamily": "ElementalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             }
           ]
         },
         {
           "id": "main-ring",
           "slot": "ring",
-          "label": "戒指",
-          "group": "飾品",
-          "category": "戒指",
-          "basePool": [],
+          "baseRefs": [],
           "affixes": [
             {
-              "label": "物理點傷",
               "modFamily": "PhysicalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "元素點傷",
               "modFamily": "ElementalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             }
           ]
         },
         {
           "id": "main-amulet",
           "slot": "amulet",
-          "label": "項鍊",
-          "group": "飾品",
-          "category": "項鍊",
-          "basePool": [],
+          "baseRefs": [],
           "affixes": [
             {
-              "label": "投射物技能等級",
               "modFamily": "GemLevelProjectile",
-              "generationType": "後綴"
+              "generationType": "suffix"
             }
           ]
         }
@@ -207,28 +196,75 @@
         31
       ],
       "skillLinks": [
-        "Ice Shot - Elemental Armament II - Rapid Attacks II - Ice Bite II",
-        "Snipe - Elemental Armament II - Concentrated Area - Window of Opportunity I - Elemental Focus",
-        "Freezing Salvo - Concentrated Area - Ice Bite II - Freeze",
-        "Freezing Mark - Eternal Mark - Prolonged Duration II",
-        "Escape Shot - Rapid Attacks I",
-        "Herald of Ice - Elemental Armament II - Magnified Area II - Elemental Focus",
-        "Barrage - Rapid Casting I",
-        "Combat Frenzy"
+        {
+          "gemRefs": [
+            "Ice_Shot",
+            "Elemental_Armament_II",
+            "Rapid_Attacks_II",
+            "Ice_Bite_II"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Snipe",
+            "Elemental_Armament_II",
+            "Concentrated_Area",
+            "Window_of_Opportunity_I",
+            "Elemental_Focus"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Freezing_Salvo",
+            "Concentrated_Area",
+            "Ice_Bite_II",
+            "Freeze"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Freezing_Mark",
+            "Eternal_Mark",
+            "Prolonged_Duration_II"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Escape_Shot",
+            "Rapid_Attacks_I"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Herald_of_Ice",
+            "Elemental_Armament_II",
+            "Magnified_Area_II",
+            "Elemental_Focus"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Barrage",
+            "Rapid_Casting_I"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Combat_Frenzy"
+          ]
+        }
       ],
-      "mainSkills": [
-        "Ice Shot",
+      "mainSkillRefs": [
+        "Ice_Shot",
         "Snipe",
-        "Freezing Salvo",
-        "Freezing Mark",
-        "Escape Shot",
+        "Freezing_Salvo",
+        "Freezing_Mark",
+        "Escape_Shot",
         "Barrage",
-        "Herald of Ice",
-        "Combat Frenzy"
+        "Herald_of_Ice",
+        "Combat_Frenzy"
       ],
       "passives": [],
-      "transition": [],
-      "notes": [],
       "gearSameAsPrevious": true,
       "gear": []
     },
@@ -240,175 +276,201 @@
         58
       ],
       "skillLinks": [
-        "Ice Shot - Elemental Armament II - Rapid Attacks II - Ice Bite II - Gambleshot",
-        "Snipe - Elemental Armament III - Concentrated Area - Window of Opportunity I - Elemental Focus",
-        "Freezing Salvo - Concentrated Area - Ice Bite II - Freeze",
-        "Freezing Mark - Eternal Mark - Prolonged Duration II - Charged Mark",
-        "Escape Shot - Rapid Attacks I",
-        "Herald of Ice - Elemental Armament II - Magnified Area II - Elemental Focus",
-        "Barrage - Rapid Casting II",
-        "Combat Frenzy",
-        "Wind Dancer",
-        "Tornado Shot - Overabundance II - Prolonged Duration II - Durability"
+        {
+          "gemRefs": [
+            "Ice_Shot",
+            "Elemental_Armament_II",
+            "Rapid_Attacks_II",
+            "Ice_Bite_II",
+            "Gambleshot"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Snipe",
+            "Elemental_Armament_III",
+            "Concentrated_Area",
+            "Window_of_Opportunity_I",
+            "Elemental_Focus"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Freezing_Salvo",
+            "Concentrated_Area",
+            "Ice_Bite_II",
+            "Freeze"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Freezing_Mark",
+            "Eternal_Mark",
+            "Prolonged_Duration_II",
+            "Charged_Mark"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Escape_Shot",
+            "Rapid_Attacks_I"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Herald_of_Ice",
+            "Elemental_Armament_II",
+            "Magnified_Area_II",
+            "Elemental_Focus"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Barrage",
+            "Rapid_Casting_II"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Combat_Frenzy"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Wind_Dancer"
+          ]
+        },
+        {
+          "gemRefs": [
+            "Tornado_Shot",
+            "Overabundance_II",
+            "Prolonged_Duration_II",
+            "Durability"
+          ]
+        }
       ],
-      "mainSkills": [
-        "Ice Shot",
+      "mainSkillRefs": [
+        "Ice_Shot",
         "Snipe",
-        "Freezing Salvo",
-        "Freezing Mark",
-        "Escape Shot",
+        "Freezing_Salvo",
+        "Freezing_Mark",
+        "Escape_Shot",
         "Barrage",
-        "Herald of Ice",
-        "Combat Frenzy"
+        "Herald_of_Ice",
+        "Combat_Frenzy"
       ],
       "passives": [],
-      "transition": [],
-      "notes": [],
       "gear": [
         {
           "id": "main-bow",
           "slot": "weapon",
-          "label": "弓",
-          "group": "雙手武器",
-          "category": "弓",
-          "basePool": [
-            "粗製弓",
-            "短弓",
-            "守護者之弓",
-            "反曲弓",
-            "教徒之弓",
-            "砲火弓"
+          "baseRefs": [
+            "Bows|Crude_Bow",
+            "Bows|Shortbow",
+            "Bows|Warden_Bow",
+            "Bows|Recurve_Bow",
+            "Bows|Cultist_Bow",
+            "Bows|Artillery_Bow"
           ],
           "affixes": [
             {
-              "label": "物理點傷",
               "modFamily": "PhysicalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "元素點傷",
               "modFamily": "ElementalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "物理傷害提高",
               "modFamily": "LocalPhysicalDamagePercent",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "投射物技能等級",
               "modFamily": "GemLevelProjectile",
-              "generationType": "後綴"
+              "generationType": "suffix"
             },
             {
-              "label": "攻擊速度",
               "modFamily": "LocalIncreasedAttackSpeed",
-              "generationType": "後綴"
+              "generationType": "suffix"
             }
           ]
         },
         {
           "id": "main-quiver",
           "slot": "quiver",
-          "label": "箭袋",
-          "group": "副手",
-          "category": "箭袋",
-          "basePool": [],
+          "baseRefs": [],
           "affixes": [
             {
-              "label": "投射物技能等級",
               "modFamily": "GemLevelProjectile",
-              "generationType": "後綴"
+              "generationType": "suffix"
             },
             {
-              "label": "攻擊速度",
               "modFamily": "IncreasedAttackSpeed",
-              "generationType": "後綴"
+              "generationType": "suffix"
             },
             {
-              "label": "物理點傷",
               "modFamily": "PhysicalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "元素點傷",
               "modFamily": "ElementalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "弓技能傷害提高",
               "modFamily": "DamageWithWeaponTypeSkill",
-              "generationType": "前綴"
+              "generationType": "prefix"
             }
           ]
         },
         {
           "id": "main-boots",
           "slot": "boots",
-          "label": "鞋子",
-          "group": "鞋子",
-          "category": "鞋子",
-          "basePool": [],
+          "baseRefs": [],
           "affixes": [
             {
-              "label": "移動速度",
               "modFamily": "MovementVelocity",
-              "generationType": "前綴"
+              "generationType": "prefix"
             }
           ]
         },
         {
           "id": "main-gloves",
           "slot": "gloves",
-          "label": "手套",
-          "group": "手套",
-          "category": "手套",
-          "basePool": [],
+          "baseRefs": [],
           "affixes": [
             {
-              "label": "物理點傷",
               "modFamily": "PhysicalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "元素點傷",
               "modFamily": "ElementalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             }
           ]
         },
         {
           "id": "main-ring",
           "slot": "ring",
-          "label": "戒指",
-          "group": "飾品",
-          "category": "戒指",
-          "basePool": [],
+          "baseRefs": [],
           "affixes": [
             {
-              "label": "物理點傷",
               "modFamily": "PhysicalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "元素點傷",
               "modFamily": "ElementalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             }
           ]
         },
         {
           "id": "main-amulet",
           "slot": "amulet",
-          "label": "項鍊",
-          "group": "飾品",
-          "category": "項鍊",
-          "basePool": [],
+          "baseRefs": [],
           "affixes": [
             {
-              "label": "投射物技能等級",
               "modFamily": "GemLevelProjectile",
-              "generationType": "後綴"
+              "generationType": "suffix"
             }
           ]
         }
@@ -417,7 +479,7 @@
   ],
   "extraHints": [
     {
-      "name": "金司馬區",
+      "areaRef": "Kingsmarch",
       "hint": "test"
     }
   ]

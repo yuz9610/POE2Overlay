@@ -10,7 +10,7 @@
 | Task | I030-09 Build JSON 1.0 runtime + migration |
 | Parent item | I030 全鏈路多語言 |
 | Sprint | Sprint 8 |
-| Status | Planned |
+| Status | Done |
 | Dependencies | I030-07 |
 
 ## 需求
@@ -63,11 +63,26 @@ Non-goals：
 
 ## 決策記錄
 
-待 Step 4 execution plan 階段填入：
+Step 4 階段確認：
 
-- v2 → 1.0 採「讀檔時 lazy migrate（自動覆寫 JSON）」還是「BD Manager 顯式 Upgrade 按鈕（玩家點擊才寫）」？
-- Catalog lookup 失敗時策略：skip / warn / 保留原 v2 name 作 alias？
+- **runtime 不做 v2 → 1.0 lazy migrate**。Overlay 與 BD Manager 自此 **只接受 `schemaVersion: "1.0"`**；BD Manager 拒絕開啟任何 v2 檔並顯示錯誤訊息。
+- **內建檔由 agent 一次性離線 migrate**：兩份 leveling guide（`ice-shot-snipe-ranger-leveling.json`、`twister-huntress-leveling.json`）透過 catalog 抽出的 slug 表批次轉換；`onboarding-sample.json` 改寫為 1.0 最小範例。轉換完成後 git diff 留檔。
+- **catalog lookup 失敗策略**：fallback「顯示原始 ref」+「寫入 warn log」。具體：
+  - `gemRefs` / `mainSkillRefs` 查不到 → UI 直接以 `slugToFallbackLabel`（slug 底線轉空白）顯示並標 `build-card__skill-missing` class；`appLog.warn`。
+  - `baseRefs` 查不到 → BD Manager 在 GearPlanCard 顯示「未對應的 baseRef」摘要列；Overlay 裝備卡片改用首個能解析到的 base 名稱當標題，未能解析時顯示原始 ref。
+  - `extraHints[].areaRef` 查不到 → 整條 hint 丟棄，`logs/overlay.log` `target=overlay-rust-hints` 寫入 `warn` 行。
+- **`item_slug` 採 `category|item_slug` 複合鍵**：與 `catalog.db` `item_bases` 表完全一致（如 `Bows|Crude_Bow`），確保跨槽位唯一性。`BUILD_JSON.md` 隨之更新範例與註記。
+- **`AreasCatalogSummary` 增加 `stableId`**：BD Manager 編輯時仍以本地化區域名互動，但 picker 透過 `bySlug.get(stable_id)` 反查並把 `areaRef` slug 寫回 JSON；未對應的輸入直接寫回 raw 字串並標 `notInCatalog` 警告。
 
 ## 成果
 
-待 Step 4 / Step 5 回填。
+- Rust：`build_data.rs` `SUPPORTED_BUILD_SCHEMA_VERSION = "1.0"`；`BuildInfo.extra_hints[].area_ref` 取代 `name`；`build_draft.rs` 只認 `"draft-1"` 與 `"1.0"` 兩種 schemaVersion（其他一律 `Unsupported`）。
+- Rust：`area_hints.rs` 新增 `area_ref_index_from_book`，`apply_build_override` 透過 stable id → 本地化區域名解析 `extraHints`，無法解析時 warn。
+- Rust：`storage/catalog/sqlite/equipment_query.rs` 將 `item_bases_for_pool` 改為 `item_bases_for_slugs`，搭配 `ItemBaseRow.{item_slug, group_name, category}`；`item_mod_data.rs` `EquipmentRecommendation` 補上 `slot_label` / `group` / `category` / `missing_base_refs`，並由 `tier_label` 正規化 `prefix` / `suffix`。
+- TS：`types.ts` 統一 1.0 schema；`schemaVersion: "1.0"` 為唯一支援版本；`GearCategoryCatalog.bases[]` 帶 `itemSlug` / `requirementLevel`；`AreaCatalogEntrySummary.stableId` 新增。
+- TS：`utils/buildSchema.ts` 刪掉 `migrateBuildInfo`，改 `ensureSupportedBuild` 嚴格擋 `schemaVersion`；`useOverlayData` / `App.tsx` / BD `useBuildEditor` 全部換用新 API，遇到非 1.0 寫 `appLog.warn`。
+- TS：`gemIndex` / `buildSkillLinks` / `buildTransition` 改以 slug 為主鍵；UI（`BuildSkillLinksList`、`BuildEquipmentCard`、BD `SkillLinkCard` / `GearPlanCard` / `BuildDetailForms`）統一改吃 `gemRefs` / `baseRefs` / `mainSkillRefs` / `areaRef`，並提供 missing fallback 與 BD 「未對應的 baseRef」摘要列。
+- 資料：`data/build/ice-shot-snipe-ranger-leveling.json`、`twister-huntress-leveling.json` 已由 agent 透過 catalog 自動 migrate 至 1.0；`data/build/onboarding-sample.json` 改寫為 1.0 最小範例。
+- 文檔：`docs/BUILD_JSON.md` 支援狀態總表將 1.0 改為「已支援」並標 Legacy v2 為「runtime 不再支援」；`docs/CREATE_BUILD.md` Draft/Published 表精簡為 Draft / 1.0；`docs/ARCHITECTURE.md` BD Manager / `useOverlayData` 段落改寫為 1.0-only。
+- i18n：BD Manager 新增 `gear.cardSummaryMissing`（zh-TW / zh-CN / en）。
+- 驗證：`npm.cmd run build`、`cargo clippy --no-deps --all-targets -- -D warnings`、`cargo test --no-fail-fast`、`npm.cmd run check:encoding` 全綠（cargo test 9 個全過，含 `build_data::tests::build_info_*_one_zero` 兩個 1.0 round-trip）。

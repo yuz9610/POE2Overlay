@@ -57,7 +57,7 @@ import type {
   ProfilesState,
   WatcherStatus,
 } from "../types";
-import { migrateBuildInfo } from "../utils/buildSchema";
+import { ensureSupportedBuild } from "../utils/buildSchema";
 import { appLog } from "../shared/appLog";
 
 export { clampOpacity } from "./overlayState";
@@ -125,8 +125,12 @@ export function useOverlayData() {
     }
     try {
       const loaded = await loadBuildInfo(effectiveBuildFile);
-      setBuildInfo(loaded ? migrateBuildInfo(loaded) : null);
-    } catch {
+      setBuildInfo(loaded ? ensureSupportedBuild(loaded) : null);
+    } catch (error) {
+      appLog.warn("build-i030-09", "load.unsupportedSchema", {
+        file: effectiveBuildFile,
+        error: error instanceof Error ? error.message : String(error),
+      });
       setBuildInfo(null);
     }
   }, []);
@@ -283,8 +287,12 @@ export function useOverlayData() {
             loadBuildInfo(profileBuildContext.effectiveBuildFile),
             reloadAreaHints(profileBuildContext.effectiveBuildFile),
           ]);
-          setBuildInfo(loaded ? migrateBuildInfo(loaded) : null);
-        } catch {
+          setBuildInfo(loaded ? ensureSupportedBuild(loaded) : null);
+        } catch (error) {
+          appLog.warn("build-i030-09", "load.unsupportedSchema", {
+            file: profileBuildContext.effectiveBuildFile,
+            error: error instanceof Error ? error.message : String(error),
+          });
           setBuildInfo(null);
         }
       })();

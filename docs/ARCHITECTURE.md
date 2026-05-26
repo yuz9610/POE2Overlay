@@ -88,7 +88,7 @@ npm.cmd run tauri -- build
 ### BD Manager 界面（IA 摘要）
 
 1. **列表**（I002-03 / I002-05）：`src-bd-manager/useBuildList.ts` + `BuildListView.tsx` 顯示 `data/build/*.json` 縮略（name、檔名、職業、tags、來源、語言／版本）；單檔載入失敗仍列出行並標記錯誤；空目錄顯示 `noBuildsInData`；訂閱 `build-files-changed` 自動重新整理。`buildStateLabels.ts` 對齊 I002-01 taxonomy 文案。
-2. **詳情／編輯**（I002-04 / I002-05）：點列表進入 `BuildDetailView.tsx`；`useBuildEditor.ts` 載入／儲存（`migrateBuildInfo` / `prepareBuildForSave`）；載入失敗專用面板；儲存失敗保留 draft 並可重試；外部改檔時 `diskUpdated` 提示（有未存編輯 warn + 重新載入／保留；無未存則自動同步）。結構化表單編輯核心欄位（`name`、`overview`、`character`、`tags`、`source`、`stages` 內 `skillLinks`／`gear`、`extraHints`）；`id`／`gameVersion` 唯讀；`save_build_info` 寫回 JSON（pretty-print、UTF-8 無 BOM、LF、`schemaVersion: 2`）。Catalog 聯動：`load_areas_catalog_summary`、`load_gear_catalog`、`load_gem_data`；stages 以 **分頁** 編輯，每 stage 含技能連結與裝備計畫（可「與上一階段相同」）。
+2. **詳情／編輯**（I002-04 / I002-05）：點列表進入 `BuildDetailView.tsx`；`useBuildEditor.ts` 載入／儲存（`ensureSupportedBuild` / `prepareBuildForSave`）；載入失敗專用面板；儲存失敗保留 draft 並可重試；外部改檔時 `diskUpdated` 提示（有未存編輯 warn + 重新載入／保留；無未存則自動同步）。結構化表單編輯核心欄位（`name`、`overview`、`character`、`tags`、`source`、`stages` 內 `skillLinks`／`mainSkillRefs`／`gear`、`extraHints`（`areaRef`））；`id`／`gameVersion` 唯讀；`save_build_info` 寫回 JSON（pretty-print、UTF-8 無 BOM、LF、`schemaVersion: "1.0"`（I030-09 起 runtime 1.0-only））。Catalog 聯動：`load_areas_catalog_summary`、`load_gear_catalog`、`load_gem_data`；stages 以 **分頁** 編輯，每 stage 含技能連結與裝備計畫（可「與上一階段相同」）。
 
 ---
 
@@ -161,7 +161,7 @@ POE2Overlay/
 | Runtime default | 未設定時 default `zh-TW`；I030 v1 暫不自動採用 OS locale |
 | `Client.txt` identity | `Client.txt` area name 是 lookup alias；catalog 需支援 `zh-CN` / `zh-TW` / `en` aliases 對應 stable area id |
 | Overlay 寫入 | 正常模式只讀；dev mode area card edit 是 area catalog 寫入例外 |
-| Build JSON | 只有來自 catalog 的資料透過 catalog reference 做多語顯示；`schemaVersion "1.0"` 為新基線（`gemRefs`、`baseRefs`、`areaRef`）；v2 為 Legacy；schema 見 [BUILD_JSON.md](./BUILD_JSON.md) |
+| Build JSON | 只有來自 catalog 的資料透過 catalog reference 做多語顯示；`schemaVersion "1.0"` 為 runtime 唯一支援版本（`gemRefs`、`baseRefs`、`areaRef`、`mainSkillRefs`）；v2 自 I030-09 起 runtime 不再讀取；schema 見 [BUILD_JSON.md](./BUILD_JSON.md) |
 
 Task ownership：
 
@@ -198,7 +198,7 @@ Task ownership：
 
 | 位置 | 內容 |
 |------|------|
-| `useOverlayData` | settings、area、build、character、profiles、reminder 配置、watcher 狀態、`watcherStartError`、session 區域／角色事件、`watcherStatusView`、`clientTxtHealth`；**唯一** `collection-tasks-changed` 訂閱；`load_build_info` 後 **`migrateBuildInfo`**（v1→v2、含 legacy 根 `gear`） |
+| `useOverlayData` | settings、area、build、character、profiles、reminder 配置、watcher 狀態、`watcherStartError`、session 區域／角色事件、`watcherStatusView`、`clientTxtHealth`；**唯一** `collection-tasks-changed` 訂閱；`load_build_info` 後 **`ensureSupportedBuild`**（1.0-only；拒絕 `schemaVersion != "1.0"`，錯誤寫入 `appLog.warn`） |
 | `watcherStatusView.ts` | 依 I001 taxonomy 推導內部 watcher view model；`deriveClientTxtHealth` 提供玩家可見紅／黃／綠 health 文案；監聽中若超過 60s 無**任何新 tailed 日誌行**則降為黃燈（`CLIENT_TXT_LOG_STALE_MS`，由 `client-txt-activity` 更新） |
 | `App.tsx` walkthrough | 無 `settings.json`（`settingsFileMissing`）或設定頁 **重新查看功能引導**（`walkthroughReplay`）時進入 13 步旁注；完成寫入 `settings.json`。頂欄 **×** → `quit_application` 退出進程；**─** → 浮球 compact |
 | `App.tsx` compact toast | `isCompact` 時消費 `lastArea`；`buildCompactAreaToast` 組裝 hint、extraHint、`displayableRewards`；依 settings 與 `showWhenNoHint` 決定是否顯示；**`overlayWindowLayout/`** 量測 toast 並展開視窗（`compact-hint`）；`floatingHintLayout.ts` 四角 placement；**Alt+Ctrl 拖曳**移動視窗／浮球、**Alt+點擊**還原浮球；完整 overlay 展開時抑制 toast |

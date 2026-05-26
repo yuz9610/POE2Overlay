@@ -9,18 +9,17 @@ import {
 import { EditableMultiSelectField } from "./components/EditableMultiSelectField";
 import {
   affixOptionsForCategory,
-  baseNameOptionsForCategory,
+  baseEntriesForCategory,
+  derivedGearMeta,
   findSlotOption,
   slotLabelOptions,
+  type GearCatalogIndex,
 } from "./gearCatalogUtils";
 
 interface GearPlanEditFormProps {
   plan: BuildGearPlan;
   slotOptions: GearSlotOption[];
-  categoryByName: Map<
-    string,
-    { category: string; group: string; baseNames: string[]; affixOptions: GearAffixOption[] }
-  >;
+  catalog: GearCatalogIndex;
   onChange: (plan: BuildGearPlan) => void;
 }
 
@@ -51,64 +50,62 @@ function isWeaponLikeSlot(slot: string): boolean {
 export function GearPlanEditForm({
   plan,
   slotOptions,
-  categoryByName,
+  catalog,
   onChange,
 }: GearPlanEditFormProps) {
   const { t } = useTranslation();
   const labelOptions = slotLabelOptions(slotOptions, plan.slot);
-  const affixOptions = affixOptionsForCategory(categoryByName, plan.category);
-  const baseOptions = baseNameOptionsForCategory(categoryByName, plan.category);
+  const { label, category } = derivedGearMeta(catalog, plan);
+  const affixOptions = affixOptionsForCategory(catalog.categoryByName, category);
+  const baseOptions = baseEntriesForCategory(catalog.categoryByName, category);
 
   const applySlot = (slot: string) => {
     const nextLabels = slotLabelOptions(slotOptions, slot);
     const nextOption =
-      nextLabels.find((option) => option.label === plan.label) ?? nextLabels[0];
+      nextLabels.find((option) => option.label === label) ?? nextLabels[0];
     if (!nextOption) {
-      onChange({ ...plan, slot });
+      onChange({ ...plan, slot, baseRefs: [], affixes: [] });
       return;
     }
+    const allowedSlugs = new Set(
+      baseEntriesForCategory(catalog.categoryByName, nextOption.category).map(
+        (entry) => entry.itemSlug,
+      ),
+    );
     onChange({
       ...plan,
       slot: nextOption.slot,
-      label: nextOption.label,
-      group: nextOption.group,
-      category: nextOption.category,
-      basePool: plan.basePool.filter((name) =>
-        baseNameOptionsForCategory(categoryByName, nextOption.category).includes(
-          name,
-        ),
-      ),
+      baseRefs: plan.baseRefs.filter((slug) => allowedSlugs.has(slug)),
       affixes: [],
     });
   };
 
-  const applyLabel = (label: string) => {
-    const option = findSlotOption(slotOptions, plan.slot, label);
+  const applyLabel = (newLabel: string) => {
+    const option = findSlotOption(slotOptions, plan.slot, newLabel);
     if (!option) {
-      onChange({ ...plan, label });
+      onChange({ ...plan, baseRefs: [], affixes: [] });
       return;
     }
+    const allowedSlugs = new Set(
+      baseEntriesForCategory(catalog.categoryByName, option.category).map(
+        (entry) => entry.itemSlug,
+      ),
+    );
     onChange({
       ...plan,
       slot: option.slot,
-      label: option.label,
-      group: option.group,
-      category: option.category,
-      basePool: plan.basePool.filter((name) =>
-        baseNameOptionsForCategory(categoryByName, option.category).includes(
-          name,
-        ),
-      ),
+      baseRefs: plan.baseRefs.filter((slug) => allowedSlugs.has(slug)),
       affixes: [],
     });
   };
 
   const setAffixesFromLabels = (labels: string[]) => {
     const affixes: BuildGearAffix[] = labels
-      .map((label) => affixOptions.find((entry) => entry.label === label))
+      .map((entryLabel) =>
+        affixOptions.find((entry) => entry.label === entryLabel),
+      )
       .filter((entry): entry is GearAffixOption => !!entry)
       .map((option) => ({
-        label: option.label,
         modFamily: option.modFamily,
         generationType: option.generationType,
       }));
@@ -131,11 +128,11 @@ export function GearPlanEditForm({
         <label className="bd-field">
           <span>{t("gear.fieldLabel")}</span>
           <select
-            value={plan.label}
+            value={label}
             onChange={(event) => applyLabel(event.target.value)}
           >
             {labelOptions.length === 0 ? (
-              <option value={plan.label}>{plan.label || t("gear.labelOptionFallback")}</option>
+              <option value={label}>{label || t("gear.labelOptionFallback")}</option>
             ) : (
               labelOptions.map((option) => (
                 <option key={`${option.slot}-${option.label}`} value={option.label}>
@@ -173,9 +170,12 @@ export function GearPlanEditForm({
         {baseOptions.length > 0 && (
           <EditableMultiSelectField
             label={t("gear.fieldBaseLabel")}
-            selected={plan.basePool}
-            options={baseOptions.map((name) => ({ value: name, label: name }))}
-            onChange={(basePool) => onChange({ ...plan, basePool })}
+            selected={plan.baseRefs}
+            options={baseOptions.map((entry) => ({
+              value: entry.itemSlug,
+              label: entry.name,
+            }))}
+            onChange={(baseRefs) => onChange({ ...plan, baseRefs })}
             placeholder={t("gear.fieldBasePlaceholder")}
             emptyLabel={t("gear.fieldBaseEmpty")}
             modalTitle={t("gear.fieldBaseModalTitle")}
@@ -184,17 +184,26 @@ export function GearPlanEditForm({
         )}
         <EditableMultiSelectField
           label={t("gear.fieldAffixLabel")}
-          selected={plan.affixes.map((affix) => affix.label)}
+          selected={plan.affixes.map((affix) => affix.modFamily)}
           options={affixOptions.map((option) => ({
-            value: option.label,
+            value: option.modFamily,
             label: option.label,
           }))}
-          onChange={setAffixesFromLabels}
+          onChange={(values) => {
+            const labels = values
+              .map(
+                (value) =>
+                  affixOptions.find((option) => option.modFamily === value)
+                    ?.label,
+              )
+              .filter((value): value is string => !!value);
+            setAffixesFromLabels(labels);
+          }}
           placeholder={t("gear.fieldAffixPlaceholder")}
           emptyLabel={t("gear.fieldAffixEmpty")}
           modalTitle={t("gear.fieldAffixModalTitle")}
           emptyMessage={
-            plan.category
+            category
               ? t("gear.fieldAffixEmptyMessageWithCategory")
               : t("gear.fieldAffixEmptyMessageNoCategory")
           }

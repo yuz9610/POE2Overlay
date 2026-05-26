@@ -6,7 +6,7 @@ import type { WeaponSetChoice } from "./characterOptions";
 import { WEAPON_SET_OPTIONS } from "./characterOptions";
 import {
   FIRST_LINK_GEM_KINDS,
-  gemDisplayForEnglishName,
+  gemDisplayForSlug,
   isValidFirstLinkGem,
 } from "./gemPickerOptions";
 import { GemSearchPicker } from "./components/GemSearchPicker";
@@ -15,7 +15,7 @@ import {
   entryFromParts,
   MAX_SKILL_LINK_GEMS,
   partsFromEntry,
-  toggleMainSkill,
+  toggleMainSkillRef,
   weaponSetFromEntry,
   weaponSetLabel,
 } from "./skillLinkUtils";
@@ -24,16 +24,16 @@ import { EditModal } from "./components/EditModal";
 interface SkillLinkEditFormProps {
   entry: BuildSkillLinkEntry;
   gemIndex: GemIndex | null;
-  mainSkills: string[];
-  onMainSkillsChange: (mainSkills: string[]) => void;
+  mainSkillRefs: string[];
+  onMainSkillRefsChange: (mainSkillRefs: string[]) => void;
   onDraftChange: (entry: BuildSkillLinkEntry) => void;
 }
 
 export function SkillLinkEditForm({
   entry,
   gemIndex,
-  mainSkills,
-  onMainSkillsChange,
+  mainSkillRefs,
+  onMainSkillRefsChange,
   onDraftChange,
 }: SkillLinkEditFormProps) {
   const { t } = useTranslation();
@@ -54,30 +54,30 @@ export function SkillLinkEditForm({
     );
   };
 
-  const addGem = (englishName: string) => {
-    if (!englishName || parts.length >= MAX_SKILL_LINK_GEMS) {
+  const addGem = (slug: string) => {
+    if (!slug || parts.length >= MAX_SKILL_LINK_GEMS) {
       return;
     }
-    if (parts.length === 0 && !isValidFirstLinkGem(gemIndex, englishName)) {
+    if (parts.length === 0 && !isValidFirstLinkGem(gemIndex, slug)) {
       return;
     }
-    updateParts([...parts, englishName]);
+    updateParts([...parts, slug]);
     setPickingGem(false);
   };
 
-  const replaceGem = (partIndex: number, englishName: string) => {
-    if (!englishName) {
+  const replaceGem = (partIndex: number, slug: string) => {
+    if (!slug) {
       return;
     }
-    if (partIndex === 0 && !isValidFirstLinkGem(gemIndex, englishName)) {
+    if (partIndex === 0 && !isValidFirstLinkGem(gemIndex, slug)) {
       return;
     }
     const previous = parts[partIndex];
     const nextParts = [...parts];
-    nextParts[partIndex] = englishName;
+    nextParts[partIndex] = slug;
     updateParts(nextParts);
-    if (partIndex === 0 && previous && previous !== englishName) {
-      onMainSkillsChange(toggleMainSkill(mainSkills, previous, false));
+    if (partIndex === 0 && previous && previous !== slug) {
+      onMainSkillRefsChange(toggleMainSkillRef(mainSkillRefs, previous, false));
     }
     setReplaceIndex(null);
   };
@@ -87,7 +87,7 @@ export function SkillLinkEditForm({
     const nextParts = parts.filter((_, gemIndex) => gemIndex !== partIndex);
     updateParts(nextParts);
     if (partIndex === 0 && removed) {
-      onMainSkillsChange(toggleMainSkill(mainSkills, removed, false));
+      onMainSkillRefsChange(toggleMainSkillRef(mainSkillRefs, removed, false));
     }
   };
 
@@ -98,10 +98,10 @@ export function SkillLinkEditForm({
           <label className="bd-upgrade-check" title={t("skills.upgradeCheckTitle")}>
             <input
               type="checkbox"
-              checked={mainSkills.includes(activeSkill)}
+              checked={mainSkillRefs.includes(activeSkill)}
               onChange={(event) =>
-                onMainSkillsChange(
-                  toggleMainSkill(mainSkills, activeSkill, event.target.checked),
+                onMainSkillRefsChange(
+                  toggleMainSkillRef(mainSkillRefs, activeSkill, event.target.checked),
                 )
               }
             />
@@ -165,7 +165,7 @@ export function SkillLinkEditForm({
                 title={`${part}${t("skills.replacePromptTitle")}`}
                 onClick={() => setReplaceIndex(partIndex)}
               >
-                {gemDisplayForEnglishName(gemIndex, part)}
+                {gemDisplayForSlug(gemIndex, part)}
                 <span className="bd-gem-chip-sub">{part}</span>
               </button>
               <button
@@ -216,9 +216,9 @@ export function SkillLinkEditForm({
           <GemSearchPicker
             gemIndex={gemIndex}
             allowedKinds={replaceIndex === 0 ? firstLinkKinds : undefined}
-            initialEnglishName={parts[replaceIndex]}
-            selectedEnglishName={parts[replaceIndex]}
-            onSelect={(englishName) => replaceGem(replaceIndex, englishName)}
+            initialSlug={parts[replaceIndex]}
+            selectedSlug={parts[replaceIndex]}
+            onSelect={(slug) => replaceGem(replaceIndex, slug)}
             onCancel={() => setReplaceIndex(null)}
           />
         </EditModal>
@@ -233,33 +233,33 @@ export function SkillLinkEditForm({
 interface SkillLinkCardProps {
   entry: BuildSkillLinkEntry;
   gemIndex: GemIndex | null;
-  mainSkills: string[];
+  mainSkillRefs: string[];
   index: number;
   onChange: (entry: BuildSkillLinkEntry) => void;
-  onMainSkillsChange: (mainSkills: string[]) => void;
+  onMainSkillRefsChange: (mainSkillRefs: string[]) => void;
   onRemove: () => void;
 }
 
 export function SkillLinkCard({
   entry,
   gemIndex,
-  mainSkills,
+  mainSkillRefs,
   index,
   onChange,
-  onMainSkillsChange,
+  onMainSkillRefsChange,
   onRemove,
 }: SkillLinkCardProps) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [draftEntry, setDraftEntry] = useState(entry);
-  const [draftMainSkills, setDraftMainSkills] = useState(mainSkills);
+  const [draftMainSkillRefs, setDraftMainSkillRefs] = useState(mainSkillRefs);
 
   useEffect(() => {
     if (!editing) {
       setDraftEntry(entry);
-      setDraftMainSkills(mainSkills);
+      setDraftMainSkillRefs(mainSkillRefs);
     }
-  }, [entry, mainSkills, editing]);
+  }, [entry, mainSkillRefs, editing]);
 
   const parts = partsFromEntry(entry);
   const weaponSet = weaponSetFromEntry(entry);
@@ -267,13 +267,13 @@ export function SkillLinkCard({
 
   const openEdit = () => {
     setDraftEntry(entry);
-    setDraftMainSkills(mainSkills);
+    setDraftMainSkillRefs(mainSkillRefs);
     setEditing(true);
   };
 
   const confirmEdit = () => {
     onChange(draftEntry);
-    onMainSkillsChange(draftMainSkills);
+    onMainSkillRefsChange(draftMainSkillRefs);
     setEditing(false);
   };
 
@@ -305,7 +305,7 @@ export function SkillLinkCard({
                       : "bd-gem-chip bd-gem-chip--readonly"
                   }
                 >
-                  {gemDisplayForEnglishName(gemIndex, part)}
+                  {gemDisplayForSlug(gemIndex, part)}
                   <span className="bd-gem-chip-sub">{part}</span>
                 </span>
               </div>
@@ -316,7 +316,7 @@ export function SkillLinkCard({
           <div className="bd-skill-link-meta-row bd-skill-link-meta-row--browse">
             {activeSkill && (
               <span className="bd-skill-link-meta-item">
-                {mainSkills.includes(activeSkill)
+                {mainSkillRefs.includes(activeSkill)
                   ? t("skills.cardUpgradeYes")
                   : t("skills.cardUpgradeNo")}
               </span>
@@ -341,8 +341,8 @@ export function SkillLinkCard({
           <SkillLinkEditForm
             entry={draftEntry}
             gemIndex={gemIndex}
-            mainSkills={draftMainSkills}
-            onMainSkillsChange={setDraftMainSkills}
+            mainSkillRefs={draftMainSkillRefs}
+            onMainSkillRefsChange={setDraftMainSkillRefs}
             onDraftChange={setDraftEntry}
           />
         </EditModal>

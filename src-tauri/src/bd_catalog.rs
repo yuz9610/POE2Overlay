@@ -15,6 +15,8 @@ pub struct AreasCatalogSummary {
 #[serde(rename_all = "camelCase")]
 pub struct AreaCatalogEntrySummary {
     pub name: String,
+    /// Stable area id (poe2db page slug). Used by Build JSON 1.0 `areaRef`.
+    pub stable_id: String,
     pub section: String,
     pub section_order: usize,
     pub order: usize,
@@ -61,8 +63,19 @@ pub struct GearSlotOption {
 pub struct GearCategoryCatalog {
     pub category: String,
     pub group: String,
-    pub base_names: Vec<String>,
+    pub bases: Vec<GearBaseEntry>,
     pub affix_options: Vec<GearAffixOption>,
+}
+
+#[derive(Debug, Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct GearBaseEntry {
+    /// Catalog `item_slug`, e.g. `Bows|Crude_Bow`.
+    pub item_slug: String,
+    /// Localized display name for the current catalog locale.
+    pub name: String,
+    /// Requirement level (0 if not provided).
+    pub requirement_level: i64,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -161,8 +174,8 @@ fn slot_options_from_bases(bases: &[Value]) -> Vec<GearSlotOption> {
     options
 }
 
-fn bases_by_category(bases: &[Value]) -> HashMap<String, Vec<(String, i64)>> {
-    let mut map: HashMap<String, Vec<(String, i64)>> = HashMap::new();
+fn bases_by_category(bases: &[Value]) -> HashMap<String, Vec<GearBaseEntry>> {
+    let mut map: HashMap<String, Vec<GearBaseEntry>> = HashMap::new();
     for entry in bases {
         let category = entry
             .get("category")
@@ -172,7 +185,11 @@ fn bases_by_category(bases: &[Value]) -> HashMap<String, Vec<(String, i64)>> {
             .get("name")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        if category.is_empty() || name.is_empty() {
+        let item_slug = entry
+            .get("item_slug")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if category.is_empty() || name.is_empty() || item_slug.is_empty() {
             continue;
         }
         let level = entry
@@ -181,10 +198,18 @@ fn bases_by_category(bases: &[Value]) -> HashMap<String, Vec<(String, i64)>> {
             .unwrap_or(0);
         map.entry(category.to_string())
             .or_default()
-            .push((name.to_string(), level));
+            .push(GearBaseEntry {
+                item_slug: item_slug.to_string(),
+                name: name.to_string(),
+                requirement_level: level,
+            });
     }
-    for names in map.values_mut() {
-        names.sort_by(|left, right| left.1.cmp(&right.1).then(left.0.cmp(&right.0)));
+    for entries in map.values_mut() {
+        entries.sort_by(|left, right| {
+            left.requirement_level
+                .cmp(&right.requirement_level)
+                .then(left.name.cmp(&right.name))
+        });
     }
     map
 }
@@ -243,6 +268,7 @@ pub fn load_areas_catalog_summary() -> Result<AreasCatalogSummary, String> {
     for (section_order, section) in catalog.book.sections.iter().enumerate() {
         areas.push(AreaCatalogEntrySummary {
             name: section.town.name.clone(),
+            stable_id: section.town.stable_id.clone(),
             section: section.name.clone(),
             section_order,
             order: 0,
@@ -254,6 +280,7 @@ pub fn load_areas_catalog_summary() -> Result<AreasCatalogSummary, String> {
         for (map_index, map) in section.maps.iter().enumerate() {
             areas.push(AreaCatalogEntrySummary {
                 name: map.name.clone(),
+                stable_id: map.stable_id.clone(),
                 section: section.name.clone(),
                 section_order,
                 order: map_index + 1,
@@ -380,15 +407,12 @@ pub fn load_gear_catalog() -> Result<GearCatalogSummary, String> {
         if !seen_categories.insert(option.category.clone()) {
             continue;
         }
-        let base_names = base_map
-            .get(&option.category)
-            .map(|rows| rows.iter().map(|(name, _)| name.clone()).collect())
-            .unwrap_or_default();
+        let bases = base_map.get(&option.category).cloned().unwrap_or_default();
         let affix_options = affix_map.get(&option.category).cloned().unwrap_or_default();
         categories.push(GearCategoryCatalog {
             category: option.category.clone(),
             group: option.group.clone(),
-            base_names,
+            bases,
             affix_options,
         });
     }

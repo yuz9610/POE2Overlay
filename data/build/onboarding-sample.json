@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": "1.0",
   "id": "onboarding-sample",
   "name": "示範 BD（引導用）",
   "gameVersion": "0.4",
@@ -29,52 +29,50 @@
       },
       "skillLinks": [
         {
-          "link": "Ice Shot - Elemental Armament I",
+          "gemRefs": [
+            "Ice_Shot",
+            "Elemental_Armament_I"
+          ],
           "weaponSet": "set1"
         },
-        "Herald of Thunder"
+        {
+          "gemRefs": [
+            "Herald_of_Thunder"
+          ]
+        }
       ],
-      "mainSkills": [
-        "Ice Shot"
+      "mainSkillRefs": [
+        "Ice_Shot"
       ],
       "passives": [],
       "gear": [
         {
           "id": "demo-bow",
           "slot": "weapon",
-          "label": "弓",
-          "group": "雙手武器",
-          "category": "弓",
-          "basePool": [
-            "粗製弓",
-            "短弓",
-            "反曲弓"
+          "baseRefs": [
+            "Bows|Crude_Bow",
+            "Bows|Shortbow",
+            "Bows|Recurve_Bow"
           ],
           "affixes": [
             {
-              "label": "物理點傷",
               "modFamily": "PhysicalDamage",
-              "generationType": "前綴"
+              "generationType": "prefix"
             },
             {
-              "label": "攻擊速度",
               "modFamily": "LocalIncreasedAttackSpeed",
-              "generationType": "後綴"
+              "generationType": "suffix"
             }
           ]
         },
         {
           "id": "demo-quiver",
           "slot": "quiver",
-          "label": "箭袋",
-          "group": "副手",
-          "category": "箭袋",
-          "basePool": [],
+          "baseRefs": [],
           "affixes": [
             {
-              "label": "投射物技能等級",
               "modFamily": "GemLevelProjectile",
-              "generationType": "後綴"
+              "generationType": "suffix"
             }
           ]
         }
@@ -83,7 +81,7 @@
   ],
   "extraHints": [
     {
-      "name": "皆伐",
+      "areaRef": "Clearfell",
       "hint": "示範：BD 可為此區域提供額外提示。"
     }
   ]

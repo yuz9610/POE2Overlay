@@ -6,7 +6,8 @@ import {
   saveBuildInfo,
 } from "../src/api/tauri";
 import type { BuildInfo } from "../src/types";
-import { migrateBuildInfo, prepareBuildForSave } from "../src/utils/buildSchema";
+import { SUPPORTED_BUILD_SCHEMA_VERSION } from "../src/types";
+import { ensureSupportedBuild, prepareBuildForSave } from "../src/utils/buildSchema";
 import { appLog } from "../src/shared/appLog";
 
 const SELF_SAVE_SUPPRESS_MS = 800;
@@ -35,18 +36,22 @@ export interface BuildEditorState {
 }
 
 function normalizeBuildInfo(info: BuildInfo): BuildInfo {
-  const migrated = migrateBuildInfo(info);
+  // BD Manager handles Build JSON 1.0 only. Older schemas are rejected so the
+  // editor never silently round-trips legacy fields. Existing v2 builds were
+  // migrated offline in I030-09; user must migrate manually before editing.
+  const ensured = ensureSupportedBuild(info);
   return {
-    ...migrated,
-    id: migrated.id ?? "",
-    gameVersion: migrated.gameVersion ?? "",
-    language: migrated.language ?? "zh-TW",
-    tags: migrated.tags ?? [],
-    overview: migrated.overview ?? "",
-    stages: migrated.stages ?? [],
-    extraHints: migrated.extraHints ?? [],
-    character: migrated.character ?? { classes: [], ascendancies: [] },
-    source: migrated.source ?? {
+    ...ensured,
+    schemaVersion: SUPPORTED_BUILD_SCHEMA_VERSION,
+    id: ensured.id ?? "",
+    gameVersion: ensured.gameVersion ?? "",
+    language: ensured.language ?? "zh-TW",
+    tags: ensured.tags ?? [],
+    overview: ensured.overview ?? "",
+    stages: ensured.stages ?? [],
+    extraHints: ensured.extraHints ?? [],
+    character: ensured.character ?? { classes: [], ascendancies: [] },
+    source: ensured.source ?? {
       site: "",
       author: "",
       url: "",

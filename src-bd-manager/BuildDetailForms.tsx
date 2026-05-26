@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
-  AreaCatalogEntrySummary,
   BuildExtraHint,
   BuildInfo,
   BuildStage,
   GearCatalogSummary,
 } from "../src/types";
+import type { AreasCatalogIndex } from "./useBdCatalog";
 import type { GemIndex } from "../src/utils/gemIndex";
 import {
   BUILD_ASCENDANCY_OPTIONS,
@@ -299,13 +299,13 @@ export function BuildStagesSection({
 
 interface BuildExtraHintsSectionProps {
   draft: BuildInfo;
-  areasByName: Map<string, AreaCatalogEntrySummary> | null;
+  areasIndex: AreasCatalogIndex | null;
   onChange: (draft: BuildInfo) => void;
 }
 
 export function BuildExtraHintsSection({
   draft,
-  areasByName,
+  areasIndex,
   onChange,
 }: BuildExtraHintsSectionProps) {
   const { t } = useTranslation();
@@ -319,7 +319,7 @@ export function BuildExtraHintsSection({
   const addHint = () => {
     onChange({
       ...draft,
-      extraHints: [...draft.extraHints, { name: "", hint: "" }],
+      extraHints: [...draft.extraHints, { areaRef: "", hint: "" }],
     });
   };
 
@@ -329,6 +329,18 @@ export function BuildExtraHintsSection({
       extraHints: draft.extraHints.filter((_, hintIndex) => hintIndex !== index),
     });
   };
+
+  /**
+   * BD Manager edits extraHints by **localized area name** for ergonomic UX
+   * but persists the `areaRef` (poe2db page slug) to JSON. When the user
+   * picks a name from the datalist we resolve the slug via `areasIndex`;
+   * unmatched names trigger a warning and the slug stays empty so the user
+   * can correct it before saving.
+   */
+  const slugToDisplay = (slug: string) =>
+    areasIndex?.bySlug.get(slug)?.name ?? slug;
+  const displayToSlug = (name: string) =>
+    areasIndex?.byName.get(name.trim())?.stableId ?? "";
 
   return (
     <section className="bd-detail-section">
@@ -341,7 +353,9 @@ export function BuildExtraHintsSection({
         </div>
       )}
       {draft.extraHints.map((hint, index) => {
-        const inCatalog = areasByName?.has(hint.name.trim()) ?? true;
+        const displayName = slugToDisplay(hint.areaRef);
+        const inCatalog =
+          hint.areaRef.trim().length === 0 || !!areasIndex?.bySlug.has(hint.areaRef);
         return (
           <div key={`extra-hint-${index}`} className="bd-extra-hints-row">
             <div className="bd-extra-hint-name">
@@ -350,12 +364,16 @@ export function BuildExtraHintsSection({
                 className="bd-extra-hint-input"
                 list="bd-area-name-list"
                 placeholder={t("extraHints.inputAreaPlaceholder")}
-                value={hint.name}
+                value={displayName}
                 onChange={(event) =>
-                  updateHint(index, { ...hint, name: event.target.value })
+                  updateHint(index, {
+                    ...hint,
+                    areaRef:
+                      displayToSlug(event.target.value) || event.target.value,
+                  })
                 }
               />
-              {!inCatalog && hint.name.trim() && (
+              {!inCatalog && (
                 <span className="bd-field-warning">
                   {t("extraHints.notInCatalog")}
                 </span>

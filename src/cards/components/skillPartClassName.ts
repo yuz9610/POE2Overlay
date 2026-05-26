@@ -1,6 +1,7 @@
 export function skillPartClassName(part: {
   emphasize?: boolean;
   supportAttribute?: string;
+  missing?: boolean;
 }) {
   return (
     [
@@ -9,6 +10,7 @@ export function skillPartClassName(part: {
       part.supportAttribute
         ? `build-card__support-skill--${part.supportAttribute}`
         : undefined,
+      part.missing ? "build-card__skill-missing" : undefined,
     ]
       .filter(Boolean)
       .join(" ") || undefined

@@ -28,7 +28,7 @@ export default function BuildDetailView({
   const gearCatalog = useGearCatalog();
   const gemCatalog = useGemCatalog();
 
-  const areasByName =
+  const areasIndex =
     areasCatalog.status === "ready" ? areasCatalog.data : null;
   const gearCatalogData =
     gearCatalog.status === "ready" ? gearCatalog.data : null;
@@ -170,8 +170,8 @@ export default function BuildDetailView({
       {canEdit && editor.draft && (
         <>
           <datalist id="bd-area-name-list">
-            {areasByName
-              ? [...areasByName.keys()]
+            {areasIndex
+              ? [...areasIndex.byName.keys()]
                   .sort((left, right) => left.localeCompare(right))
                   .map((name) => <option key={name} value={name} />)
               : null}
@@ -186,7 +186,7 @@ export default function BuildDetailView({
             />
             <BuildExtraHintsSection
               draft={editor.draft}
-              areasByName={areasByName}
+              areasIndex={areasIndex}
               onChange={editor.setDraft}
             />
           </div>

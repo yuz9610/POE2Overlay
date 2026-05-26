@@ -8,54 +8,64 @@ use crate::storage::error::StorageError;
 
 #[derive(Debug, Clone)]
 pub struct ItemBaseRow {
+    pub item_slug: String,
     pub name: String,
+    pub group_name: String,
+    pub category: String,
     pub requirement_level: i64,
 }
 
-pub fn item_bases_for_pool(
+/// Resolve 1.0 `baseRefs` (catalog `item_slug` values) into rows containing
+/// display name, group, category and requirement level. Order follows the
+/// input `slugs` vector.
+pub fn item_bases_for_slugs(
     db: &CatalogDb,
-    group: &str,
-    category: &str,
-    pool_names: &[String],
+    slugs: &[String],
 ) -> Result<Vec<ItemBaseRow>, StorageError> {
     ensure_resource_imported(db, CatalogResource::ItemBases)?;
-    if pool_names.is_empty() {
+    if slugs.is_empty() {
         return Ok(Vec::new());
     }
 
     let conn = db.connection()?;
-    let placeholders = pool_names
-        .iter()
-        .map(|_| "?")
-        .collect::<Vec<_>>()
-        .join(", ");
+    let placeholders = slugs.iter().map(|_| "?").collect::<Vec<_>>().join(", ");
     let sql = format!(
-        "SELECT name, category, attribute_category, requirement_level
+        "SELECT item_slug, name, group_name, category, requirement_level
          FROM item_bases
-         WHERE group_name = ?1 AND name IN ({placeholders})"
+         WHERE item_slug IN ({placeholders})"
     );
 
     let mut stmt = conn.prepare(&sql)?;
-    let mut params_vec: Vec<Box<dyn rusqlite::ToSql>> = vec![Box::new(group.to_string())];
-    for name in pool_names {
-        params_vec.push(Box::new(name.clone()));
+    let mut params_vec: Vec<Box<dyn rusqlite::ToSql>> = Vec::with_capacity(slugs.len());
+    for slug in slugs {
+        params_vec.push(Box::new(slug.clone()));
     }
     let params_refs: Vec<&dyn rusqlite::ToSql> = params_vec.iter().map(|p| p.as_ref()).collect();
 
-    let mut rows = Vec::new();
+    let mut by_slug: std::collections::HashMap<String, ItemBaseRow> =
+        std::collections::HashMap::new();
     let mut query = stmt.query(params_refs.as_slice())?;
     while let Some(row) = query.next()? {
-        let name: String = row.get(0)?;
-        let record_category: String = row.get(1)?;
-        let attribute_category: String = row.get(2)?;
-        let requirement_level: i64 = row.get(3)?;
-        if matches_category(&record_category, category)
-            || (!attribute_category.is_empty() && matches_category(&attribute_category, category))
-        {
-            rows.push(ItemBaseRow {
+        let item_slug: String = row.get(0)?;
+        let name: String = row.get(1)?;
+        let group_name: String = row.get(2)?;
+        let category: String = row.get(3)?;
+        let requirement_level: i64 = row.get(4)?;
+        by_slug.insert(
+            item_slug.clone(),
+            ItemBaseRow {
+                item_slug,
                 name,
+                group_name,
+                category,
                 requirement_level,
-            });
+            },
+        );
+    }
+    let mut rows = Vec::new();
+    for slug in slugs {
+        if let Some(row) = by_slug.remove(slug) {
+            rows.push(row);
         }
     }
     Ok(rows)

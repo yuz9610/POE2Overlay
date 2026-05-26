@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { GemIndex } from "../../src/utils/gemIndex";
 import {
   buildGemPickerOptions,
-  gemDisplayForEnglishName,
+  gemDisplayForSlug,
   gemKindLabel,
   groupedGemOptions,
   type GemPickerKind,
@@ -12,11 +12,11 @@ import {
 
 interface GemSearchPickerProps {
   gemIndex: GemIndex | null;
-  onSelect: (englishName: string) => void;
+  onSelect: (slug: string) => void;
   onCancel: () => void;
   allowedKinds?: readonly GemPickerKind[];
-  initialEnglishName?: string;
-  selectedEnglishName?: string;
+  initialSlug?: string;
+  selectedSlug?: string;
 }
 
 function matchesQuery(
@@ -29,7 +29,7 @@ function matchesQuery(
     return true;
   }
   return (
-    option.englishName.toLowerCase().includes(normalized) ||
+    option.slug.toLowerCase().includes(normalized) ||
     option.displayName.toLowerCase().includes(normalized) ||
     kindLabelLookup(option.kind).toLowerCase().includes(normalized)
   );
@@ -37,12 +37,12 @@ function matchesQuery(
 
 function initialFilter(
   gemIndex: GemIndex | null,
-  initialEnglishName: string | undefined,
+  initialSlug: string | undefined,
 ): string {
-  if (!initialEnglishName) {
+  if (!initialSlug) {
     return "";
   }
-  return gemDisplayForEnglishName(gemIndex, initialEnglishName);
+  return gemDisplayForSlug(gemIndex, initialSlug);
 }
 
 export function GemSearchPicker({
@@ -50,17 +50,17 @@ export function GemSearchPicker({
   onSelect,
   onCancel,
   allowedKinds,
-  initialEnglishName,
-  selectedEnglishName,
+  initialSlug,
+  selectedSlug,
 }: GemSearchPickerProps) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState(() =>
-    initialFilter(gemIndex, initialEnglishName),
+    initialFilter(gemIndex, initialSlug),
   );
 
   useEffect(() => {
-    setFilter(initialFilter(gemIndex, initialEnglishName));
-  }, [gemIndex, initialEnglishName]);
+    setFilter(initialFilter(gemIndex, initialSlug));
+  }, [gemIndex, initialSlug]);
 
   const options = useMemo(() => {
     const all = gemIndex ? buildGemPickerOptions(gemIndex) : [];
@@ -106,21 +106,21 @@ export function GemSearchPicker({
               <p className="bd-gem-search-group-title">{group.label}</p>
               <ul className="bd-gem-search-group-list">
                 {group.items.map((option) => (
-                  <li key={option.englishName}>
+                  <li key={option.slug}>
                     <button
                       type="button"
                       className={
-                        option.englishName === selectedEnglishName
+                        option.slug === selectedSlug
                           ? "bd-gem-search-option bd-gem-search-option--selected"
                           : "bd-gem-search-option"
                       }
-                      onClick={() => onSelect(option.englishName)}
+                      onClick={() => onSelect(option.slug)}
                     >
                       <span className="bd-gem-search-option-name">
                         {option.displayName}
                       </span>
                       <span className="bd-gem-search-option-sub">
-                        {option.englishName}
+                        {option.slug}
                       </span>
                     </button>
                   </li>

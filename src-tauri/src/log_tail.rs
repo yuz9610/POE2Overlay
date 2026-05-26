@@ -151,14 +151,14 @@ mod tests {
     #[test]
     fn tail_new_lines_resets_after_truncate() {
         let mut file = NamedTempFile::new().unwrap();
-        write!(file, "old content\n").unwrap();
+        writeln!(file, "old content").unwrap();
         file.flush().unwrap();
 
         let mut position = std::fs::metadata(file.path()).unwrap().len();
         let mut buffer = String::new();
 
         file.as_file_mut().set_len(0).unwrap();
-        write!(file, "fresh\n").unwrap();
+        writeln!(file, "fresh").unwrap();
         file.flush().unwrap();
 
         let lines = tail_new_lines(file.path(), &mut position, &mut buffer).unwrap();

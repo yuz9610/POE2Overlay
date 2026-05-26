@@ -5,7 +5,9 @@ use std::time::SystemTime;
 
 use crate::build_data::BuildExtraHint;
 use crate::paths;
-use crate::storage::{areas_catalog_modified, read_areas_catalog, AreaBook, AreaMapReward};
+use crate::storage::{
+    areas_catalog_modified, read_areas_catalog, AreaBook, AreaMapReward,
+};
 use crate::sync_util::{rw_read, rw_write};
 use serde::Deserialize;
 use serde::Serialize;
@@ -340,6 +342,7 @@ fn load_hints(build_file: &str) -> Result<LoadedHints, Box<dyn std::error::Error
     let areas = read_areas_catalog()?;
     let parsed = areas.book;
     let catalog = catalog_from_areas_book(&parsed);
+    let area_ref_index = area_ref_index_from_book(&parsed);
     let mut maps = HashMap::new();
     let mut towns = HashMap::new();
     let mut extra_hints = HashMap::new();
@@ -381,7 +384,13 @@ fn load_hints(build_file: &str) -> Result<LoadedHints, Box<dyn std::error::Error
             .ok_or_else(|| format!("build json not found: {build_file}"))?;
         let raw = fs::read_to_string(path)?;
         let overrides: BuildOverride = serde_json::from_str(&raw)?;
-        apply_build_override(&mut maps, &mut towns, &mut extra_hints, overrides);
+        apply_build_override(
+            &mut maps,
+            &mut towns,
+            &mut extra_hints,
+            overrides,
+            &area_ref_index,
+        );
     }
 
     Ok(LoadedHints {
@@ -395,6 +404,24 @@ fn load_hints(build_file: &str) -> Result<LoadedHints, Box<dyn std::error::Error
             build_modified: build_file_modified(&normalized_build_file),
         },
     })
+}
+
+/// Map stable area id (poe2db slug) → localized display name from the area
+/// catalog. Used by `apply_build_override` to resolve Build JSON 1.0
+/// `extraHints[].areaRef` entries.
+fn area_ref_index_from_book(book: &AreaBook) -> HashMap<String, String> {
+    let mut index = HashMap::new();
+    for section in &book.sections {
+        if !section.town.stable_id.is_empty() && !section.town.name.is_empty() {
+            index.insert(section.town.stable_id.clone(), section.town.name.clone());
+        }
+        for entry in &section.maps {
+            if !entry.stable_id.is_empty() && !entry.name.is_empty() {
+                index.insert(entry.stable_id.clone(), entry.name.clone());
+            }
+        }
+    }
+    index
 }
 
 fn build_file_modified(build_file: &str) -> Option<SystemTime> {
@@ -446,6 +473,7 @@ fn apply_build_override(
     towns: &mut HashMap<String, TownInfo>,
     extra_hints: &mut HashMap<String, String>,
     overrides: BuildOverride,
+    area_ref_index: &HashMap<String, String>,
 ) {
     for section in overrides.sections {
         let town_name = section.town.as_ref().map(|town| town.name.clone());
@@ -503,10 +531,21 @@ fn apply_build_override(
     }
 
     for entry in overrides.extra_hints {
-        let name = entry.name.trim();
+        let area_ref = entry.area_ref.trim();
         let hint = entry.hint.trim();
-        if !name.is_empty() && !hint.is_empty() {
-            extra_hints.insert(name.to_string(), hint.to_string());
+        if area_ref.is_empty() || hint.is_empty() {
+            continue;
+        }
+        match area_ref_index.get(area_ref) {
+            Some(display_name) if !display_name.is_empty() => {
+                extra_hints.insert(display_name.clone(), hint.to_string());
+            }
+            _ => {
+                log::warn!(
+                    target: "overlay-rust-hints",
+                    "extraHints areaRef not found in catalog: {area_ref:?} (build hint dropped)"
+                );
+            }
         }
     }
 }

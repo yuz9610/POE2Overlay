@@ -1,8 +1,8 @@
 import type { BuildStage } from "../types";
 import type { GemReminderConfig } from "../reminders/types";
 import type { GemIndex, SpiritReservationTotals, SupportAttributeTotals } from "./gemIndex";
-import { formatGemLabel, isMainSkillName, parseSkillLinkParts } from "./gemIndex";
-import { skillLinkText } from "./buildSkillLinks";
+import { formatGemLabel, isMainSkillRef, slugToFallbackLabel } from "./gemIndex";
+import { skillLinkGemRefs } from "./buildSkillLinks";
 import {
   formatSpiritReservationDelta,
   formatSpiritReservationSuffix,
@@ -81,21 +81,19 @@ function hasSpiritReservationTotals(spirit: SpiritReservationTotals) {
   return spirit.reservationSpirit > 0 || spirit.extraReservationSpirit > 0;
 }
 
-function collectSupportNames(links: BuildStage["skillLinks"]) {
-  const names = new Set<string>();
+function collectSupportSlugs(links: BuildStage["skillLinks"]) {
+  const slugs = new Set<string>();
   for (const entry of links) {
-    for (const part of parseSkillLinkParts(skillLinkText(entry)).slice(1)) {
-      names.add(part);
+    for (const slug of skillLinkGemRefs(entry).slice(1)) {
+      slugs.add(slug);
     }
   }
-  return names;
+  return slugs;
 }
 
-function collectMainNames(links: BuildStage["skillLinks"]) {
+function collectMainSlugs(links: BuildStage["skillLinks"]) {
   return new Set(
-    links
-      .map((entry) => parseSkillLinkParts(skillLinkText(entry))[0])
-      .filter(Boolean),
+    links.map((entry) => skillLinkGemRefs(entry)[0]).filter(Boolean) as string[],
   );
 }
 
@@ -115,15 +113,15 @@ function addCounted(
 }
 
 function displayLevelForNewMain(
-  mainName: string,
+  mainSlug: string,
   toStage: BuildStage,
   gemIndex: GemIndex,
   maxSkillLevel: number,
 ): number {
-  if (isMainSkillName(mainName, toStage.mainSkills)) {
+  if (isMainSkillRef(mainSlug, toStage.mainSkillRefs)) {
     return maxSkillLevel;
   }
-  return gemIndex.getCutLevel(mainName) ?? 1;
+  return gemIndex.getCutLevel(mainSlug) ?? 1;
 }
 
 function bucketToLines(
@@ -150,8 +148,8 @@ export function computeBuildTransition(
   const [toMinLevel] = toStage.levelRange;
   const maxSkillLevel = maxSkillGemLevelAtCharacterLevel(toMinLevel, gemReminders);
 
-  const fromSupports = collectSupportNames(fromStage.skillLinks);
-  const fromMains = collectMainNames(fromStage.skillLinks);
+  const fromSupports = collectSupportSlugs(fromStage.skillLinks);
+  const fromMains = collectMainSlugs(fromStage.skillLinks);
 
   const supportBucket = new Map<
     number,
@@ -167,22 +165,21 @@ export function computeBuildTransition(
   >();
 
   for (const entry of toStage.skillLinks) {
-    const link = skillLinkText(entry);
-    const parts = parseSkillLinkParts(link);
-    const mainName = parts[0];
-    if (!mainName) {
+    const refs = skillLinkGemRefs(entry);
+    const mainSlug = refs[0];
+    if (!mainSlug) {
       continue;
     }
 
-    if (!fromMains.has(mainName)) {
-      const gem = gemIndex.lookupByEnglishName(mainName);
-      const isSpirit = gemIndex.isSpiritSkillLink(link);
-      const displayName = gem?.name ?? mainName;
-      const level = displayLevelForNewMain(mainName, toStage, gemIndex, maxSkillLevel);
+    if (!fromMains.has(mainSlug)) {
+      const gem = gemIndex.lookupBySlug(mainSlug);
+      const isSpirit = gemIndex.isSpiritSkillLink(refs);
+      const displayName = gem?.name ?? slugToFallbackLabel(mainSlug);
+      const level = displayLevelForNewMain(mainSlug, toStage, gemIndex, maxSkillLevel);
       const label = formatGemLabel(displayName, level);
-      const emphasize = isMainSkillName(mainName, toStage.mainSkills);
+      const emphasize = isMainSkillRef(mainSlug, toStage.mainSkillRefs);
       const bucket = isSpirit ? spiritBucket : skillBucket;
-      addCounted(bucket, level, mainName, {
+      addCounted(bucket, level, mainSlug, {
         label,
         count: 1,
         emphasize,
@@ -190,13 +187,13 @@ export function computeBuildTransition(
       });
     }
 
-    for (const supportName of parts.slice(1)) {
-      if (fromSupports.has(supportName)) {
+    for (const supportSlug of refs.slice(1)) {
+      if (fromSupports.has(supportSlug)) {
         continue;
       }
-      const gem = gemIndex.lookupByEnglishName(supportName);
+      const gem = gemIndex.lookupBySlug(supportSlug);
       const level = gem?.cut_level ?? 1;
-      const label = formatGemLabel(gem?.name ?? supportName, level);
+      const label = formatGemLabel(gem?.name ?? slugToFallbackLabel(supportSlug), level);
       let supportAttribute: TransitionGemPart["supportAttribute"];
       if (gem) {
         const strength = gem.support_required_strength ?? 0;
@@ -210,7 +207,7 @@ export function computeBuildTransition(
           supportAttribute = "intelligence";
         }
       }
-      addCounted(supportBucket, level, supportName, {
+      addCounted(supportBucket, level, supportSlug, {
         label,
         count: 1,
         supportAttribute,

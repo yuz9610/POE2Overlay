@@ -211,6 +211,7 @@ export default {
     cardSummaryBase: "底材",
     cardSummaryAffixes: "词缀",
     cardSummarySet: "套装",
+    cardSummaryMissing: "未对应的 baseRef",
     fieldSlot: "槽位",
     fieldLabel: "标签",
     fieldWeaponSet: "武器套装",

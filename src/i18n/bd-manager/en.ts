@@ -216,6 +216,7 @@ export default {
     cardSummaryBase: "Base",
     cardSummaryAffixes: "Affixes",
     cardSummarySet: "Set",
+    cardSummaryMissing: "Unresolved baseRef",
     fieldSlot: "Slot",
     fieldLabel: "Label",
     fieldWeaponSet: "Weapon set",

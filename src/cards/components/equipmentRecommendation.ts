@@ -8,7 +8,9 @@ function recommendationCacheKey(gear: BuildGearPlan, characterLevel: number) {
 }
 
 export function affixClassName(generationType: string) {
-  return generationType === "前綴"
+  const normalized = generationType.trim().toLowerCase();
+  const isPrefix = normalized === "prefix" || generationType === "前綴";
+  return isPrefix
     ? "build-card__affix build-card__affix--prefix"
     : "build-card__affix build-card__affix--suffix";
 }

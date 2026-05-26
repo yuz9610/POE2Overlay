@@ -1,6 +1,7 @@
+import { appLog } from "../shared/appLog";
 import { loadGemData } from "../api/tauri";
 import type { BuildSkillLinkEntry } from "../types";
-import { skillLinkText } from "./buildSkillLinks";
+import { skillLinkGemRefs } from "./buildSkillLinks";
 
 export interface GemLevelRequirement {
   gem_level: number;
@@ -85,15 +86,12 @@ function numberOrZero(value: number | undefined) {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-export function englishNameToSlug(name: string) {
-  return name.trim().replace(/ /g, "_");
-}
-
-export function parseSkillLinkParts(link: string) {
-  return link
-    .split(" - ")
-    .map((part) => part.trim())
-    .filter(Boolean);
+/**
+ * Convert a slug like `Lightning_Arrow` to a display fallback when catalog
+ * lookup fails (Build JSON 1.0 stores refs, not English text).
+ */
+export function slugToFallbackLabel(slug: string) {
+  return slug.replace(/_/g, " ");
 }
 
 export function isSupportGem(gem: GemRecord | undefined) {
@@ -114,6 +112,8 @@ export interface SkillLinkPartDisplay {
   label: string;
   emphasize: boolean;
   supportAttribute?: SupportAttributeKind;
+  /** True when the slug could not be resolved against the catalog. */
+  missing?: boolean;
 }
 
 function supportAttributeKind(gem: GemRecord | undefined): SupportAttributeKind | undefined {
@@ -131,15 +131,14 @@ function supportAttributeKind(gem: GemRecord | undefined): SupportAttributeKind 
     .sort(([, left], [, right]) => right - left)[0]?.[0];
 }
 
-export function isMainSkillName(
-  englishName: string,
-  mainSkills: string[] | undefined,
+export function isMainSkillRef(
+  slug: string,
+  mainSkillRefs: string[] | undefined,
 ) {
-  if (!mainSkills?.length) {
+  if (!mainSkillRefs?.length) {
     return false;
   }
-  const slug = englishNameToSlug(englishName);
-  return mainSkills.some((skill) => englishNameToSlug(skill) === slug);
+  return mainSkillRefs.includes(slug);
 }
 
 export class GemIndex {
@@ -170,20 +169,18 @@ export class GemIndex {
     }
   }
 
-  isSpiritSkillLink(link: string) {
-    const mainSkill = parseSkillLinkParts(link)[0];
-    if (!mainSkill) {
+  isSpiritSkillLink(gemRefs: string[]) {
+    const mainSlug = gemRefs[0];
+    if (!mainSlug) {
       return false;
     }
-    const slug = englishNameToSlug(mainSkill);
-    if (this.spiritSlugs.has(slug)) {
+    if (this.spiritSlugs.has(mainSlug)) {
       return true;
     }
-    return this.bySlug.get(slug)?.gem_class === "spirit_gem_skill";
+    return this.bySlug.get(mainSlug)?.gem_class === "spirit_gem_skill";
   }
 
-  lookupByEnglishName(name: string): GemRecord | undefined {
-    const slug = englishNameToSlug(name);
+  lookupBySlug(slug: string): GemRecord | undefined {
     return this.bySlug.get(slug);
   }
 
@@ -191,26 +188,41 @@ export class GemIndex {
     return [...this.bySlug.values()];
   }
 
-  getDisplayName(englishName: string) {
-    return this.lookupByEnglishName(englishName)?.name ?? englishName;
+  getDisplayName(slug: string) {
+    const gem = this.bySlug.get(slug);
+    if (gem?.name) {
+      return gem.name;
+    }
+    appLog.warn("build-i030-09", "gemRef.missing", { slug });
+    return slugToFallbackLabel(slug);
   }
 
-  getCutLevel(englishName: string) {
-    return this.lookupByEnglishName(englishName)?.cut_level ?? null;
+  getCutLevel(slug: string) {
+    return this.bySlug.get(slug)?.cut_level ?? null;
   }
 
-  parseSkillLinkDisplay(link: string, mainSkills?: string[]): SkillLinkPartDisplay[] {
-    const parts = parseSkillLinkParts(link);
-    if (!parts.length) {
-      return [{ label: link, emphasize: false }];
+  parseSkillLinkDisplay(
+    gemRefs: string[],
+    mainSkillRefs?: string[],
+  ): SkillLinkPartDisplay[] {
+    if (!gemRefs.length) {
+      return [];
     }
 
-    return parts.map((part) => {
-      const gem = this.lookupByEnglishName(part);
+    return gemRefs.map((slug) => {
+      const gem = this.bySlug.get(slug);
+      const missing = !gem;
+      if (missing) {
+        appLog.warn("build-i030-09", "gemRef.missing", { slug });
+      }
       return {
-        label: formatGemLabel(gem?.name ?? part, gem?.cut_level ?? null),
-        emphasize: isMainSkillName(part, mainSkills),
+        label: formatGemLabel(
+          gem?.name ?? slugToFallbackLabel(slug),
+          gem?.cut_level ?? null,
+        ),
+        emphasize: isMainSkillRef(slug, mainSkillRefs),
         supportAttribute: supportAttributeKind(gem),
+        missing,
       };
     });
   }
@@ -223,10 +235,9 @@ export class GemIndex {
     };
 
     for (const entry of skillLinks) {
-      const link = skillLinkText(entry);
-      const parts = parseSkillLinkParts(link);
-      for (let index = 1; index < parts.length; index += 1) {
-        const gem = this.lookupByEnglishName(parts[index]);
+      const refs = skillLinkGemRefs(entry);
+      for (let index = 1; index < refs.length; index += 1) {
+        const gem = this.bySlug.get(refs[index]);
         if (!isSupportGem(gem)) {
           continue;
         }
@@ -246,16 +257,15 @@ export class GemIndex {
     };
 
     for (const entry of skillLinks) {
-      const link = skillLinkText(entry);
-      const parts = parseSkillLinkParts(link);
-      const mainName = parts[0];
-      if (mainName && this.isSpiritSkillLink(link)) {
-        const gem = this.lookupByEnglishName(mainName);
+      const refs = skillLinkGemRefs(entry);
+      const mainSlug = refs[0];
+      if (mainSlug && this.isSpiritSkillLink(refs)) {
+        const gem = this.bySlug.get(mainSlug);
         totals.reservationSpirit += gem?.reservation_spirit ?? 0;
       }
 
-      for (let index = 1; index < parts.length; index += 1) {
-        const gem = this.lookupByEnglishName(parts[index]);
+      for (let index = 1; index < refs.length; index += 1) {
+        const gem = this.bySlug.get(refs[index]);
         if (!isSupportGem(gem)) {
           continue;
         }

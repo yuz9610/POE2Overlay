@@ -1,7 +1,7 @@
 export {
+  ensureSupportedBuild,
   gearPlansForStage,
   gearSameAsPreviousStage,
-  migrateBuildInfo,
   prepareBuildForSave,
   resolveStageGear,
   setStageGearSameAsPrevious,

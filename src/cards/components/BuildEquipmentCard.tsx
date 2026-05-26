@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { CharacterInfo } from "../../types";
 import type { EquipmentRecommendation } from "../../api/tauri";
+import { appLog } from "../../shared/appLog";
 import { currentStage } from "../../utils/buildStage";
 import { gearPlansForStage } from "../../utils/buildGear";
 import { BuildCardHeader, CollapsedBuildCard, type BuildCardProps } from "./BuildCardShared";
@@ -111,6 +112,9 @@ export function BuildEquipmentCard({
       >
         {gearPlans.map((gear, index) => {
           const isVisible = visibleGearIds.has(gear.id);
+          const gearLabel =
+            recommendations[gear.id]?.slotLabel ??
+            t(`cards.equipment.slot.${gear.slot}`, gear.slot);
           return (
             <Fragment key={gear.id}>
               {index > 0 && (
@@ -119,7 +123,7 @@ export function BuildEquipmentCard({
                 </span>
               )}
               {collapsed ? (
-                <span className="build-card__gear-toggle">{gear.label}</span>
+                <span className="build-card__gear-toggle">{gearLabel}</span>
               ) : (
                 <button
                   type="button"
@@ -132,7 +136,7 @@ export function BuildEquipmentCard({
                     toggleGearVisibility(gear.id);
                   }}
                 >
-                  {gear.label}
+                  {gearLabel}
                 </button>
               )}
             </Fragment>
@@ -182,14 +186,25 @@ export function BuildEquipmentCard({
             .map((gear) => {
               const recommendation = recommendations[gear.id];
               const affixRecommendations = affixRecommendationMap(recommendation);
+              if (recommendation?.missingBaseRefs?.length) {
+                appLog.warn("build-i030-09", "baseRef.missing", {
+                  gear: gear.id,
+                  slugs: recommendation.missingBaseRefs,
+                });
+              }
+              const slotTitle =
+                recommendation?.slotLabel ??
+                t(`cards.equipment.slot.${gear.slot}`, gear.slot);
               return (
                 <div className="build-card__gear-block" key={gear.id}>
                   <h2 className="build-card__title">
                     {[
-                      gear.label,
+                      slotTitle,
                       recommendation?.baseNames.length
                         ? recommendation.baseNames.join(" / ")
-                        : "",
+                        : recommendation?.missingBaseRefs?.length
+                          ? recommendation.missingBaseRefs.join(" / ")
+                          : "",
                     ]
                       .filter(Boolean)
                       .join(" ")}
@@ -210,7 +225,12 @@ export function BuildEquipmentCard({
                               </span>
                             )}
                             <span className={affixClassName(affix.generationType)}>
-                              <span>{affix.label}</span>
+                              <span>
+                                {t(
+                                  `cards.equipment.affixLabel.${affix.modFamily}`,
+                                  affix.modFamily,
+                                )}
+                              </span>
                               {tierLabel && <strong>{tierLabel}</strong>}
                             </span>
                           </span>
