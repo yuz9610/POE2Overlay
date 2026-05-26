@@ -2,6 +2,25 @@
 
 . (Join-Path $PSScriptRoot "Poe2DbCommon.ps1")
 
+# category_slug values excluded from fetch. Keep in sync with MODIFIER_CATEGORY_SLUG_BLACKLIST in poe2db_catalog_util.mjs.
+$MODIFIER_CATEGORY_SLUG_BLACKLIST = [System.Collections.Generic.HashSet[string]]@(
+    # 武器
+    "Claws", "Daggers", "One_Hand_Swords", "One_Hand_Axes", "Flails",
+    "Two_Hand_Swords", "Two_Hand_Axes", "Traps",
+    # 珠寶
+    "Emerald", "Ruby", "Sapphire",
+    "Time-Lost_Emerald", "Time-Lost_Ruby", "Time-Lost_Sapphire",
+    # 碑牌
+    "Precursor_Tablet", "Abyss_Precursor_Tablet", "Breach_Precursor_Tablet",
+    "Delirium_Precursor_Tablet", "Expedition_Precursor_Tablet",
+    "Overseer_Precursor_Tablet", "Ritual_Precursor_Tablet",
+    # 聖物
+    "Amphora_Relic", "Coffer_Relic", "Incense_Relic", "Seal_Relic",
+    "Tapestry_Relic", "Urn_Relic", "Vase_Relic",
+    # 藥劑
+    "Life_Flasks", "Mana_Flasks", "Charms"
+)
+
 function Get-Poe2DbUnicodeString([int[]]$CodePoints) {
     $builder = New-Object System.Text.StringBuilder
     foreach ($codePoint in $CodePoints) {
@@ -158,7 +177,7 @@ function Get-Poe2DbModifierLocalePlan {
     $targetCategories = if ($Context.SmokeTest) {
         @($indexRows | Where-Object { $smokeCategorySlugs -contains $_.category_slug })
     } else {
-        @($indexRows)
+        @($indexRows | Where-Object { -not $MODIFIER_CATEGORY_SLUG_BLACKLIST.Contains($_.category_slug) })
     }
 
     return [ordered]@{

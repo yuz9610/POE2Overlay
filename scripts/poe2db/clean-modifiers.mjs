@@ -1,5 +1,6 @@
 import path from "node:path";
 import {
+  MODIFIER_CATEGORY_SLUG_BLACKLIST,
   SMOKE_MODIFIER_CATEGORIES,
   buildPoe2DbUrl,
   emptyLocalizedText,
@@ -66,6 +67,9 @@ export function cleanModifiers(stagingDir, { smoke = false, locales = LOCALES } 
     }
     const { categorySlug, locale, rows } = parsed;
     if (!localeEnabled(locale, locales)) {
+      continue;
+    }
+    if (MODIFIER_CATEGORY_SLUG_BLACKLIST.has(categorySlug)) {
       continue;
     }
     if (smoke && !SMOKE_MODIFIER_CATEGORIES.includes(categorySlug)) {

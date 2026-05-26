@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  ITEM_BASE_CATEGORY_SLUG_BLACKLIST,
   SMOKE_ITEM_BASE_CATEGORIES,
   buildPoe2DbUrl,
   emptyLocalizedText,
@@ -38,6 +39,9 @@ const ITEM_BASE_GROUP_LABELS = {
   Boots: { en: "Armour", "zh-CN": "护甲", "zh-TW": "護甲" },
   Body_Armours: { en: "Armour", "zh-CN": "护甲", "zh-TW": "護甲" },
   Helmets: { en: "Armour", "zh-CN": "护甲", "zh-TW": "護甲" },
+  Rings: { en: "Jewellery", "zh-CN": "饰品", "zh-TW": "飾品" },
+  Belts: { en: "Jewellery", "zh-CN": "饰品", "zh-TW": "飾品" },
+  Amulets: { en: "Jewellery", "zh-CN": "饰品", "zh-TW": "飾品" },
 };
 
 const ITEM_BASE_CATEGORY_LABELS = {
@@ -67,6 +71,9 @@ const ITEM_BASE_CATEGORY_LABELS = {
   Boots: { en: "Boots", "zh-CN": "鞋子", "zh-TW": "鞋子" },
   Body_Armours: { en: "Body Armours", "zh-CN": "胸甲", "zh-TW": "胸甲" },
   Helmets: { en: "Helmets", "zh-CN": "头部", "zh-TW": "頭部" },
+  Rings: { en: "Rings", "zh-CN": "戒指", "zh-TW": "戒指" },
+  Belts: { en: "Belts", "zh-CN": "腰带", "zh-TW": "腰帶" },
+  Amulets: { en: "Amulets", "zh-CN": "项链", "zh-TW": "項鍊" },
 };
 
 function localizedCategoryLabel(categorySlug, locale) {
@@ -108,6 +115,9 @@ export function cleanItemBases(stagingDir, { smoke = false, locales = LOCALES } 
     }
     const { categorySlug, locale, rows } = parsed;
     if (!localeEnabled(locale, locales)) {
+      continue;
+    }
+    if (ITEM_BASE_CATEGORY_SLUG_BLACKLIST.has(categorySlug)) {
       continue;
     }
     if (smoke && !SMOKE_ITEM_BASE_CATEGORIES.includes(categorySlug)) {

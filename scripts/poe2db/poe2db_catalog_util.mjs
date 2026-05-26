@@ -17,6 +17,64 @@ export const SMOKE_SKILL_SLUGS = ["Boneshatter"];
 export const SMOKE_ITEM_BASE_CATEGORIES = ["Claws"];
 export const SMOKE_MODIFIER_CATEGORIES = ["Claws"];
 
+/**
+ * Item base category_slug values excluded from fetch and import.
+ * Keep in sync with $ITEM_BASE_CATEGORY_SLUG_BLACKLIST in Fetch-ItemBases.ps1.
+ */
+export const ITEM_BASE_CATEGORY_SLUG_BLACKLIST = new Set([
+  "Claws",
+  "Daggers",
+  "One_Hand_Swords",
+  "One_Hand_Axes",
+  "Flails",
+  "Two_Hand_Swords",
+  "Two_Hand_Axes",
+  "Traps",
+]);
+
+/**
+ * Modifier category_slug values excluded from fetch and import.
+ * Keep in sync with $MODIFIER_CATEGORY_SLUG_BLACKLIST in Fetch-Modifiers.ps1.
+ */
+export const MODIFIER_CATEGORY_SLUG_BLACKLIST = new Set([
+  // 武器
+  "Claws",
+  "Daggers",
+  "One_Hand_Swords",
+  "One_Hand_Axes",
+  "Flails",
+  "Two_Hand_Swords",
+  "Two_Hand_Axes",
+  "Traps",
+  // 珠寶
+  "Emerald",
+  "Ruby",
+  "Sapphire",
+  "Time-Lost_Emerald",
+  "Time-Lost_Ruby",
+  "Time-Lost_Sapphire",
+  // 碑牌
+  "Precursor_Tablet",
+  "Abyss_Precursor_Tablet",
+  "Breach_Precursor_Tablet",
+  "Delirium_Precursor_Tablet",
+  "Expedition_Precursor_Tablet",
+  "Overseer_Precursor_Tablet",
+  "Ritual_Precursor_Tablet",
+  // 聖物
+  "Amphora_Relic",
+  "Coffer_Relic",
+  "Incense_Relic",
+  "Seal_Relic",
+  "Tapestry_Relic",
+  "Urn_Relic",
+  "Vase_Relic",
+  // 藥劑
+  "Life_Flasks",
+  "Mana_Flasks",
+  "Charms",
+]);
+
 /** Campaign section pages (PoB-style); Act_5/6 excluded until released. */
 export const POE2DB_AREA_SECTION_SLUGS = [
   "Act_1",

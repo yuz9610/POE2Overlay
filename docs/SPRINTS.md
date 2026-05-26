@@ -28,7 +28,7 @@ Sprint 9 目標：把 Sprint 8 ad-hoc-013 拆出的剩餘問題收斂成三個�
 
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
-| ad-hoc-014 | 飾品 item bases 抓取、清洗、生成 DB | Planned | 補 rings / belts / amulets item-bases fetch、clean、candidate DB generation；驗證 `catalog_localized_text` 三語與 BD Manager slot picker。Task doc: [ad-hoc-014](./sprints/Sprint%209/ad-hoc-014-accessory-item-bases-catalog.md) |
+| ad-hoc-014 | 飾品 item bases 抓取、清洗、生成 DB | Done | **Accept 2026-05-26**。補 rings / belts / amulets item-bases fetch、clean、candidate DB generation；新增 category blacklist；驗證 `catalog_localized_text` 三語。Task doc: [ad-hoc-014](./sprints/Sprint%209/ad-hoc-014-accessory-item-bases-catalog.md) |
 | ad-hoc-015 | BD Manager 顯示優化 | Planned | 三語顯示 polish、missing i18n key、raw slug fallback、slot / affix / empty-state 顯示掃描；與 ad-hoc-014 協同驗飾品 slot。Task doc: [ad-hoc-015](./sprints/Sprint%209/ad-hoc-015-bd-manager-display-polish.md) |
 | I032-04 | draft-1 AI JSON import + catalog-assisted Build JSON 1.0 conversion | Planned | Import draft-1 後嘗試用 catalog 生成 1.0 candidate，標記無法自動處理項，允許手動修改並保存為 1.0 schema。Task doc: [I032-04](./sprints/Sprint%209/I032-04-draft-import-catalog-conversion.md) |
 
@@ -157,7 +157,7 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | ad-hoc-008 | — | Overlay Client.txt 原生文件選擇 | Sprint 5 | Done | 無 | 設定 **瀏覽…**（`rfd`）。**Accept 2026-05-23**。Task doc: [ad-hoc-008](./sprints/Sprint%205/ad-hoc-008-client-txt-file-picker.md) |
 | ad-hoc-009 | — | Overlay dev 區域卡 hint／rewards 內聯編輯 | Sprint 6 | Done | 無 | devMode 區域卡 header 編輯 toggle（session）；map 改 hint/rewards；town 改上一張 map 的 townHint + town 標簽 rewards；無 config 時在 `areas.json` 創建 entry；自動儲存。**Accept 2026-05-23**。Task doc: [ad-hoc-009](./sprints/Sprint%206/ad-hoc-009-overlay-dev-area-edit.md) |
 | ad-hoc-013 | — | 三 app 全 component feature validation + 修復 | Sprint 8 | Done | I030-09, I030-08（軟依賴） | **Accept 2026-05-26 by scope cut**。已修 BD Manager 簡中 catalog 顯示、底材/詞綴 locale-aware 顯示與 Overlay areas dev edit contract；飾品抓取/清洗/DB、剩餘 BD Manager 顯示 polish、draft import 轉換 handoff Sprint 9。Task doc: [ad-hoc-013](./sprints/Sprint%208/ad-hoc-013-component-feature-validation.md) |
-| ad-hoc-014 | — (catalog pipeline) | 飾品 item bases 抓取、清洗、生成 DB | Sprint 9 | Planned | I029-01, I029-02, I029-04, ad-hoc-013 | 補 rings / belts / amulets item-bases fetch、clean、candidate DB generation；驗證三語 localized text 與 BD Manager slot picker。Task doc: [ad-hoc-014](./sprints/Sprint%209/ad-hoc-014-accessory-item-bases-catalog.md) |
+| ad-hoc-014 | — (catalog pipeline) | 飾品 item bases 抓取、清洗、生成 DB | Sprint 9 | Done | I029-01, I029-02, I029-04, ad-hoc-013 | **Accept 2026-05-26**。補 rings / belts / amulets item-bases fetch、clean、candidate DB generation；新增 category blacklist；驗證三語 localized text。Task doc: [ad-hoc-014](./sprints/Sprint%209/ad-hoc-014-accessory-item-bases-catalog.md) |
 | ad-hoc-015 | — | BD Manager 顯示優化 | Sprint 9 | Planned | ad-hoc-013 | 三語顯示 polish、missing i18n key、raw slug fallback、slot / affix / empty-state 顯示掃描；與 ad-hoc-014 協同驗飾品 slot。Task doc: [ad-hoc-015](./sprints/Sprint%209/ad-hoc-015-bd-manager-display-polish.md) |
 
 ## Sprint History

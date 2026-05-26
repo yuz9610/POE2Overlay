@@ -2,6 +2,12 @@
 
 . (Join-Path $PSScriptRoot "Poe2DbCommon.ps1")
 
+# category_slug values excluded from fetch. Keep in sync with ITEM_BASE_CATEGORY_SLUG_BLACKLIST in poe2db_catalog_util.mjs.
+$ITEM_BASE_CATEGORY_SLUG_BLACKLIST = [System.Collections.Generic.HashSet[string]]@(
+    "Claws", "Daggers", "One_Hand_Swords", "One_Hand_Axes",
+    "Flails", "Two_Hand_Swords", "Two_Hand_Axes", "Traps"
+)
+
 function Get-Poe2DbUnicodeString([int[]]$CodePoints) {
     $builder = New-Object System.Text.StringBuilder
     foreach ($codePoint in $CodePoints) {
@@ -15,6 +21,7 @@ function Get-Poe2DbItemBaseCategories {
     $twoHand = Get-Poe2DbUnicodeString @(0x96D9, 0x624B, 0x6B66, 0x5668)
     $offHand = Get-Poe2DbUnicodeString @(0x526F, 0x624B)
     $armour = Get-Poe2DbUnicodeString @(0x8B77, 0x7532)
+    $jewellery = Get-Poe2DbUnicodeString @(0x98FE, 0x54C1)
 
     return @(
         [PSCustomObject]@{ group = $oneHand; slug = "Claws" },
@@ -42,7 +49,10 @@ function Get-Poe2DbItemBaseCategories {
         [PSCustomObject]@{ group = $armour; slug = "Gloves" },
         [PSCustomObject]@{ group = $armour; slug = "Boots" },
         [PSCustomObject]@{ group = $armour; slug = "Body_Armours" },
-        [PSCustomObject]@{ group = $armour; slug = "Helmets" }
+        [PSCustomObject]@{ group = $armour; slug = "Helmets" },
+        [PSCustomObject]@{ group = $jewellery; slug = "Rings" },
+        [PSCustomObject]@{ group = $jewellery; slug = "Belts" },
+        [PSCustomObject]@{ group = $jewellery; slug = "Amulets" }
     )
 }
 
@@ -143,7 +153,7 @@ function Discover-Poe2DbItemBases {
         $targetCategories = if ($Context.SmokeTest) {
             @($categories | Where-Object { $smokeCategorySlugs -contains $_.slug })
         } else {
-            @($categories)
+            @($categories | Where-Object { -not $ITEM_BASE_CATEGORY_SLUG_BLACKLIST.Contains($_.slug) })
         }
         $localePlans.Add([ordered]@{
             locale     = $locale
