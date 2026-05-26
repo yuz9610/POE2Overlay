@@ -1,11 +1,37 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { BuildGearPlan } from "../src/types";
-import type { GearSlotOption } from "../src/types";
+import type { BuildGearAffix, BuildGearPlan } from "../src/types";
+import type { GearSlotOption, ModifierSourceType } from "../src/types";
 import { WEAPON_SET_OPTIONS } from "./characterOptions";
 import { EditModal } from "./components/EditModal";
 import { GearPlanEditForm } from "./GearPlanEditForm";
-import { affixOptionsForCategory, derivedGearMeta, type GearCatalogIndex } from "./gearCatalogUtils";
+import {
+  affixOptionsForCategorySlug,
+  BD_MANAGER_MODIFIER_SOURCES,
+  derivedGearMeta,
+  type GearCatalogIndex,
+} from "./gearCatalogUtils";
+
+const SOURCE_TYPE_I18N_KEY: Record<ModifierSourceType, string> = {
+  normal: "normal",
+  essence: "essence",
+  perfect_essence: "perfectEssence",
+  desecrated: "desecrated",
+};
+
+function affixBadgeLabel(
+  affix: BuildGearAffix,
+  t: ReturnType<typeof useTranslation>["t"],
+): string | null {
+  if (!affix.sourceType) {
+    return null;
+  }
+  const i18nKey = SOURCE_TYPE_I18N_KEY[affix.sourceType];
+  if (!i18nKey) {
+    return null;
+  }
+  return t(`modifierSource.${i18nKey}`);
+}
 
 interface GearPlanCardProps {
   plan: BuildGearPlan;
@@ -59,8 +85,11 @@ export function GearPlanCard({
   }, [plan, editing]);
 
   const weaponSetLabel = weaponSetDisplay(plan, t);
-  const { category, missingRefs } = derivedGearMeta(catalog, plan);
-  const affixCatalog = affixOptionsForCategory(catalog.categoryByName, category);
+  const { categorySlug, missingRefs } = derivedGearMeta(catalog, plan);
+  const affixCatalog = affixOptionsForCategorySlug(
+    catalog.categoryBySlug,
+    categorySlug,
+  );
 
   const baseDisplay = plan.baseRefs
     .map((slug) => {
@@ -69,14 +98,70 @@ export function GearPlanCard({
     })
     .join("，");
 
-  const affixDisplay = plan.affixes
+  // Sort affixes by BD-visible source order so the summary line reads in the
+  // same order as the editor sub-tabs (normal → essence → perfect_essence,
+  // unknown sources fall to the end).
+  const sortedAffixes = [...plan.affixes].sort((left, right) => {
+    const leftRank = left.sourceType
+      ? BD_MANAGER_MODIFIER_SOURCES.indexOf(left.sourceType)
+      : -1;
+    const rightRank = right.sourceType
+      ? BD_MANAGER_MODIFIER_SOURCES.indexOf(right.sourceType)
+      : -1;
+    return leftRank - rightRank;
+  });
+  const affixDisplay = sortedAffixes
     .map((affix) => {
-      const label = affixCatalog.find(
-        (option) => option.modFamily === affix.modFamily,
-      )?.label;
-      return label ?? fallbackAffixLabel(affix.modFamily, t);
+      // I032-04 follow-up 4: prefer matching by `template` (the locale-stable
+      // "詞綴" identity) because one `modFamily` can expand into multiple
+      // templates. Fall back to `modFamily` for legacy 1.0 builds that pre-
+      // date the `template` field.
+      const matched =
+        (affix.template &&
+          affixCatalog.find(
+            (option) =>
+              option.template === affix.template &&
+              (affix.sourceType
+                ? option.sourceType === affix.sourceType
+                : true),
+          )) ||
+        affixCatalog.find(
+          (option) =>
+            option.modFamily === affix.modFamily &&
+            (affix.sourceType ? option.sourceType === affix.sourceType : true),
+        );
+      const baseLabel =
+        matched?.label ?? affix.template ?? fallbackAffixLabel(affix.modFamily, t);
+      const badge = affixBadgeLabel(affix, t);
+      return badge ? `[${badge}] ${baseLabel}` : baseLabel;
     })
     .join("，");
+  const upgradeAffixDisplay = plan.upgradeByAffix
+    ? (() => {
+        const matched =
+          (plan.upgradeByAffix.template &&
+            affixCatalog.find(
+              (option) =>
+                option.template === plan.upgradeByAffix?.template &&
+                (plan.upgradeByAffix?.sourceType
+                  ? option.sourceType === plan.upgradeByAffix.sourceType
+                  : true),
+            )) ||
+          affixCatalog.find(
+            (option) =>
+              option.modFamily === plan.upgradeByAffix?.modFamily &&
+              (plan.upgradeByAffix?.sourceType
+                ? option.sourceType === plan.upgradeByAffix.sourceType
+                : true),
+          );
+        const baseLabel =
+          matched?.label ??
+          plan.upgradeByAffix.template ??
+          fallbackAffixLabel(plan.upgradeByAffix.modFamily, t);
+        const badge = affixBadgeLabel(plan.upgradeByAffix, t);
+        return badge ? `[${badge}] ${baseLabel}` : baseLabel;
+      })()
+    : null;
 
   const confirmEdit = () => {
     onChange(draft);
@@ -117,6 +202,12 @@ export function GearPlanCard({
             <div className="bd-gear-plan-summary-row">
               <span className="bd-gear-plan-summary-label">{t("gear.cardSummaryAffixes")}</span>
               <span className="bd-gear-plan-summary-value">{affixDisplay}</span>
+            </div>
+          )}
+          {upgradeAffixDisplay && (
+            <div className="bd-gear-plan-summary-row">
+              <span className="bd-gear-plan-summary-label">{t("gear.cardSummaryUpgradeDriver")}</span>
+              <span className="bd-gear-plan-summary-value">{upgradeAffixDisplay}</span>
             </div>
           )}
           {missingRefs.length > 0 && (

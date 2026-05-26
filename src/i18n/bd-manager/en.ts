@@ -2,7 +2,7 @@ export default {
   app: {
     title: "PoE2 BD Manager",
     subtitle:
-      "Browse and edit build JSON. **Import** to bring in an AI draft (draft-1) or a published build (v2/v3). Overlay still only reads published builds from data/build/.",
+      "Browse and edit build JSON. **Import** to bring in an AI draft (draft-1) or a published 1.0 build. Overlay still only reads published builds from data/build/.",
   },
   state: {
     noBuildsInData: "No build files yet",
@@ -60,6 +60,23 @@ export default {
     retry: "Retry",
     catalogPartialFailure:
       "Some catalog data failed to load. Auto-complete and validation may be limited.",
+  },
+  draftConversion: {
+    convertButton: "Convert to 1.0",
+    converting: "Converting…",
+    summaryTitle: "Conversion result",
+    candidateTitle: "Build JSON 1.0 candidate",
+    publishButton: "Publish 1.0",
+    publishing: "Publishing…",
+    publishSuccess: "Published to {{path}}",
+    matched: "Matched {{matched}}",
+    lowConfidence: "Low confidence {{lowConfidence}}",
+    unmatched: "Unmatched {{unmatched}}",
+    status: {
+      matched: "Matched",
+      lowConfidence: "Low confidence",
+      unmatched: "Unmatched",
+    },
   },
   metadata: {
     sectionTitle: "Basic info",
@@ -145,8 +162,10 @@ export default {
       weapon: "Weapon",
       offhand: "Offhand",
       quiver: "Quiver",
-      boots: "Boots",
+      helm: "Helm",
+      body: "Body Armour",
       gloves: "Gloves",
+      boots: "Boots",
       ring: "Ring",
       amulet: "Amulet",
       belt: "Belt",
@@ -216,6 +235,7 @@ export default {
     cardEdit: "Edit",
     cardSummaryBase: "Base",
     cardSummaryAffixes: "Affixes",
+    cardSummaryUpgradeDriver: "Upgrade driver",
     cardSummarySet: "Set",
     cardSummaryMissing: "Unresolved baseRef",
     fieldSlot: "Slot",
@@ -232,6 +252,29 @@ export default {
     fieldAffixModalTitle: "Edit affixes",
     fieldAffixEmptyMessageNoCategory: "Pick a slot and label first",
     fieldAffixEmptyMessageWithCategory: "No catalog affixes for this category",
+    affixCardEmpty: "No affixes selected yet — click \"+ Add\" on the right.",
+    affixCardRemove: "Remove this affix",
+    addAffixLabel: "Add",
+    fieldUpgradeDriver: "Upgrade driver",
+    upgradeDriverBase: "Upgrade by base level",
+    affixSubTab: {
+      normalPrefix: "Normal Prefix",
+      normalSuffix: "Normal Suffix",
+      essencePrefix: "Essence Prefix",
+      essenceSuffix: "Essence Suffix",
+      perfectEssencePrefix: "Perfect Essence Prefix",
+      perfectEssenceSuffix: "Perfect Essence Suffix",
+    },
+    affixSubTabCount: "{{selected}} selected / {{total}} total",
+    attributeCode: {
+      str: "Str",
+      dex: "Dex",
+      int: "Int",
+      str_dex: "Str/Dex",
+      str_int: "Str/Int",
+      dex_int: "Dex/Int",
+      str_dex_int: "Str/Dex/Int",
+    },
     labelOptionFallback: "(No catalog options)",
     fallbackLabel: "Weapon",
     affixLabel: {
@@ -241,6 +284,12 @@ export default {
       LocalPhysicalDamagePercent: "Increased physical damage",
       GemLevelProjectile: "Projectile skill level",
     },
+  },
+  modifierSource: {
+    normal: "Normal",
+    essence: "Essence",
+    perfectEssence: "Perfect Essence",
+    desecrated: "Desecrated",
   },
   passives: {
     moduleTitle: "Passives",
@@ -256,5 +305,6 @@ export default {
     emptyMessage: "No options available",
     emptyValue: "(None selected)",
     modalTitleFormat: "Edit {{label}}",
+    removeChip: "Remove",
   },
 } as const;

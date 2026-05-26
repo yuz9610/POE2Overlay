@@ -136,4 +136,3 @@ Non-goals：
 - `scripts/i18n/generate_zh_cn.mjs`（OpenCC batch 腳本）尚未實作；本次 zh-CN baseline 由 agent 手動產生並對照常用詞表；下個改動再補腳本即可。
 - `characterOptions.ts` 的 class / ascendancy 名稱目前以原值作為 i18n key；後續若需要切換 build schema 命名（例：英文 key），再開新 task。
 - BD Manager / Catalog Dev 後續若新增 UI chrome strings，需同時更新三語 resource（zh-TW first，再對照產 zh-CN / en）。
-

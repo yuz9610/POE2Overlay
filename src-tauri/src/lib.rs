@@ -2,6 +2,7 @@ mod app_log;
 mod area_catalog_dev_edit;
 mod area_hints;
 mod bd_catalog;
+mod build_conversion;
 mod build_data;
 mod build_draft;
 mod build_watcher;
@@ -448,6 +449,21 @@ fn import_build_json(raw_json: String) -> Result<ImportBuildResult, String> {
 #[tauri::command]
 fn pick_and_import_build_json() -> Result<Option<ImportBuildResult>, String> {
     build_draft::pick_and_import_build_json()
+}
+
+#[tauri::command]
+fn convert_build_draft(
+    build_file: String,
+) -> Result<build_conversion::BuildDraftConversionResult, String> {
+    build_conversion::convert_build_draft(&build_file)
+}
+
+#[tauri::command]
+fn publish_converted_build(
+    build_file: String,
+    build: BuildInfo,
+) -> Result<build_conversion::BuildDraftPublishResult, String> {
+    build_conversion::publish_converted_build(&build_file, &build)
 }
 
 #[tauri::command]
@@ -1239,6 +1255,8 @@ pub fn run_bd_manager() {
             save_build_draft,
             import_build_json,
             pick_and_import_build_json,
+            convert_build_draft,
+            publish_converted_build,
             load_areas_catalog_summary,
             load_gem_data,
             load_modifier_families,

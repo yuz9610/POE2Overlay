@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BuildGearPlan, BuildInfo } from "../src/types";
 import type { GearCatalogSummary } from "../src/types";
+import { appLog } from "../src/shared/appLog";
 import { GearPlanEditForm } from "./GearPlanEditForm";
 import {
-  gearPlanHasContent,
   gearPlanSummaryLabel,
   indexGearCatalog,
 } from "./gearCatalogUtils";
@@ -45,6 +45,7 @@ function createDefaultGearPlan(
   return {
     id: `gear-${existingCount + 1}`,
     slot: defaultOption?.slot ?? "weapon",
+    categorySlug: defaultOption?.categorySlug,
     baseRefs: [],
     affixes: [],
   };
@@ -68,9 +69,8 @@ export function StageGearPanel({
   }, [stageIndex, stage?.id]);
 
   useEffect(() => {
-    const firstVisible = resolvedGear.findIndex(gearPlanHasContent);
-    if (selectedGearIndex < 0 && firstVisible >= 0) {
-      setSelectedGearIndex(firstVisible);
+    if (selectedGearIndex < 0 && resolvedGear.length > 0) {
+      setSelectedGearIndex(0);
     }
     if (selectedGearIndex >= resolvedGear.length) {
       setSelectedGearIndex(Math.max(0, resolvedGear.length - 1));
@@ -118,6 +118,34 @@ export function StageGearPanel({
   const selectedPlan =
     selectedGearIndex >= 0 ? resolvedGear[selectedGearIndex] : undefined;
 
+  // Debug trace for correlating the selected gear plan with picker state
+  // when catalog/category issues need investigation.
+  useEffect(() => {
+    if (!selectedPlan) {
+      return;
+    }
+    appLog.debug("bd-ui-gear", "stage.gear.selected", {
+      stageIndex,
+      stageId: stage?.id ?? null,
+      gearIndex: selectedGearIndex,
+      gearId: selectedPlan.id ?? null,
+      slot: selectedPlan.slot,
+      categorySlug: selectedPlan.categorySlug ?? null,
+      weaponSet: selectedPlan.weaponSet ?? null,
+      baseRefsCount: selectedPlan.baseRefs.length,
+      affixesCount: selectedPlan.affixes.length,
+      catalogReady: Boolean(catalogIndex),
+      catalogSlotOptions: catalogIndex?.slotOptions.length ?? 0,
+      catalogCategorySize: catalogIndex?.categoryBySlug.size ?? 0,
+    });
+  }, [
+    stageIndex,
+    stage?.id,
+    selectedGearIndex,
+    selectedPlan,
+    catalogIndex,
+  ]);
+
   return (
     <section className="bd-stage-module bd-stage-module--gear">
       <div className="bd-stage-module-header">
@@ -162,12 +190,7 @@ export function StageGearPanel({
       ) : (
         <>
           <div className="bd-skill-link-selector">
-            {resolvedGear.map((plan, gearIndex) => {
-              const hasContent = gearPlanHasContent(plan);
-              if (!hasContent && gearIndex !== selectedGearIndex) {
-                return null;
-              }
-              return (
+            {resolvedGear.map((plan, gearIndex) => (
                 <button
                   key={plan.id || `gear-tab-${gearIndex}`}
                   type="button"
@@ -180,8 +203,7 @@ export function StageGearPanel({
                 >
                   {gearPlanSummaryLabel(catalogIndex, plan, t)}
                 </button>
-              );
-            })}
+              ))}
             <button
               type="button"
               className="bd-skill-link-tab bd-btn-add"

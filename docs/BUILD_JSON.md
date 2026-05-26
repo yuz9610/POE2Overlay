@@ -31,6 +31,8 @@
 
 Draft **不得** 寫入 `data/build/`。發布流程見 [CREATE_BUILD.md](./CREATE_BUILD.md)。
 
+BD Manager 可將 `draft-1` 依 `data/catalog.db` 轉成 1.0 candidate：自由文字技能、底材、詞綴與區域會嘗試匹配到 catalog refs；低信心或未匹配項會在 UI 標記，且發布 gate 要求所有 refs 都是 catalog 中存在的 valid ref。
+
 ---
 
 ## 目的
@@ -39,7 +41,7 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 
 | 功能 | 資料來源 | 使用者看到什麼 |
 |------|----------|----------------|
-| **裝備建議** | 當前 stage 的 `gear[]`（或 `gearSameAsPrevious` 沿用上一 stage）+ 角色等級 | Equipment 卡片：底材、詞綴 tier |
+| **裝備建議** | 當前 stage 的 `gear[]`（或 `gearSameAsPrevious` 沿用上一 stage）+ 角色等級 | Equipment 卡片：底材或指定升級詞綴、詞綴 tier |
 | **技能配置** | `stages[].skillLinks`（可含 `weaponSet`） | Skills 卡片：多語顯示 + **S1/S2** 標籤 |
 | **階段轉換** | 相鄰 `stages` 的技能差異 | Transition 卡片：下一階段新增的主動／輔助／精魂寶石與屬性需求變化 |
 | **天賦（部分）** | `stages[].passivePoints` | Passives 卡片標題列：已點／雙持套裝分配（**不含具體天賦節點**） |
@@ -166,13 +168,18 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 {
   "id": "main-bow",
   "slot": "weapon",
-  "baseRefs": ["Crude_Bow", "Short_Bow", "Recurve_Bow"],
+  "categorySlug": "Bows",
+  "baseRefs": ["Bows|Crude_Bow", "Bows|Short_Bow", "Bows|Recurve_Bow"],
   "affixes": [
     {
       "modFamily": "PhysicalDamage",
       "generationType": "prefix"
     }
   ],
+  "upgradeByAffix": {
+    "modFamily": "PhysicalDamage",
+    "generationType": "prefix"
+  },
   "weaponSet": "set1"
 }
 ```
@@ -180,11 +187,16 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 | 欄位 | 說明 |
 |------|------|
 | `id` | 穩定識別，如 `main-bow` |
-| `slot` | 槽位類型（`weapon`、`offhand`、`helm`、`body`、`gloves`、`boots`、`ring`、`amulet`、`belt`） |
-| `baseRefs` | item slug 陣列，對應 `CATALOG_LOCALE_SCHEMA.md` item bases 的 `item_slug`（如 `Crude_Bow`）。槽位顯示名、`group`、`category` 由 catalog 透過 `slot` + `baseRefs` derive，**不再存入 JSON** |
+| `slot` | 槽位類型（`weapon`、`offhand`、`quiver`、`helm`、`body`、`gloves`、`boots`、`ring`、`amulet`、`belt`） |
+| `categorySlug` | **可選**。穩定 category 鍵（poe2db page slug，例如 `Bows`、`Body_Armours`、`Rings`）。BD Manager 用它鎖定使用者選的「標籤」分類，使選擇能跨 locale 切換與空 `baseRefs` 保留。未提供時 Overlay/BD Manager 會以首個可解析的 `baseRef` 推導，向後相容舊 1.0 JSON |
+| `baseRefs` | item slug 陣列，對應 `CATALOG_LOCALE_SCHEMA.md` item bases 的 `item_slug`（如 `Bows|Crude_Bow`） |
 | `affixes[]` | 詞綴建議列表 |
 | `affixes[].modFamily` | modifier family id，對應 `CATALOG_LOCALE_SCHEMA.md` modifiers 的 primary id（如 `PhysicalDamage`）。已是 catalog stable id |
 | `affixes[].generationType` | `"prefix"` 或 `"suffix"` |
+| `affixes[].sourceType` | **可選**（I032-04 follow-up 2 起）。Catalog 穩定英文 `source_type`：`"normal"`（基礎）／`"essence"`（精髓）／`"perfect_essence"`（EssencePerfect 精髓）／`"desecrated"`（褻瀆詞綴）。BD Manager 詞綴 picker 以 6 個 sub-tab（`normal/essence/perfect_essence × prefix/suffix`）顯示；當同一 `modFamily` 可從多個 source 取得（如 `ColdDamage` 同時存在於 `normal` 與 `essence`）時，這個欄位讓使用者的選擇精確還原。`desecrated` 目前不出現在 BD Manager UI（保留型別供未來開放）；缺欄位的既有 1.0 JSON 視為未指定，BD Manager 顯示時暫歸入 `normal` 對應 sub-tab |
+| `affixes[].template` | **可選**（I032-04 follow-up 4 起）。Templatized `mod_text` 字串（數字範圍與裸數字以 `#` 取代），用以在 `modFamily` 之下精確指認該詞綴模板（例：Wand `WeaponDamageTypePrefix` 同時展開為 `"#% 增加法術傷害"`、`"#% 增加火焰傷害"` ⋯⋯ 等多條詞綴模板，僅靠 `modFamily` 無法唯一識別）。BD Manager 寫入時以 catalog 端 `GearAffixOption.template` 為來源；缺欄位的既有 1.0 JSON 仍可載入，picker 會在當下 tab 內若 `modFamily` 對應唯一模板則自動套用，否則保留為 legacy chip 等待使用者再選一次 |
+| `affixes[].attributeCodes` | **不寫入 BD JSON**（I032-04 follow-up 7 起 — 此列僅為文件說明，schema 1.0 不含此欄位）。Catalog 端 `GearAffixOption.attributeCodes: string[]` 列出該詞綴所及的屬性 variant（`"str"`／`"dex"`／`"int"`／`"str_dex"`／`"str_int"`／`"dex_int"`／`"str_dex_int"`），純粹給 BD Manager picker label 用（例：`[基礎 後綴] [力, 力敏, 力智] +# 力量`）；當 bucket 覆蓋 base 的所有 attribute variant 時自動省略。`BuildGearAffix` 故意不包含此欄位 — 詞綴身分由 `(modFamily, generationType, sourceType, template)` 確定，attribute_codes 只是顯示用 disambiguator |
+| `upgradeByAffix` | **可選**（I032-04 follow-up 8 起）。同 `BuildGearAffix` 結構，必須對應本裝備計畫中的一條優先詞綴。預設沒有此欄位時，Equipment 卡片標題依 `baseRefs` 與角色等級顯示建議底材；設定後，標題改顯示這條詞綴在當前等級可找的 tier（例如「弓 火焰點傷 P4」），用於「底材不重要，找到帶某條詞綴 tier N 的物品就換」的升級語意。`categorySlug` 或可解析 `baseRefs` 仍需存在，讓程式知道要在哪個 item category 計算 tier |
 | `weaponSet` | 可選 `"set1"` / `"set2"`；雙武器套裝 BD 標示槽位歸屬 |
 
 #### `gearSameAsPrevious`
@@ -333,9 +345,11 @@ v2 → 1.0 升級需要 catalog lookup（從繁中名稱 / 英文名稱解析出
 
 ### BD Manager 可編輯範圍（1.0，I030-09 起）
 
-BD Manager 結構化編輯 1.0 欄位：`name`、`tags`、`source`、`character`（多選）、`language`（`zh-CN`／`zh-TW`／`en`）、`overview`；`stages[]` 的 `label`、`levelRange`、`skillLinks`（`gemRefs`）、`mainSkillRefs`、`gear`（`baseRefs` + 詞綴；含「與上一階段相同」）；`extraHints[]`（`areaRef`）。`id`／`gameVersion` 唯讀。存檔使用 pretty-print、UTF-8 無 BOM、LF，固定 `schemaVersion: "1.0"`；BD Manager **拒絕** 開啟任何 `schemaVersion != "1.0"` 的檔案並在 UI 顯示錯誤。
+BD Manager 結構化編輯 1.0 欄位：`name`、`tags`、`source`、`character`（多選）、`language`（`zh-CN`／`zh-TW`／`en`）、`overview`；`stages[]` 的 `label`、`levelRange`、`skillLinks`（`gemRefs`）、`mainSkillRefs`、`gear`（`baseRefs` + 詞綴 + `upgradeByAffix`；含「與上一階段相同」）；`extraHints[]`（`areaRef`）。`id`／`gameVersion` 唯讀。存檔使用 pretty-print、UTF-8 無 BOM、LF，固定 `schemaVersion: "1.0"`；BD Manager **拒絕** 開啟任何 `schemaVersion != "1.0"` 的檔案並在 UI 顯示錯誤。
 
 BD Manager UI 內部仍保留 `slot`／`group`／`category`／顯示名等 **derived 欄位** 來驅動 picker 與摘要列，但這些都從 catalog 解析，不寫回 JSON。
+
+Draft conversion（I032-04）會在 Draft detail 中生成同一套 1.0 編輯表單。發布前 Rust 端會重新驗證 `gemRefs`、`mainSkillRefs`、`baseRefs`、`modFamily`、`areaRef` 是否存在於 `catalog.db`；任何空 ref 或無效 ref 都會阻止寫入 `data/build/`。
 
 ---
 
@@ -344,8 +358,8 @@ BD Manager UI 內部仍保留 `slot`／`group`／`category`／顯示名等 **der
 | 資料檔 | Build JSON 1.0 如何使用 | Legacy v2 |
 |--------|-----------------------|-----------|
 | `catalog.db` gems tables | `skillLinks[].gemRefs`、`mainSkillRefs` — slug 解析多語顯示、輔助屬性／精魂計算 | 英文名校驗、繁中顯示 |
-| `catalog.db` item_bases table | `gear[].baseRefs` — item_slug 解析底材顯示名、`requirement_level` | `gear.basePool` 繁中名 |
-| `catalog.db` modifiers tables | `gear[].affixes.modFamily` → 當級 tier 推薦（不變） | 相同 |
+| `catalog.db` item_bases table | `gear[].baseRefs` — item_slug 解析底材顯示名、`requirement_level`；`categorySlug` 提供空底材池時的 category identity | `gear.basePool` 繁中名 |
+| `catalog.db` modifiers tables | `gear[].affixes.modFamily` → 當級 tier 推薦；`gear[].upgradeByAffix` 可取代底材成為標題升級目標 | 相同 |
 | `catalog.db` areas tables | `extraHints[].areaRef` — stable area id 解析顯示名與 Client.txt lookup | `extraHints.name` 繁中名精確比對 |
 | `Client.txt` | 角色等級、當前區域 — 決定 stage 與裝備 tier（不變） | 相同 |
 
@@ -382,7 +396,7 @@ Transition 卡片在 **最後一個 stage** 之後自動隱藏。
 | 區塊 | 欄位 | 狀態 |
 |------|------|------|
 | 元資料 | `id`, `source`, … | 可寫；多數未在 UI 展示 |
-| 裝備 | `stages[].gear[]`（`baseRefs`）、`gear[].weaponSet` | **已支援**（slot 與 group/category 由 catalog 從首個可解析的 `baseRef` derive） |
+| 裝備 | `stages[].gear[]`（`baseRefs`、`categorySlug`、`upgradeByAffix`）、`gear[].weaponSet` | **已支援**（slot 與 group/category 由 catalog 從 `categorySlug` 或首個可解析的 `baseRef` derive；BD Manager 支援 `weapon`、`offhand`、`quiver`、`helm`、`body`、`gloves`、`boots`、`ring`、`amulet`、`belt`；`upgradeByAffix` 可讓 Overlay 以指定詞綴 tier 取代底材升級提示） |
 | 裝備 | `stages[].gearSameAsPrevious` | **已支援** |
 | 技能 | `stages[].skillLinks`（`gemRefs`）、`mainSkillRefs` | **已支援**（gem slug 經 catalog 解析多語顯示名；命中 `mainSkillRefs` 加粗） |
 | 天賦 | `passivePoints` | **部分支援**（僅點數摘要） |

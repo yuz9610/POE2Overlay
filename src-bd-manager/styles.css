@@ -522,6 +522,72 @@ body,
   margin-bottom: 12px;
 }
 
+.bd-conversion-panel {
+  background: #242830;
+  border: 1px solid #3c4043;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+}
+
+.bd-conversion-panel-header {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.bd-conversion-panel-header h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.bd-conversion-stats,
+.bd-conversion-issues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bd-conversion-stats {
+  color: #bdc1c6;
+  font-size: 0.88rem;
+  margin-bottom: 10px;
+}
+
+.bd-conversion-issue {
+  align-items: center;
+  background: #1f232b;
+  border: 1px solid #5f6368;
+  border-radius: 6px;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: auto minmax(140px, 1fr) minmax(120px, 1fr) minmax(120px, 1fr);
+  padding: 8px 10px;
+  width: 100%;
+}
+
+.bd-conversion-issue--lowConfidence {
+  border-color: rgba(253, 214, 99, 0.7);
+}
+
+.bd-conversion-issue--unmatched {
+  border-color: rgba(242, 139, 130, 0.7);
+}
+
+.bd-conversion-issue code {
+  color: #bdc1c6;
+  font-size: 0.78rem;
+  word-break: break-word;
+}
+
+.bd-converted-build-editor {
+  border-top: 1px solid #3c4043;
+  margin-top: 8px;
+  padding-top: 16px;
+}
+
 .bd-gear-plan,
 .bd-stage-card {
   border-top: 1px solid #3c4043;
@@ -690,14 +756,266 @@ body,
 }
 
 .bd-chip {
+  align-items: center;
   background: #353941;
   border: 1px solid #5f6368;
   border-radius: 999px;
   color: #e8eaed;
-  cursor: pointer;
+  display: inline-flex;
   font: inherit;
   font-size: 0.84rem;
+  gap: 4px;
+  padding: 4px 4px 4px 10px;
+}
+
+/* Drag-and-drop affordances for the affix picker chip row (I032-04
+ * follow-up 7 P4). The cue palette intentionally reuses the existing
+ * `--accent` tone family so dark mode stays consistent. */
+.bd-chip--draggable {
+  cursor: grab;
+  user-select: none;
+}
+
+.bd-chip--draggable:active {
+  cursor: grabbing;
+}
+
+.bd-chip--dragging {
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.32);
+  opacity: 0.94;
+  pointer-events: none;
+}
+
+.bd-chip--drop-target {
+  border-color: #8ab4f8;
+  box-shadow: inset 0 0 0 1px #8ab4f8;
+}
+
+.bd-chip-label {
+  pointer-events: none;
+}
+
+.bd-chip-remove {
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0 6px;
+}
+
+.bd-chip-remove:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Affix card list (I032-04 follow-up 7 P4 v2). Each selected affix is its
+ * own row-shaped card with a drag handle, label and remove button — the
+ * entire row is draggable so users can grab anywhere on the card. The
+ * skill-link chip vocabulary was intentionally not reused (chips are
+ * inline-flex pills; cards need full-width rows to fit the longer affix
+ * labels e.g. `[基礎 後綴] [力, 力敏, 力智] +# 力量`). */
+.bd-affix-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bd-affix-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Affix chip chain — horizontal flex-wrap of selected affixes plus a
+ * trailing "+ Add" pill that toggles the inline `.bd-affix-search-picker`.
+ * Mirrors the `.bd-gem-chain` UX (SkillLink) but each chip is a single
+ * full-width label rather than a stacked name/sub gem chip.
+ *
+ * The chain itself acts as a drop zone (via `getContainerProps`) so the
+ * cursor stays as "move" instead of the "forbidden" symbol while the user
+ * drags across the flex `gap` strips between chips. A small `min-height`
+ * keeps the empty-state row tall enough to be a reachable drop target.
+ */
+.bd-affix-chain {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 30px;
+  padding: 2px 0;
+}
+
+.bd-affix-chain-empty {
+  color: #9aa0a6;
+  font-size: 0.84rem;
+  padding: 4px 0;
+}
+
+.bd-affix-chip {
+  align-items: center;
+  background: #2b2f37;
+  border: 1px solid #5f6368;
+  border-radius: 999px;
+  color: #e8eaed;
+  cursor: grab;
+  display: inline-flex;
+  font-size: 0.84rem;
+  gap: 4px;
+  max-width: 100%;
   padding: 4px 10px;
+  position: relative;
+  touch-action: none;
+  user-select: none;
+}
+
+.bd-affix-chip:active {
+  cursor: grabbing;
+}
+
+.bd-affix-chip--dragging {
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.32);
+  opacity: 0.94;
+  pointer-events: none;
+}
+
+.bd-affix-chip--drop-target {
+  border-color: #8ab4f8;
+  box-shadow: inset 0 0 0 1px #8ab4f8;
+}
+
+.bd-affix-chip--legacy {
+  border-style: dashed;
+  color: #fbbc04;
+}
+
+/* NOTE: do NOT set `pointer-events: none` here. Chromium / WebView2 will
+ * not initiate a drag when the user grabs an element whose pointer events
+ * are transparent, even if the parent has `draggable=true` — the drag
+ * source is resolved before bubbling. The label is a plain `<span>` so
+ * mousedowns naturally bubble to the chip's draggable handler. */
+.bd-affix-chip-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bd-affix-chip-remove {
+  align-items: center;
+  background: #ea4335;
+  border: 1px solid #1a1d24;
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  height: 16px;
+  justify-content: center;
+  line-height: 1;
+  opacity: 0;
+  padding: 0;
+  pointer-events: none;
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  width: 16px;
+}
+
+.bd-affix-chip:hover .bd-affix-chip-remove,
+.bd-affix-chip:focus-within .bd-affix-chip-remove {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.bd-affix-chip-remove:hover {
+  background: #d93025;
+}
+
+/* While ANY chip in the chain is being dragged, suppress every chip's ×
+ * button (even on non-source chips) so it can't accidentally intercept
+ * the drag/drop events for the chip the user is trying to reorder onto. */
+.bd-affix-chain--dragging .bd-affix-chip-remove {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* "+ Add" pill — opts out of drag and the hover-only X; matches the
+ * dashed `.bd-btn-add` token. */
+.bd-affix-chip--add {
+  cursor: pointer;
+}
+
+.bd-affix-chip--add:active {
+  cursor: pointer;
+}
+
+/* Inline affix search picker (single-pick), shown in place of the "+ Add"
+ * pill while the user is choosing the next affix. Modelled after
+ * `.bd-gem-search-picker` but full-width inside `.bd-affix-chain` and
+ * single-flat list (labels already carry the `[基礎 後綴] …` prefix). */
+.bd-affix-search-picker {
+  background: #242830;
+  border: 1px solid #5f6368;
+  border-radius: 8px;
+  flex-basis: 100%;
+  padding: 10px;
+  width: 100%;
+}
+
+.bd-affix-search-picker-header {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.bd-affix-search-picker-header .bd-multi-select-filter {
+  flex: 1;
+}
+
+.bd-affix-search-picker-list {
+  max-height: 240px;
+  overflow: auto;
+}
+
+.bd-affix-search-picker-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+}
+
+.bd-affix-search-option {
+  background: #353941;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #e8eaed;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font: inherit;
+  gap: 2px;
+  padding: 8px 10px;
+  text-align: left;
+  width: 100%;
+}
+
+.bd-affix-search-option:hover {
+  border-color: #8ab4f8;
+}
+
+.bd-affix-search-option-name {
+  font-size: 0.9rem;
+}
+
+.bd-affix-search-option-sub {
+  color: #9aa0a6;
+  font-size: 0.74rem;
 }
 
 .bd-tab-bar {
@@ -1160,6 +1478,11 @@ body,
   font-size: 0.92rem;
   line-height: 1.5;
 }
+
+/* `.bd-gear-affix-tab*` styles removed by I032-04 follow-up 5: the 6-tab affix
+ * picker UI was replaced by a single multiselect field whose option labels
+ * already embed the localized `[基礎 前綴]` / `[Essence Suffix]` / … prefix.
+ */
 
 .bd-upgrade-check {
   align-items: center;

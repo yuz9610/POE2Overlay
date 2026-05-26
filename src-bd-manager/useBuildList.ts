@@ -10,9 +10,6 @@ import {
 import type { BuildDraft, BuildInfo, BuildManagerKind } from "../src/types";
 import { appLog } from "../src/shared/appLog";
 
-/** Overlay 引導專用；與 `onboardingSampleData.ts` 的 `ONBOARDING_SAMPLE_BUILD_FILE` 一致。 */
-const EXCLUDED_BUILD_FILES = new Set(["onboarding-sample.json"]);
-
 const BUILD_FILES_CHANGED_DEBOUNCE_MS = 350;
 
 export type BuildListItemStatus = "loading" | "ok" | "error";
@@ -32,10 +29,6 @@ export interface BuildListState {
   loading: boolean;
   isEmpty: boolean;
   reload: () => void;
-}
-
-function isListedBuildFile(fileName: string): boolean {
-  return !EXCLUDED_BUILD_FILES.has(fileName);
 }
 
 async function loadPublishedItem(
@@ -146,14 +139,13 @@ export function useBuildList(): BuildListState {
           return;
         }
 
-        const publishedNames = publishedFiles.filter(isListedBuildFile);
         const pendingItems: BuildListItem[] = [
           ...draftFiles.map((fileName) => ({
             fileName,
             kind: "draft" as const,
             status: "loading" as const,
           })),
-          ...publishedNames.map((fileName) => ({
+          ...publishedFiles.map((fileName) => ({
             fileName,
             kind: "published" as const,
             status: "loading" as const,
@@ -165,7 +157,7 @@ export function useBuildList(): BuildListState {
         const [draftItems, publishedItems] = await Promise.all([
           Promise.all(draftFiles.map((fileName) => loadDraftItem(fileName))),
           Promise.all(
-            publishedNames.map((fileName) =>
+            publishedFiles.map((fileName) =>
               loadPublishedItem(fileName, notFoundMessage),
             ),
           ),

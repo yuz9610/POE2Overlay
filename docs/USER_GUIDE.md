@@ -190,7 +190,7 @@ PoE2 Area Overlay 是一個 **疊在遊戲上的透明視窗**。它讀取遊戲
 
 | 元素 | 含義 |
 |------|------|
-| 標題 `弓 反曲弓` | 槽位名 + **建議底材**（依等級從 BD 的底材池選出；可能顯示「當前可用 / 下一級」兩個名稱） |
+| 標題 `弓 反曲弓` / `弓 火焰點傷 P4` | 槽位名 + **建議底材**；若 BD 設定「升級依據」為某條詞綴，則改顯示當前等級應找的該詞綴 tier |
 | 詞綴行 | BD 配置的優先詞綴；**前綴**／**後綴** 顏色不同 |
 | 詞綴後 **P3 / S2** 等 | 依你 **當前等級** 推算的建議 tier（P=前綴，S=後綴，數字=tier） |
 
@@ -370,11 +370,11 @@ Client.txt 偵測到新角色會自動切 profile；也可在設定中手動切�
 | 啟動 | 開發時 `npm.cmd run tauri -- dev` 會同時開 Overlay 與 BD Manager；正式打包後在便攜包目錄執行 `poe2-bd-manager.exe` |
 | **Import** | 列表 **Import** 選取 `.json`。`draft-1` 會校驗後存入 Draft；published 必須是 `"1.0"`（runtime 自 I030-09 起 1.0-only，舊 `schemaVersion` `2` 會被拒絕）。失敗顯示錯誤（見 [CREATE_BUILD.md](./CREATE_BUILD.md)） |
 | 列表 | 顯示名、檔名、職業／昇華、標籤、來源、語言／版本；Draft 與 published 可區分；**點選列**進入詳情 |
-| 詳情／編輯 | 結構化表單：語言下拉；職業／昇華多選；stages **分頁**（標籤／等級、**技能**連結主從編輯 + 階段屬性需求、**裝備**槽位主從編輯、天賦占位）；底材／詞綴彈窗多選；寶石搜尋／更換；`extraHints` 雙欄編輯 |
+| Draft 轉換 | Draft 詳情頁可點 **轉成 1.0**。BD Manager 會用 `catalog.db` 把自由文字技能、底材、詞綴、區域轉成 catalog refs，並顯示 matched / low-confidence / unmatched。未匹配或空 ref 需在下方 1.0 candidate 表單手動修正，否則 **發布 1.0** 會被阻止 |
+| 詳情／編輯 | 結構化表單：語言下拉；職業／昇華多選；stages **分頁**（標籤／等級、**技能**連結主從編輯 + 階段屬性需求、**裝備**槽位主從編輯、天賦占位）；底材彈窗多選；詞綴 chip 鏈（拖曳排序 + 內嵌搜尋面板新增）；寶石搜尋／更換；`extraHints` 雙欄編輯。**裝備欄位** 完整覆蓋 weapon／offhand／quiver／helm／body／gloves／boots／ring／amulet／belt 十個槽位；標籤（category）以 catalog 穩定鍵（例如 `Bows`、`Body_Armours`）為準，切換 zh-TW／zh-CN／en locale 不會掉資料。**詞綴欄位**（I032-04 follow-up 7 改版，仿 SkillLink 寶石鏈 UX）：每張裝備卡片直接顯示已選詞綴的 **chip 鏈**（每個 chip 即「卡片」），文字格式 `[基礎 後綴] 增加 #% 攻擊速度`、`[精髓 前綴] …` 等；chip 末尾跟著一顆 `+ 添加` pill。**新增**：點 `+ 添加` 會就地展開內嵌搜尋面板，列出當前 category 下所有 BD-visible 詞綴模板（已選的會自動排除避免重複），點任一列即加入鏈尾並收起面板。**升級依據**：詞綴鏈下方可選「依底材等級升級」或某一條已選詞綴；選詞綴時，Overlay 裝備卡標題改用該詞綴的當前 tier 取代底材名稱。**刪除**：滑鼠移上任何 chip 會顯示右上角紅色 `×`，點擊即移除該 chip（按鍵不會觸發拖曳）。**排序**：直接拖曳 chip 至想要的位置即可重排，順序會寫回 JSON 的 `affixes[]`。排序規則：搜尋面板列表先依 source（基礎 → 精髓 → EssencePerfect 精髓）、再 prefix → suffix、最後依模板字母；chip 鏈本身則完全照你拖曳的順序保存。`desecrated`（褻瀆詞綴）目前不在 BD Manager UI 中。**舊 1.0 build 載入**：若 affix `modFamily` 在當前 category 對應唯一詞綴模板，會自動解析為該選項並在下次存檔寫回 `template` 欄位；多模板或對不上 catalog 的 family 會以 `[legacy] {modFamily}` chip（黃色虛線邊框）保留，可直接 `×` 移除後再從 `+ 添加` 面板重挑一條。同 family 不同模板的詞綴（例：Wand `WeaponDamageTypePrefix` 展開為「#% 法術傷害提高」、「增加 #% 火焰傷害」⋯⋯）以獨立選項呈現，可分別加入 |
 | Catalog 輔助 | areas datalist 校驗；裝備／技能／詞綴來自 `catalog.db` |
-| 儲存 | 詳情頁 **儲存** 寫回 `data/build/<檔名>.json`；成功後留在詳情頁。若 Overlay 某 Profile 正綁定該檔，存檔後 Overlay 會自動熱更新 |
+| 儲存 / 發布 | Published 詳情頁 **儲存** 寫回 `data/build/<檔名>.json`；Draft 轉換後用 **發布 1.0** 寫入 `data/build/<id>.json`。若 Overlay 某 Profile 正綁定該檔，存檔後 Overlay 會自動熱更新 |
 | 錯誤與邊界 | **空目錄**：列表顯示「尚無 BD 檔案」。**JSON 損壞**：列表標記「載入失敗」，進詳情可見 parse 原因。**儲存失敗**：顯示錯誤並保留編輯內容，可點 **重試**。**外部改檔**：若磁碟版本與上次儲存不同且你有未存編輯，會提示「磁碟已更新」，可 **重新載入**（丟棄未存）或 **保留編輯**；若無未存編輯則自動同步 |
-| 示範檔 | `onboarding-sample.json` 僅供 Overlay 首次引導，**不會**出現在 BD Manager 列表 |
 | 選用哪份 BD | 仍在 **Overlay 設定 → 角色 Profile → Build 提示（此角色）** 選擇；BD Manager 不提供「設為當前 BD」 |
 | 重新整理 | 列表上方 **重新整理** 可重新讀取目錄；外部編輯 `data/build/` 時亦會自動刷新列表 |
 

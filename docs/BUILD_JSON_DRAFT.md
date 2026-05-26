@@ -4,7 +4,7 @@
 > **不負責**：published build（v2／v3）schema 見 [BUILD_JSON.md](./BUILD_JSON.md)；prompt 與操作步驟見 [CREATE_BUILD.md](./CREATE_BUILD.md)。
 
 Draft 是 **鬆散初稿**：技能／裝備名可為簡中、繁中、英文或混用，不要求 catalog 命中。  
-Published build 另存於 `data/build/`（`schemaVersion` 為 `2` 或規劃中的 `3`），由 BD Manager 後續編輯與發布（I032-02／03）。
+Published build 另存於 `data/build/`（`schemaVersion: "1.0"`），由 BD Manager 依 catalog 轉換、人工修正後發布（I032-04）。
 
 ---
 
@@ -13,10 +13,9 @@ Published build 另存於 `data/build/`（`schemaVersion` 為 `2` 或規劃中�
 | 類型 | 路徑 | `schemaVersion` |
 |------|------|-----------------|
 | Draft | `data/build/.drafts/<id>.json` | `"draft-1"` |
-| Published（現行） | `data/build/<id>.json` | `2` |
-| Published（規劃） | `data/build/<id>.json` | `3`（catalog 強綁定，待 I030） |
+| Published | `data/build/<id>.json` | `"1.0"` |
 
-Draft JSON **不得** 直接寫入 `data/build/`。使用者經 **PoE2 BD Manager → Import** 選取外部 JSON 入庫（見 [CREATE_BUILD.md](./CREATE_BUILD.md)）。
+Draft JSON **不得** 直接寫入 `data/build/`。使用者經 **PoE2 BD Manager → Import** 選取外部 JSON 入庫，再於 Draft 詳情頁轉成 Build JSON 1.0 candidate（見 [CREATE_BUILD.md](./CREATE_BUILD.md)）。
 
 ---
 
@@ -120,15 +119,36 @@ Draft JSON **不得** 直接寫入 `data/build/`。使用者經 **PoE2 BD Manage
 
 | `schemaVersion` | Import 行為（BD Manager，I032-02） |
 |-----------------|-------------------------------------|
-| `"draft-1"` | **結構校驗**；通過 → `.drafts/<id>.json`，列表 **Draft** |
-| `2`／`3` | **暫不校驗**（Sprint 5）；合法 JSON → `data/build/<id>.json`，列表 **Published** |
+| `"draft-1"` | **結構校驗**；通過 → `.drafts/<id>.json`，列表 **Draft**；Draft detail 可轉成 1.0 candidate |
+| `"1.0"` | 合法 JSON → `data/build/<id>.json`，列表 **Published** |
 
 | 對象 | 方式 |
 |------|------|
 | **使用者** | BD Manager **Import** 選檔；draft-1 失敗時阻擋並顯示錯誤 |
 | **開發／CI** | `npm.cmd run check:build-draft-schema`（draft-1；規則與 Import 對齊） |
 
-draft-1 只檢查結構與必填鍵，不查 catalog。v2／v3 Import 的完整校驗待後續 sprint。
+draft-1 Import 只檢查結構與必填鍵，不查 catalog。轉換成 1.0 時會讀 `data/catalog.db` 匹配 gems / item bases / modifier families / areas；發布時 Rust gate 要求所有 refs 都是 catalog 中存在的 valid ref。
+
+## Draft → 1.0 轉換
+
+BD Manager Draft detail 的 **轉成 1.0** 會執行：
+
+1. 讀取 `.drafts/<id>.json` 並驗證 `draft-1` 結構。
+2. 將 `skillLinks[].text` 拆成寶石文字，依 catalog gems 轉成 `gemRefs`。
+3. 將 `mainSkills[]` 轉成 `mainSkillRefs`；若未提供，會用每條 skill link 的第一顆寶石作為候選主技能。
+4. 將 `gear[].bases[]` 轉成 `baseRefs`，並嘗試由 item base category 推導 slot。
+5. 將 `gear[].affixes[]` 轉成 `{ modFamily, generationType, sourceType?, template? }`；發布後可在 BD Manager 內把其中一條已選詞綴設為 `upgradeByAffix`，用詞綴 tier 取代底材升級提示。
+6. 將 `extraHints[].areaRef` 或舊式 `name` 轉成 1.0 `areaRef`。
+
+匹配結果分為：
+
+| 狀態 | 意義 |
+|------|------|
+| `matched` | 明確命中 catalog ref |
+| `lowConfidence` | 命中 catalog ref，但只靠 normalized / typo-tolerant 比對；發布前應人工檢查 |
+| `unmatched` | 找不到 catalog ref；candidate 會保留空 ref 或省略內容，發布會被阻止 |
+
+無法匹配的原文會留在 conversion diagnostics；不會寫入假 ref。使用者需在 1.0 candidate 編輯表單中用 catalog picker 修正後再發布。
 
 ---
 
@@ -137,8 +157,7 @@ draft-1 只檢查結構與必填鍵，不查 catalog。v2／v3 Import 的完整�
 | 版本 | 用途 | skillLinks | gear 底材 |
 |------|------|------------|-----------|
 | draft-1 | AI 初稿 | `{ "text" }` 自由文本 | `bases[]` 自由文本 |
-| 2（現行 published） | Overlay 執行 | 英文字串／`link` | `basePool` 繁中 + catalog |
-| 3（規劃） | catalog + locale | `gemSlugs[]` | catalog id |
+| 1.0（published） | Overlay 執行 | `gemRefs[]` catalog slug | `baseRefs[]` catalog `item_slug` |
 
 ---
 

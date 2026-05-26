@@ -133,11 +133,44 @@ export interface BuildExtraHint {
   hint: string;
 }
 
+/**
+ * Stable English `source_type` of a modifier as ingested by the catalog
+ * pipeline (`scripts/poe2db/Fetch-Modifiers.ps1`). BD Manager surfaces three
+ * of these (normal / essence / perfect_essence) in the affix sub-tab picker;
+ * `desecrated` is kept in the type for forward-compatibility but is not
+ * currently selectable from the BD Manager UI.
+ */
+export type ModifierSourceType =
+  | "normal"
+  | "essence"
+  | "perfect_essence"
+  | "desecrated";
+
 export interface BuildGearAffix {
   /** Modifier family id (catalog stable id, English), e.g. `PhysicalDamage`. */
   modFamily: string;
   /** `"prefix"` or `"suffix"` (Build JSON 1.0). */
   generationType: string;
+  /**
+   * Templatized `mod_text` (numeric ranges + bare numbers collapsed to `#`)
+   * identifying the specific "詞綴" within `modFamily`. Optional for backward
+   * compatibility with 1.0 builds saved before I032-04 follow-up 4. BD Manager
+   * writes this when the player picks an affix from the templated picker so
+   * one `modFamily` expanding into multiple templates (e.g. Wand
+   * `WeaponDamageTypePrefix` → spell / fire / cold / lightning variants)
+   * stays distinguishable on reload. Persisted as the locale-stable Catalog
+   * template string (matches `GearAffixOption.template`).
+   */
+  template?: string;
+  /**
+   * Modifier `source_type` (`normal` / `essence` / `perfect_essence` /
+   * `desecrated`). Optional for backward compatibility with existing 1.0
+   * JSON. BD Manager writes this when the player picks an affix from the
+   * sub-tab grouped picker, so the same `modFamily` reachable via multiple
+   * sources (e.g. `ColdDamage` from `normal` vs `essence` on Sceptres) stays
+   * distinguishable.
+   */
+  sourceType?: ModifierSourceType;
 }
 
 export type BuildWeaponSet = "set1" | "set2";
@@ -146,9 +179,24 @@ export interface BuildGearPlan {
   id: string;
   /** `weapon` / `offhand` / `helm` / `body` / `gloves` / `boots` / `ring` / `amulet` / `belt` / `quiver`. */
   slot: string;
+  /**
+   * Stable category key (poe2db page slug, e.g. `Bows`, `Body_Armours`, `Rings`).
+   * Optional for backward compatibility with existing 1.0 JSON. When present,
+   * BD Manager uses it as the authoritative label/category lookup so the
+   * user's choice survives empty `baseRefs` and locale switches.
+   */
+  categorySlug?: string;
   /** Item base ids (catalog `item_slug`, e.g. `Bows|Crude_Bow`). */
   baseRefs: string[];
   affixes: BuildGearAffix[];
+  /**
+   * Optional upgrade driver for cases where the build should replace the
+   * usual base progression with a specific affix tier target. When present,
+   * Overlay still uses `categorySlug` / `baseRefs` to know the item category,
+   * but the equipment title says to look for this affix's best current tier
+   * instead of naming the next base.
+   */
+  upgradeByAffix?: BuildGearAffix;
   weaponSet?: BuildWeaponSet;
 }
 
@@ -276,6 +324,42 @@ export type BuildManagerKind = "draft" | "published";
 
 export interface ImportBuildResult {
   kind: BuildManagerKind;
+  fileName: string;
+  savedPath: string;
+}
+
+export interface BuildDraftConversionSummary {
+  matched: number;
+  lowConfidence: number;
+  unmatched: number;
+  errors: number;
+}
+
+export type BuildDraftConversionStatus =
+  | "matched"
+  | "lowConfidence"
+  | "unmatched";
+
+export interface BuildDraftConversionDiagnostic {
+  severity: "info" | "warning" | "error";
+  status: BuildDraftConversionStatus;
+  domain: string;
+  path: string;
+  input: string;
+  matchedRef?: string | null;
+  label?: string | null;
+  message: string;
+}
+
+export interface BuildDraftConversionResult {
+  buildFile: string;
+  outputFile: string;
+  candidate: BuildInfo;
+  diagnostics: BuildDraftConversionDiagnostic[];
+  summary: BuildDraftConversionSummary;
+}
+
+export interface BuildDraftPublishResult {
   fileName: string;
   savedPath: string;
 }
@@ -729,12 +813,41 @@ export interface GearSlotOption {
   label: string;
   group: string;
   category: string;
+  /** Stable English category key (e.g. `Bows`, `Body_Armours`). */
+  categorySlug: string;
 }
 
 export interface GearAffixOption {
   label: string;
   modFamily: string;
   generationType: string;
+  /**
+   * Stable English `source_type` (`normal` / `essence` / `perfect_essence`).
+   * BD Manager filters the affix picker by `(sourceType, generationType)`
+   * sub-tabs; `desecrated` is excluded from this set on the Rust side.
+   */
+  sourceType: ModifierSourceType;
+  /**
+   * Templatized `mod_text` — the "詞綴" identity emitted by
+   * `affix_options_by_category`. One option per
+   * `(base_category_slug, generationType, template)` after source-priority
+   * dedup (I032-04 follow-up 7); same template across different rolled
+   * tiers collapses into a single picker entry. Mirrors
+   * `BuildGearAffix.template` when the affix is saved.
+   */
+  template: string;
+  /**
+   * **Display-only** attribute provenance (I032-04 follow-up 7). Lists the
+   * attribute codes (`str` / `dex` / `int` / `str_dex` / `str_int` /
+   * `dex_int` / `str_dex_int`) of the attribute-suffixed category variants
+   * this template appears on. Empty means the template is **universal** —
+   * the picker omits the attribute tag for those entries. Order follows the
+   * canonical str < dex < int < pairs < tri-hybrid sort so the label reads
+   * `[基礎 後綴] [力, 力敏, 力智] +# 力量`. Never persisted to
+   * `BuildGearAffix`; purely a UI disambiguator when several variants of
+   * the same template need to be distinguishable inside one picker bucket.
+   */
+  attributeCodes: string[];
 }
 
 export interface GearBaseEntry {
@@ -749,6 +862,8 @@ export interface GearBaseEntry {
 export interface GearCategoryCatalog {
   category: string;
   group: string;
+  /** Stable English category key (e.g. `Bows`, `Body_Armours`). */
+  categorySlug: string;
   /** Items in this category. Display names come from `name`; persist with `itemSlug`. */
   bases: GearBaseEntry[];
   affixOptions: GearAffixOption[];

@@ -4,6 +4,12 @@
   "name": "示範 BD（引導用）",
   "gameVersion": "0.4",
   "language": "zh-TW",
+  "source": {
+    "site": "",
+    "author": "",
+    "url": "",
+    "updatedAt": ""
+  },
   "character": {
     "classes": [
       "遊俠"
@@ -16,22 +22,99 @@
   "overview": "首次引導用的精簡 BD，展示裝備、技能、天賦卡片與區域提示。",
   "stages": [
     {
+      "gear": [
+        {
+          "affixes": [
+            {
+              "generationType": "suffix",
+              "modFamily": "CriticalStrikeChanceIncrease",
+              "sourceType": "normal",
+              "template": "暴击几率 +#%"
+            },
+            {
+              "generationType": "suffix",
+              "modFamily": "IncreasedAttackSpeed",
+              "sourceType": "normal",
+              "template": "攻击速度加快 #%"
+            },
+            {
+              "generationType": "prefix",
+              "modFamily": "IncreasedAccuracy",
+              "sourceType": "normal",
+              "template": "+# 命中值"
+            },
+            {
+              "generationType": "prefix",
+              "modFamily": "FireDamage",
+              "sourceType": "normal",
+              "template": "附加 # - # 火焰伤害"
+            }
+          ],
+          "baseRefs": [
+            "Bows|Crude_Bow",
+            "Bows|Shortbow",
+            "Bows|Recurve_Bow"
+          ],
+          "categorySlug": "Bows",
+          "id": "demo-bow",
+          "slot": "weapon",
+          "upgradeByAffix": {
+            "generationType": "prefix",
+            "modFamily": "FireDamage",
+            "sourceType": "normal",
+            "template": "附加 # - # 火焰伤害"
+          },
+          "weaponSet": "set1"
+        },
+        {
+          "affixes": [
+            {
+              "generationType": "prefix",
+              "modFamily": "LocalIncreasedSpiritPercent",
+              "sourceType": "normal",
+              "template": "精魂提高 #%"
+            },
+            {
+              "generationType": "suffix",
+              "modFamily": "IncreaseSocketedGemLevel",
+              "sourceType": "normal",
+              "template": "所有召唤生物技能等级 +#"
+            }
+          ],
+          "baseRefs": [],
+          "categorySlug": "Sceptres",
+          "id": "gear-2",
+          "slot": "offhand",
+          "upgradeByAffix": {
+            "generationType": "suffix",
+            "modFamily": "IncreaseSocketedGemLevel",
+            "sourceType": "normal",
+            "template": "所有召唤生物技能等级 +#"
+          }
+        }
+      ],
       "id": "demo-act1",
       "label": "1–30 級",
       "levelRange": [
         1,
         30
       ],
+      "mainSkillRefs": [
+        "Ice_Shot",
+        "Fireball"
+      ],
       "passivePoints": {
         "total": 12,
         "weaponSet1": 1,
         "weaponSet2": 0
       },
+      "passives": [],
       "skillLinks": [
         {
           "gemRefs": [
             "Ice_Shot",
-            "Elemental_Armament_I"
+            "Elemental_Armament_I",
+            "Impurity"
           ],
           "weaponSet": "set1"
         },
@@ -39,41 +122,11 @@
           "gemRefs": [
             "Herald_of_Thunder"
           ]
-        }
-      ],
-      "mainSkillRefs": [
-        "Ice_Shot"
-      ],
-      "passives": [],
-      "gear": [
-        {
-          "id": "demo-bow",
-          "slot": "weapon",
-          "baseRefs": [
-            "Bows|Crude_Bow",
-            "Bows|Shortbow",
-            "Bows|Recurve_Bow"
-          ],
-          "affixes": [
-            {
-              "modFamily": "PhysicalDamage",
-              "generationType": "prefix"
-            },
-            {
-              "modFamily": "LocalIncreasedAttackSpeed",
-              "generationType": "suffix"
-            }
-          ]
         },
         {
-          "id": "demo-quiver",
-          "slot": "quiver",
-          "baseRefs": [],
-          "affixes": [
-            {
-              "modFamily": "GemLevelProjectile",
-              "generationType": "suffix"
-            }
+          "gemRefs": [
+            "Fireball",
+            "Arakaalis_Lust"
           ]
         }
       ]

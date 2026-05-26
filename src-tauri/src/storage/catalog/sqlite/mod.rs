@@ -5,11 +5,19 @@ mod db;
 mod equipment_query;
 mod import_catalog;
 mod migrate;
+mod modifier_query;
 
 pub use catalog_store::SqliteCatalogStore;
 pub use db::CatalogDb;
-pub use equipment_query::{best_modifier_tier, item_bases_for_slugs, ItemBaseRow};
+pub use equipment_query::{
+    best_modifier_tier, best_modifier_tier_for_category_slug, item_bases_for_slugs,
+    item_category_for_slug, ItemBaseRow,
+};
 pub use import_catalog::{ensure_resource_imported, import_resource, import_resource_from_path};
+pub use modifier_query::{
+    attribute_code_rank, base_category_slug, extract_attribute_code, read_modifier_rows,
+    templatize_mod_text, ModifierRow,
+};
 
 use std::path::PathBuf;
 use std::sync::RwLock;

@@ -2,14 +2,24 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::storage::{
-    best_modifier_tier, catalog_db, ensure_resource_imported, item_bases_for_slugs,
-    CatalogResource, ItemBaseRow, StorageError,
+    best_modifier_tier, best_modifier_tier_for_category_slug, catalog_db, ensure_resource_imported,
+    item_bases_for_slugs, item_category_for_slug, CatalogResource, ItemBaseRow, StorageError,
 };
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EquipmentAffixRecommendation {
     pub mod_family: String,
+    pub tier_label: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EquipmentUpgradeAffixRecommendation {
+    pub mod_family: String,
+    pub generation_type: String,
+    pub source_type: Option<String>,
+    pub template: Option<String>,
     pub tier_label: Option<String>,
 }
 
@@ -24,6 +34,8 @@ pub struct EquipmentRecommendation {
     pub group: Option<String>,
     pub category: Option<String>,
     pub affixes: Vec<EquipmentAffixRecommendation>,
+    /// Optional affix that replaces base progression as the upgrade target.
+    pub upgrade_affix: Option<EquipmentUpgradeAffixRecommendation>,
     /// `baseRefs` that could not be resolved against the catalog (warning hint).
     pub missing_base_refs: Vec<String>,
 }
@@ -80,6 +92,15 @@ fn base_names_from_pool(pool_bases: &[ItemBaseRow], character_level: u32) -> Vec
     }
 }
 
+fn optional_string_field(value: &Value, field: &str) -> Option<String> {
+    value
+        .get(field)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_string)
+}
+
 pub fn equipment_recommendation(
     gear: Value,
     character_level: u32,
@@ -126,12 +147,29 @@ fn equipment_recommendation_sqlite(
     }
     let base_names = base_names_from_pool(&pool_rows, character_level);
 
-    let (group, category) = pool_rows
-        .first()
-        .map(|row| (row.group_name.clone(), row.category.clone()))
-        .unzip();
-    let group = group.unwrap_or_default();
-    let category = category.unwrap_or_default();
+    let category_slug = gear
+        .get("categorySlug")
+        .and_then(Value::as_str)
+        .filter(|value| !value.trim().is_empty())
+        .map(str::to_string)
+        .or_else(|| pool_rows.first().map(|row| row.category_slug.clone()))
+        .unwrap_or_default();
+
+    let category_meta = if !category_slug.is_empty() {
+        item_category_for_slug(db, &category_slug)?
+    } else {
+        None
+    };
+    let group = category_meta
+        .as_ref()
+        .map(|row| row.group_name.clone())
+        .or_else(|| pool_rows.first().map(|row| row.group_name.clone()))
+        .unwrap_or_default();
+    let category = category_meta
+        .as_ref()
+        .map(|row| row.category.clone())
+        .or_else(|| pool_rows.first().map(|row| row.category.clone()))
+        .unwrap_or_default();
 
     let affixes = gear
         .get("affixes")
@@ -165,6 +203,35 @@ fn equipment_recommendation_sqlite(
         })
         .collect();
 
+    let upgrade_affix = gear.get("upgradeByAffix").and_then(|affix| {
+        let generation_type = string_field(affix, "generationType");
+        let mod_family = string_field(affix, "modFamily");
+        if generation_type.is_empty() || mod_family.is_empty() || category_slug.is_empty() {
+            return None;
+        }
+        let source_type = optional_string_field(affix, "sourceType");
+        let template = optional_string_field(affix, "template");
+        let tier_label = best_modifier_tier_for_category_slug(
+            db,
+            &category_slug,
+            generation_type,
+            source_type.as_deref(),
+            mod_family,
+            template.as_deref(),
+            character_level,
+        )
+        .ok()
+        .flatten()
+        .map(|tier| tier_label(generation_type, tier));
+        Some(EquipmentUpgradeAffixRecommendation {
+            mod_family: mod_family.to_string(),
+            generation_type: generation_type.to_string(),
+            source_type,
+            template,
+            tier_label,
+        })
+    });
+
     let slot_label = if category.is_empty() {
         None
     } else {
@@ -181,6 +248,7 @@ fn equipment_recommendation_sqlite(
             Some(category)
         },
         affixes,
+        upgrade_affix,
         missing_base_refs,
     })
 }

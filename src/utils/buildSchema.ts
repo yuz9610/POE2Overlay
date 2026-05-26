@@ -50,13 +50,18 @@ export function gearSameAsPreviousStage(
   if (stageIndex <= 0) {
     return false;
   }
-  const current = gearWithBaseRefs(resolveStageGear(build, stageIndex));
-  const previous = gearWithBaseRefs(resolveStageGear(build, stageIndex - 1));
+  const current = gearWithContent(resolveStageGear(build, stageIndex));
+  const previous = gearWithContent(resolveStageGear(build, stageIndex - 1));
   return gearPlansEqual(current, previous);
 }
 
-function gearWithBaseRefs(gear: BuildGearPlan[]): BuildGearPlan[] {
-  return gear.filter((plan) => plan.baseRefs.length > 0);
+function gearWithContent(gear: BuildGearPlan[]): BuildGearPlan[] {
+  return gear.filter(
+    (plan) =>
+      plan.baseRefs.length > 0 ||
+      plan.affixes.length > 0 ||
+      Boolean(plan.upgradeByAffix),
+  );
 }
 
 function skillLinkHasContent(link: BuildStage["skillLinks"][number]): boolean {
@@ -67,9 +72,9 @@ function normalizeStageGearForSave(
   build: BuildInfo,
   stageIndex: number,
 ): Pick<BuildStage, "gear" | "gearSameAsPrevious"> {
-  const effectiveGear = gearWithBaseRefs(resolveStageGear(build, stageIndex));
+  const effectiveGear = gearWithContent(resolveStageGear(build, stageIndex));
   if (stageIndex > 0) {
-    const previousGear = gearWithBaseRefs(resolveStageGear(build, stageIndex - 1));
+    const previousGear = gearWithContent(resolveStageGear(build, stageIndex - 1));
     if (gearPlansEqual(effectiveGear, previousGear)) {
       return { gear: [], gearSameAsPrevious: true };
     }

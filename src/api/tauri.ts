@@ -70,6 +70,8 @@ import type {
   BuildGearPlan,
   BuildInfo,
   BuildDraft,
+  BuildDraftConversionResult,
+  BuildDraftPublishResult,
   CharacterInfo,
   ClientLogEvent,
   ClientTxtActivity,
@@ -100,6 +102,14 @@ export interface EquipmentRecommendation {
     modFamily: string;
     tierLabel?: string | null;
   }[];
+  /** Affix tier that replaces base progression for this gear plan, when configured. */
+  upgradeAffix?: {
+    modFamily: string;
+    generationType: string;
+    sourceType?: string | null;
+    template?: string | null;
+    tierLabel?: string | null;
+  } | null;
   /** `baseRefs` slugs that could not be resolved against the catalog. */
   missingBaseRefs: string[];
 }
@@ -264,6 +274,19 @@ export function importBuildJson(rawJson: string) {
 
 export function pickAndImportBuildJson() {
   return invoke<ImportBuildResult | null>("pick_and_import_build_json");
+}
+
+export function convertBuildDraft(buildFile: string) {
+  return invoke<BuildDraftConversionResult>("convert_build_draft", {
+    buildFile,
+  });
+}
+
+export function publishConvertedBuild(buildFile: string, build: BuildInfo) {
+  return invoke<BuildDraftPublishResult>("publish_converted_build", {
+    buildFile,
+    build,
+  });
 }
 
 export function loadCatalogDevBrowseSummary(request: CatalogDevBrowseRequest) {

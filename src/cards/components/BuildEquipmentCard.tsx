@@ -15,6 +15,13 @@ interface BuildEquipmentCardProps extends BuildCardProps {
   walkthroughPreviewGearId?: string;
 }
 
+function affixDisplayLabel(
+  modFamily: string,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
+  return t(`cards.equipment.affixLabel.${modFamily}`, modFamily);
+}
+
 export function BuildEquipmentCard({
   build,
   character,
@@ -195,16 +202,26 @@ export function BuildEquipmentCard({
               const slotTitle =
                 recommendation?.slotLabel ??
                 t(`cards.equipment.slot.${gear.slot}`, gear.slot);
+              const upgradeAffix = recommendation?.upgradeAffix;
+              const upgradeTarget = upgradeAffix
+                ? [
+                    affixDisplayLabel(upgradeAffix.modFamily, t),
+                    upgradeAffix.tierLabel ?? "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")
+                : "";
               return (
                 <div className="build-card__gear-block" key={gear.id}>
                   <h2 className="build-card__title">
                     {[
                       slotTitle,
-                      recommendation?.baseNames.length
+                      upgradeTarget ||
+                      (recommendation?.baseNames.length
                         ? recommendation.baseNames.join(" / ")
                         : recommendation?.missingBaseRefs?.length
                           ? recommendation.missingBaseRefs.join(" / ")
-                          : "",
+                          : ""),
                     ]
                       .filter(Boolean)
                       .join(" ")}
@@ -226,10 +243,7 @@ export function BuildEquipmentCard({
                             )}
                             <span className={affixClassName(affix.generationType)}>
                               <span>
-                                {t(
-                                  `cards.equipment.affixLabel.${affix.modFamily}`,
-                                  affix.modFamily,
-                                )}
+                                {affixDisplayLabel(affix.modFamily, t)}
                               </span>
                               {tierLabel && <strong>{tierLabel}</strong>}
                             </span>

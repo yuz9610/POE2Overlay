@@ -23,7 +23,7 @@
 |------|--------|
 | Current Sprint | [Sprint 9](#sprint-9) |
 | Last completed sprint | [Sprint 8](#sprint-8) — [summary](./sprints/Sprint%208/SUMMARY.md) |
-| In-progress tasks | — |
+| In-progress tasks | 無 |
 | Deferred / waiting | ad-hoc-005、I030-05、I032-03 |
 | Active parent items | I027（Started）、I032（Started） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
@@ -41,7 +41,7 @@ Sprint 9 目標：把 Sprint 8 ad-hoc-013 拆出的剩餘問題收斂成三個�
 |----|------|----------|-------|
 | ad-hoc-014 | 飾品 item bases 抓取、清洗、生成 DB | Done | **Accept 2026-05-26**。補 rings / belts / amulets item-bases fetch、clean、candidate DB generation；新增 category blacklist；驗證 `catalog_localized_text` 三語。Task doc: [ad-hoc-014](./sprints/Sprint%209/ad-hoc-014-accessory-item-bases-catalog.md) |
 | ad-hoc-015 | BD Manager 顯示優化 | Planned | 三語顯示 polish、missing i18n key、raw slug fallback、slot / affix / empty-state 顯示掃描；與 ad-hoc-014 協同驗飾品 slot。Task doc: [ad-hoc-015](./sprints/Sprint%209/ad-hoc-015-bd-manager-display-polish.md) |
-| I032-04 | draft-1 AI JSON import + catalog-assisted Build JSON 1.0 conversion | Planned | Import draft-1 後嘗試用 catalog 生成 1.0 candidate，標記無法自動處理項，允許手動修改並保存為 1.0 schema。Task doc: [I032-04](./sprints/Sprint%209/I032-04-draft-import-catalog-conversion.md) |
+| I032-04 | draft-1 AI JSON import + catalog-assisted Build JSON 1.0 conversion | Done | **Accept 2026-05-26**。Import draft-1 後可用 catalog 生成 1.0 candidate，標記無法自動處理項，允許手動修改並保存為 1.0 schema；follow-up 支援詞綴模板、chip 排序、source-priority dedup、attribute tag 與 `upgradeByAffix`。Task doc: [I032-04](./sprints/Sprint%209/I032-04-draft-import-catalog-conversion.md) |
 
 本 sprint 刻意不包含：I004-01 / I031-01（仍可排但本輪先處理 ad-hoc-013 handoff）；I030-05（維持 Deferred）；I032-03 舊發布 gate（由 I032-04 先處理 draft import / conversion）；e2e test infra；I027-02；I011 / I012 大批量資料擴充；ad-hoc-005（Deferred）。
 
@@ -120,7 +120,7 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I032-01 | I032 | AI build prompt pack | Sprint 5 | Done | 無 | draft-1 + 三語 prompt + `check:build-draft-schema`。**Accept 2026-05-23**。Task doc: [I032-01](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
 | I032-02 | I032 | Draft 檢視與編輯（`.drafts/`） | Sprint 5 | Done | I032-01 | BD Manager **Import** + Draft 列表／編輯。**Accept 2026-05-23**。Task doc: [I032-02](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
 | I032-03 | I032 | 發布 gate（draft → published） | Sprint 5 | Deferred | I032-02, I030 | draft→v3 發布；Sprint 5 不交付。Task doc: [I032-03](./sprints/Sprint%205/I032-03-publish-gate.md) |
-| I032-04 | I032 | draft-1 AI JSON import + catalog-assisted Build JSON 1.0 conversion | Sprint 9 | Planned | I032-01, I032-02, I030-09 | Import draft-1 後嘗試用 catalog 生成 Build JSON 1.0 candidate，標記無法自動處理項，可手動修正後保存為 1.0 schema。Task doc: [I032-04](./sprints/Sprint%209/I032-04-draft-import-catalog-conversion.md) |
+| I032-04 | I032 | draft-1 AI JSON import + catalog-assisted Build JSON 1.0 conversion | Sprint 9 | Done | I032-01, I032-02, I030-09 | **Accept 2026-05-26**。Import draft-1 後可用 catalog 生成 Build JSON 1.0 candidate，標記無法自動處理項，可手動修正後保存為 1.0 schema；follow-up 支援詞綴模板、chip 排序、source-priority dedup、attribute tag 與 `upgradeByAffix`。Task doc: [I032-04](./sprints/Sprint%209/I032-04-draft-import-catalog-conversion.md) |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | Unscheduled | Unscheduled | 無 | 定義第一版語意並同步 `BUILD_JSON.md`，必要時同步 `CREATE_BUILD.md` |
 | I004-02 | I004 | Passives 型別與 build parsing | Unscheduled | Unscheduled | I004-01 | 更新 Rust / TS 型別與讀取路徑，保持與 build JSON schema 對齊 |
 | I004-03 | I004 | Passives 卡片渲染 | Unscheduled | Unscheduled | I004-02 | 在現有 Passives 卡顯示文字步驟、關鍵節點或等級段 |

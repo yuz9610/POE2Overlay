@@ -88,7 +88,7 @@ npm.cmd run tauri -- build
 ### BD Manager 界面（IA 摘要）
 
 1. **列表**（I002-03 / I002-05）：`src-bd-manager/useBuildList.ts` + `BuildListView.tsx` 顯示 `data/build/*.json` 縮略（name、檔名、職業、tags、來源、語言／版本）；單檔載入失敗仍列出行並標記錯誤；空目錄顯示 `noBuildsInData`；訂閱 `build-files-changed` 自動重新整理。`buildStateLabels.ts` 對齊 I002-01 taxonomy 文案。
-2. **詳情／編輯**（I002-04 / I002-05）：點列表進入 `BuildDetailView.tsx`；`useBuildEditor.ts` 載入／儲存（`ensureSupportedBuild` / `prepareBuildForSave`）；載入失敗專用面板；儲存失敗保留 draft 並可重試；外部改檔時 `diskUpdated` 提示（有未存編輯 warn + 重新載入／保留；無未存則自動同步）。結構化表單編輯核心欄位（`name`、`overview`、`character`、`tags`、`source`、`stages` 內 `skillLinks`／`mainSkillRefs`／`gear`、`extraHints`（`areaRef`））；`id`／`gameVersion` 唯讀；`save_build_info` 寫回 JSON（pretty-print、UTF-8 無 BOM、LF、`schemaVersion: "1.0"`（I030-09 起 runtime 1.0-only））。Catalog 聯動：`load_areas_catalog_summary`、`load_gear_catalog`、`load_gem_data`；stages 以 **分頁** 編輯，每 stage 含技能連結與裝備計畫（可「與上一階段相同」）。
+2. **詳情／編輯**（I002-04 / I002-05）：點列表進入 `BuildDetailView.tsx`；`useBuildEditor.ts` 載入／儲存（`ensureSupportedBuild` / `prepareBuildForSave`）；載入失敗專用面板；儲存失敗保留 draft 並可重試；外部改檔時 `diskUpdated` 提示（有未存編輯 warn + 重新載入／保留；無未存則自動同步）。結構化表單編輯核心欄位（`name`、`overview`、`character`、`tags`、`source`、`stages` 內 `skillLinks`／`mainSkillRefs`／`gear`、`extraHints`（`areaRef`））；`id`／`gameVersion` 唯讀；`save_build_info` 寫回 JSON（pretty-print、UTF-8 無 BOM、LF、`schemaVersion: "1.0"`（I030-09 起 runtime 1.0-only））。Catalog 聯動：`load_areas_catalog_summary`、`load_gear_catalog`、`load_gem_data`；stages 以 **分頁** 編輯，每 stage 含技能連結與裝備計畫（可「與上一階段相同」）。裝備計畫可用 `upgradeByAffix` 指定「升級依據」詞綴，讓 Overlay 以該詞綴當前 tier 取代底材名稱。Draft detail 可呼叫 `convert_build_draft` 將 `draft-1` 依 `catalog.db` 轉成 1.0 candidate，顯示 matched / low-confidence / unmatched diagnostics；`publish_converted_build` 在 Rust 端驗證所有 refs 存在於 catalog 後才寫入 `data/build/`。
 
 ---
 
@@ -161,7 +161,7 @@ POE2Overlay/
 | Runtime default | 未設定時 default `zh-TW`；I030 v1 暫不自動採用 OS locale |
 | `Client.txt` identity | `Client.txt` area name 是 lookup alias；catalog 需支援 `zh-CN` / `zh-TW` / `en` aliases 對應 stable area id |
 | Overlay 寫入 | 正常模式只讀；dev mode area card edit 是 area catalog 寫入例外 |
-| Build JSON | 只有來自 catalog 的資料透過 catalog reference 做多語顯示；`schemaVersion "1.0"` 為 runtime 唯一支援版本（`gemRefs`、`baseRefs`、`areaRef`、`mainSkillRefs`）；v2 自 I030-09 起 runtime 不再讀取；schema 見 [BUILD_JSON.md](./BUILD_JSON.md) |
+| Build JSON | 只有來自 catalog 的資料透過 catalog reference 做多語顯示；`schemaVersion "1.0"` 為 runtime 唯一支援版本（`gemRefs`、`baseRefs`、`areaRef`、`mainSkillRefs`、`gear[].upgradeByAffix`）；v2 自 I030-09 起 runtime 不再讀取；schema 見 [BUILD_JSON.md](./BUILD_JSON.md) |
 
 Task ownership：
 
@@ -169,7 +169,8 @@ Task ownership：
 |------|------|
 | I030-01 | 本節與 [LOCALE_ARCHITECTURE.md](./LOCALE_ARCHITECTURE.md) 的架構決策 |
 | I030-02 | [CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)：areas、Client.txt aliases、rewards、skills、bases、modifiers 等 catalog 多語 schema |
-| I030-04 | Catalog locale 讀取與顯示（Overlay / BD Manager / Catalog Dev）+ Settings UI locale 下拉（zh-TW / zh-CN / en）+ locale 切換 reload（save_settings 偵測 + pply_locale_change 重建 loader / eload_area_hints / emit locale-changed）。BD Manager load_gear_catalog / load_modifier_families legacy JSON path 仍為 zh-TW，留給後續 task 切換至 catalog.db |
+| I030-04 | Catalog locale 讀取與顯示（Overlay / BD Manager / Catalog Dev）+ Settings UI locale 下拉（zh-TW / zh-CN / en）+ locale 切換 reload（save_settings 偵測 + pply_locale_change 重建 loader / 
+eload_area_hints / emit locale-changed）。BD Manager load_gear_catalog / load_modifier_families legacy JSON path 仍為 zh-TW，留給後續 task 切換至 catalog.db |
 | I030-07 | Build JSON catalog-reference schema（[BUILD_JSON.md § 1.0 Schema](./BUILD_JSON.md#build-json-10-schema)） |
 | I030-08 | UI chrome i18n（react-i18next；三 binary 各自獨立 i18next instance；Overlay 與 Catalog Dev 將 `locale`（catalog data）與 UI i18n 合併為單一 dropdown，label 依語系顯示為「語言／语言／Language」；BD Manager 只控 UI；resources 在 `src/i18n/{shared,overlay,bd-manager,catalog-dev}/{zh-TW,zh-CN,en}.ts`） |
 | I030-09 | Build JSON 1.0 runtime 讀取 + v2 → 1.0 migration（從 I030-07 schema contract 實作） |
@@ -213,7 +214,7 @@ Task ownership：
 | `WatcherStatusSection.tsx` | 設定頁 Client.txt 連線狀態診斷（healthy 極簡、problem 顯示可行動原因） |
 | `useCollectionTaskSync` | 將收集任務完成狀態同步到 `lastArea.rewards` |
 | `useCardStack` | 卡片折疊、高度、`localStorage` 面板布局（`src/cards/storage.ts`） |
-| `BuildEquipmentCard` | 依 `currentStage` + `gearPlansForStage`（`buildSchema.ts`）解析 `stages[].gear`／`gearSameAsPrevious`；visible gear id 按 **profile 名** 持久化至 `localStorage`（`poe2-overlay-gear-visibility:{profileName}`） |
+| `BuildEquipmentCard` | 依 `currentStage` + `gearPlansForStage`（`buildSchema.ts`）解析 `stages[].gear`／`gearSameAsPrevious`；裝備標題預設顯示依角色等級解析的 `baseRefs`，若 gear 設定 `upgradeByAffix` 則改顯示該詞綴當前 tier；visible gear id 按 **profile 名** 持久化至 `localStorage`（`poe2-overlay-gear-visibility:{profileName}`） |
 | `useReminders` | 依角色等級計算 active 提醒 |
 
 靜態配置（gem reminders 等）在 `useOverlayData` 啟動時載入一次，經 props 傳入子元件，避免重複 `invoke`。
@@ -277,9 +278,10 @@ flowchart LR
 | `detect_client_txt` | 自動偵測 PoE2 日誌路徑 |
 | `pick_client_txt_path` | Overlay 設定：**瀏覽…** 原生選檔（`rfd`，`.txt`） |
 | `list_build_files` / `load_build_info` / `save_build_info` | BD 列表、讀取、寫回（`save_build_info` 主要供 BD Manager） |
-| `list_build_drafts` / `load_build_draft` / `save_build_draft` / `import_build_json` / `pick_and_import_build_json` | BD Manager：draft 列表／讀寫；**Import**（原生檔案選擇 → draft-1 校驗並寫入 `.drafts/` 後刪除來源檔；v2／v3 略過校驗 → `data/build/`） |
-| `load_catalog_dev_browse_summary` / `load_catalog_dev_browse_detail` | **Catalog Dev only**：讀 runtime 或 candidate `catalog.db`（domains: areas/skills/item-bases/modifiers；areas 讀 schema 1.0 `catalog_area_*` + `catalog_localized_text.resource = areas`，不 fallback legacy area tables） |
-| `load_areas_catalog_summary` / `load_gear_catalog` | BD Manager（及 Overlay 輔助）：legacy areas / 裝備 catalog |
+| `list_build_drafts` / `load_build_draft` / `save_build_draft` / `import_build_json` / `pick_and_import_build_json` | BD Manager：draft 列表／讀寫；**Import**（原生檔案選擇 → draft-1 校驗並寫入 `.drafts/` 後刪除來源檔；published 1.0 → `data/build/`） |
+| `convert_build_draft` / `publish_converted_build` | BD Manager：讀 `.drafts/<id>.json`，以 `catalog.db` 匹配 gems / item bases / modifiers / areas 產生 Build JSON 1.0 candidate 與 diagnostics；發布時驗證所有 refs 都是 catalog valid ref，再寫入 `data/build/<id>.json` |
+| `load_catalog_dev_browse_summary` / `load_catalog_dev_browse_detail` | **Catalog Dev only**：讀 runtime 或 candidate `catalog.db`（domains: areas/skills/item-bases/modifiers；areas 讀 schema 1.0 `catalog_area_*` + `catalog_localized_text.resource = areas`，不 fallback legacy area tables）。Modifiers 樹自 I032-04 follow-up 3 起為 3 層 `group → category → 「{source} {generation}」`，葉節點 = `templatize(mod_text)` 詞綴（將每筆 `mod_text` 內所有 `(N-N)` 範圍與裸數字統一替換為 `#`），同範本的所有 tier 在 detail view 以 `tier1` / `tier2` / … 欄位展開為階梯；例：`單手武器 → 法杖 → 基礎 前綴 → "#% 法術傷害提高"`。`source_type` 的中／英標籤由 Rust 常數 `source_type_label` 提供（DB 無對應 i18n 字串）；同範本可跨多個 `mod_families`（在 detail 的 `modFamilies` 欄位列出）。`entry.id` 仍維持 4 段 `category_slug|mod_families|tier_number|generation_type_id`（代表 row 為該桶最小 `tier_number`），保持與既有 detail 載入路徑相容 |
+| `load_areas_catalog_summary` / `load_gear_catalog` | BD Manager（及 Overlay 輔助）：legacy areas / 裝備 catalog。`load_gear_catalog` 自 I032-04 follow-up 起以積定 `categorySlug`（poe2db page slug，例如 `Bows`、`Body_Armours`）為 SOT 對應 slot / bases / affixes，並補上 `body` / `helm` 槽位；slot 分派改為 slug-only（不再依賴 zh-TW 字面 fallback），跨 locale 不會掉資料。I032-04 follow-up 2 起 `GearAffixOption` 帶 `sourceType`；BD Manager 只暴露 normal / essence / perfect_essence（`BD_MANAGER_MODIFIER_SOURCES`），`desecrated` 在後端先過濾，前端不出現於詞綴 sub-tab。follow-up 4 起去重 key 進一步包含 `templatize(mod_text)` （與 `catalog_dev_browse::browse_modifiers` 共用 `templatize_mod_text` 純函式），讓同 `modFamily` 但 `mod_text` 不同的詞綴模板（如 Wand `WeaponDamageTypePrefix` 展開為 `#% 增加法術傷害` / `#% 增加火焰傷害` ⋯⋯）各自成為獨立 picker option；`GearAffixOption` 多帶 `template` 欄位、`BuildGearAffix` 多帶可選 `template?` 欄位 （locale-stable 詞綴 identity，1.0 build 無此欄位時 BD picker 以 `modFamily` 一對一 fallback）。follow-up 7：核心 modifier row 讀取統一搬到 `storage::catalog::sqlite::modifier_query`（`ModifierRow` + `read_modifier_rows` + `templatize_mod_text` / `normalize_generation_type_id` / `base_category_slug` / `extract_attribute_code` / `attribute_code_rank`），`bd_catalog` 與 `catalog_dev_browse` 共用；`affix_options_by_category` 同時實作 **source-priority 去重**（`normal > essence > perfect_essence`：同 `(base_slug, generation_type, template)` 優先保留 normal）與 **attribute_codes 顯示用標籤**（`GearAffixOption.attributeCodes: string[]`，列出該詞綴所及的屬性 variant，例如 `[力, 力敏, 力智]`；當 bucket 覆蓋 base 的所有 attribute variant 時自動省略）；attribute_codes **永不寫入** `BuildGearAffix`，純粹給 BD Manager picker label 用，前端透過 `gear.attributeCode.*` i18n 渲染；同時 BD Manager `MultiSelect` 已選 chip 支援 HTML5 native drag-and-drop 排序，順序以原序寫回 `BuildGearAffix.affixes` 陣列 |
 | `start_catalog_fetch` / `stop_catalog_fetch` / `clear_poe2db_staging` / `get_catalog_fetch_status` / `get_catalog_fetch_manifest` / `get_catalog_fetch_run` / `get_catalog_fetch_events` / `list_poe2db_staging_domains` | **Catalog Dev only**：資料管理 **抓取**。背景 thread 觸發 poe2db fetch（`start_catalog_fetch` 接受 `{ smoke, retryFailed?, domains?, locales? }`；`retryFailed` 只重試 `fetch-events.json` 中失敗項，累計數字寫入 `fetch-run.json`）；產物歸檔到 `data/stage/fetch/`；與其他 pipeline job 互斥 |
 | `start_catalog_process` / `clear_poe2db_normalized` / `get_catalog_process_status` / `get_catalog_validation_summary` / `list_poe2db_normalized_domains` | **Catalog Dev only**：資料管理 **清理**。讀抓取產物後輸出 cleaned records、manifest、validation summary 到 `data/stage/clean/`；清理 report 只供診斷與後續生成參考，**不作 gate**；與其他 pipeline job 互斥 |
 | `start_catalog_diff` / `clear_poe2db_diff` / `get_catalog_diff_status` / `get_catalog_diff_report` | **Catalog Dev only**：資料管理 **DB 對比**。只比較候選 DB（`data/stage/catalog.db`）與既有 runtime `data/catalog.db`；輸出 `data/stage/diff/diff-report.json`；event `catalog-diff-status-changed`；與其他 pipeline job 互斥 |

@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>POE2 Overlay — 系統架構總覽</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang TC', sans-serif;
+  background: #f8f9fa;
+  color: #1a1a2e;
+  padding: 32px 24px;
+  max-width: 900px;
+  margin: 0 auto;
+}
+h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+.hero-sub { font-size: 13px; color: #6b7280; margin-bottom: 32px; }
+
+.section { margin-bottom: 36px; }
+.section-title {
+  font-size: 12px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.8px; color: #6b7280; margin-bottom: 14px;
+  padding-bottom: 6px; border-bottom: 1px solid #e5e7eb;
+}
+
+/* ── Box base ── */
+.box {
+  border-radius: 9px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* PROGRAM boxes */
+.box-program { border: 2px solid; background: #fff; }
+.box-program .bh {
+  padding: 7px 12px 6px;
+  display: flex; align-items: center; gap: 7px;
+}
+.box-program .bh .bicon { font-size: 14px; }
+.box-program .bh .btitle { font-size: 13px; font-weight: 800; }
+.box-program .bd {
+  padding: 5px 12px 9px;
+  font-size: 11px; line-height: 1.45; color: #4b5563;
+  border-top: 1px solid rgba(0,0,0,0.07);
+}
+.box-program .btag {
+  position: absolute; top: 7px; right: 10px;
+  font-size: 8px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.5px; padding: 2px 6px; border-radius: 6px;
+}
+
+/* DATA boxes */
+.box-data {
+  border: 1.5px solid; background: #fff;
+  padding: 9px 12px;
+  display: flex; align-items: flex-start; gap: 9px;
+}
+.box-data .dicon { font-size: 20px; line-height: 1; margin-top: 1px; flex-shrink: 0; }
+.box-data .dtitle { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+.box-data .dsub { font-size: 11px; color: #6b7280; line-height: 1.4; }
+.box-data .dtag {
+  display: inline-block; font-size: 8px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.5px; padding: 2px 6px; border-radius: 6px; margin-top: 5px;
+}
+
+.optional { border-style: dashed !important; }
+
+/* Green (Catalog Dev) */
+.prog-green .bh { background: #e6f4ea; }
+.prog-green { border-color: #34a853; }
+.prog-green .bh .btitle { color: #1e7e34; }
+.prog-green .btag { background: #e6f4ea; color: #1e7e34; }
+
+/* Purple (BD Manager) */
+.prog-purple .bh { background: #ede7f6; }
+.prog-purple { border-color: #673ab7; }
+.prog-purple .bh .btitle { color: #4527a0; }
+.prog-purple .btag { background: #ede7f6; color: #4527a0; }
+
+/* Dark gold (Overlay) */
+.prog-dark .bh { background: #1a1a2e; }
+.prog-dark { border-color: #e4b800; }
+.prog-dark .bh .btitle { color: #f5c518; }
+.prog-dark .bd { color: #6b7280; }
+.prog-dark .btag { background: #2a2a40; color: #e4b800; }
+.prog-dark .bh-detail { display: flex; gap: 8px; padding: 8px 12px 10px; flex-wrap: wrap; }
+.prog-dark .bh-detail .mod {
+  background: rgba(228,184,0,0.1); border: 1px solid rgba(228,184,0,0.3);
+  border-radius: 7px; padding: 5px 14px; text-align: center;
+}
+.prog-dark .bh-detail .mod .mname { font-size: 12px; font-weight: 700; color: #e4b800; }
+.prog-dark .bh-detail .mod .mdesc { font-size: 10px; color: #9ca3af; margin-top: 1px; }
+.prog-dark .bh-detail .mod.opt-mod {
+  border-style: dashed; border-color: rgba(156,39,176,0.5);
+  background: rgba(156,39,176,0.08);
+}
+.prog-dark .bh-detail .mod.opt-mod .mname { color: #ce93d8; }
+
+/* Data color themes */
+.data-ext    { border-color: #9ca3af; background: #f9fafb; }
+.data-ext    .dtitle { color: #374151; }
+.data-ext    .dtag { background: #f3f4f6; color: #6b7280; }
+
+.data-blue   { border-color: #4285f4; background: #f5f8ff; }
+.data-blue   .dtitle { color: #1a5cb5; }
+.data-blue   .dtag { background: #e8f0fe; color: #1a5cb5; }
+
+.data-orange { border-color: #fb8c00; background: #fffbf5; }
+.data-orange .dtitle { color: #c05c00; }
+.data-orange .dtag { background: #fff3e0; color: #c05c00; }
+
+.data-purple { border-color: #9c27b0; background: #fdf8ff; }
+.data-purple .dtitle { color: #6a0080; }
+.data-purple .dtag { background: #f3e8fd; color: #6a0080; }
+
+.data-purple2 { border-color: #673ab7; background: #f5f0ff; }
+.data-purple2 .dtitle { color: #4527a0; }
+.data-purple2 .dtag { background: #ede7f6; color: #4527a0; }
+
+/* Layout */
+.diagram-container { background: white; border-radius: 12px; border: 1px solid #e5e7eb; padding: 24px; overflow-x: auto; }
+.diagram-wrap { position: relative; min-width: 580px; }
+.cols { display: grid; grid-template-columns: 1fr 80px 1fr; }
+.col { display: flex; flex-direction: column; gap: 11px; }
+.overlay-row { margin-top: 12px; }
+
+/* Role cards */
+.roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.role-card { border-radius: 10px; padding: 14px; border: 1.5px solid; }
+.role-card .rc-tag {
+  font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
+  padding: 2px 7px; border-radius: 10px; display: inline-block; margin-bottom: 7px;
+}
+.role-card .rc-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.role-card .rc-desc { font-size: 11px; line-height: 1.5; opacity: 0.8; }
+.rc-catalog { background: #e6f4ea; border-color: #34a853; color: #1e7e34; }
+.rc-catalog .rc-tag { background: #34a853; color: white; }
+.rc-bd      { background: #ede7f6; border-color: #673ab7; color: #4527a0; }
+.rc-bd      .rc-tag { background: #673ab7; color: white; }
+.rc-auto    { background: #e8f0fe; border-color: #4285f4; color: #1a5cb5; }
+.rc-auto    .rc-tag { background: #4285f4; color: white; }
+.rc-overlay { background: #1a1a2e; border-color: #e4b800; color: #f5c518; }
+.rc-overlay .rc-tag { background: #e4b800; color: #1a1a2e; }
+.rc-overlay .rc-desc { color: #c9a800; }
+
+/* Steps */
+.steps { display: flex; flex-direction: column; gap: 10px; }
+.step {
+  display: flex; align-items: flex-start; gap: 12px;
+  background: white; border-radius: 10px; padding: 12px 14px;
+  border: 1px solid #e5e7eb;
+}
+.step-num {
+  min-width: 24px; height: 24px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 800; margin-top: 1px;
+}
+.sn-green  { background: #e6f4ea; color: #34a853; }
+.sn-blue   { background: #e8f0fe; color: #4285f4; }
+.sn-purple { background: #ede7f6; color: #673ab7; }
+.sn-orange { background: #fff3e0; color: #fb8c00; }
+.step-content .st-title { font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+.step-content .st-desc  { font-size: 11px; color: #6b7280; line-height: 1.5; }
+.badge {
+  display: inline-block; font-size: 9px; font-weight: 600; padding: 1px 6px;
+  border-radius: 10px; margin-left: 6px; vertical-align: middle;
+}
+.b-optional { background: #f3e8fd; color: #9c27b0; border: 1px dashed #9c27b0; }
+
+/* Artifacts */
+.artifacts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.artifact { border-radius: 8px; padding: 10px 12px; border: 1.5px solid; }
+.art-title { font-size: 12px; font-weight: 700; margin-bottom: 3px; }
+.art-desc  { font-size: 10px; opacity: 0.75; line-height: 1.4; }
+.art-orange  { background: #fff3e0; border-color: #fb8c00; color: #e65100; }
+.art-purple  { background: #f3e8fd; border-color: #9c27b0; color: #6a0080; }
+.art-purple2 { background: #ede7f6; border-color: #673ab7; color: #4527a0; }
+
+/* Legend */
+.legend {
+  display: flex; flex-wrap: wrap; gap: 12px;
+  margin-top: 16px; padding-top: 12px;
+  border-top: 1px solid #e5e7eb;
+}
+.li { display: flex; align-items: center; gap: 5px; font-size: 10px; color: #6b7280; }
+.ld { width: 32px; height: 13px; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<h1>⚔️ POE2 Overlay — 系統架構總覽</h1>
+<p class="hero-sub">High-Level Project Overview · 數據流、角色職責、Schema 生命週期<br>
+<span style="font-size:12px">⚙️ = 程序 / App（本項目提供）　　📄🗄️ = 數據 / 文件 / 資料庫</span></p>
+
+<!-- ─── 角色職責 ─── -->
+<div class="section">
+  <div class="section-title">角色職責</div>
+  <div class="roles">
+    <div class="role-card rc-catalog">
+      <span class="rc-tag">⚙️ App · Catalog Dev</span>
+      <div class="rc-title">🔧 Catalog 開發者</div>
+      <div class="rc-desc">從 poe2db 提取裝備、詞綴、技能等原始數據，整理成 Catalog DB，供 Overlay 與 BD Manager 共用。</div>
+    </div>
+    <div class="role-card rc-bd">
+      <span class="rc-tag">⚙️ App · BD Manager</span>
+      <div class="rc-title">👔 BD 管理者</div>
+      <div class="rc-desc">Import AI 生成的 Draft-1 JSON，查詢 Catalog DB 進行 ID 對齊與標準化，輸出 1.0 Schema JSON。</div>
+    </div>
+    <div class="role-card rc-auto">
+      <span class="rc-tag">🤖 自動化</span>
+      <div class="rc-title">Prompt / AI</div>
+      <div class="rc-desc">解析任意來源的 Build 資料（網站、文檔、攻略），自動生成 Draft-1 Schema JSON 初稿。</div>
+    </div>
+    <div class="role-card rc-overlay">
+      <span class="rc-tag">⚙️ App · Overlay</span>
+      <div class="rc-title">⚔️ POE2 Overlay</div>
+      <div class="rc-desc">讀取 Catalog DB 顯示 Hint 與 Reward。可選讀取 1.0 Schema 顯示 BD 卡片資訊。</div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── 架構圖 ─── -->
+<div class="section">
+  <div class="section-title">數據流架構圖</div>
+  <div class="diagram-container">
+    <div class="diagram-wrap">
+      <div class="cols">
+
+        <!-- LEFT COLUMN -->
+        <div class="col" id="col-left">
+          <div id="b-poe2db" class="box box-data data-ext">
+            <div class="dicon">🌐</div>
+            <div>
+              <div class="dtitle">poe2db</div>
+              <div class="dsub">裝備・詞綴・技能原始數據</div>
+              <span class="dtag">外部網站</span>
+            </div>
+          </div>
+          <div id="b-catalog-dev" class="box box-program prog-green">
+            <div class="bh"><span class="bicon">⚙️</span><span class="btitle">Catalog Dev</span></div>
+            <span class="btag">App</span>
+            <div class="bd">提取 poe2db 數據，整理成標準化 Catalog DB</div>
+          </div>
+          <div id="b-catalog-db" class="box box-data data-orange">
+            <div class="dicon">🗄️</div>
+            <div>
+              <div class="dtitle">Catalog DB</div>
+              <div class="dsub">裝備・詞綴・技能 catalog</div>
+              <span class="dtag">資料庫</span>
+            </div>
+          </div>
+        </div>
+
+        <div></div><!-- middle gap -->
+
+        <!-- RIGHT COLUMN -->
+        <div class="col" id="col-right">
+          <div id="b-build-data" class="box box-data data-ext">
+            <div class="dicon">📄</div>
+            <div>
+              <div class="dtitle">Build 資料</div>
+              <div class="dsub">網站・文檔・攻略・論壇</div>
+              <span class="dtag">外部資料</span>
+            </div>
+          </div>
+          <div id="b-prompt-ai" class="box box-data data-blue">
+            <div class="dicon">🤖</div>
+            <div>
+              <div class="dtitle">Prompt / AI</div>
+              <div class="dsub">解析 Build 資料，結構化輸出</div>
+              <span class="dtag">自動化</span>
+            </div>
+          </div>
+          <div id="b-draft-json" class="box box-data data-purple">
+            <div class="dicon">📋</div>
+            <div>
+              <div class="dtitle">Draft-1 Schema JSON</div>
+              <div class="dsub">初稿，尚未對齊 Catalog ID</div>
+              <span class="dtag">JSON 文件</span>
+            </div>
+          </div>
+          <div id="b-bd-manager" class="box box-program prog-purple">
+            <div class="bh"><span class="bicon">⚙️</span><span class="btitle">BD Manager</span></div>
+            <span class="btag">App</span>
+            <div class="bd">Import Draft-1 JSON + 查詢 Catalog DB，輸出標準化 1.0 Schema</div>
+          </div>
+          <div id="b-schema-10" class="box box-data data-purple2 optional">
+            <div class="dicon">✅</div>
+            <div>
+              <div class="dtitle">1.0 Schema JSON</div>
+              <div class="dsub">標準化 Build Detail（可選輸入）</div>
+              <span class="dtag">JSON 文件</span>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /cols -->
+
+      <!-- OVERLAY full width -->
+      <div class="overlay-row">
+        <div id="b-overlay" class="box box-program prog-dark">
+          <div class="bh"><span class="bicon" style="font-size:16px">⚔️</span><span class="btitle" style="font-size:14px">POE2 Overlay</span></div>
+          <span class="btag">App</span>
+          <div class="bh-detail">
+            <div class="mod">
+              <div class="mname">Hint &amp; Reward</div>
+              <div class="mdesc">讀取 Catalog DB</div>
+            </div>
+            <div class="mod opt-mod">
+              <div class="mname">BD Cards <span style="font-size:9px;font-weight:400;opacity:0.7">可選</span></div>
+              <div class="mdesc">讀取 1.0 Schema JSON</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SVG arrows -->
+      <svg id="arrows" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:visible">
+        <defs>
+          <marker id="ah-green"  markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#34a853"/></marker>
+          <marker id="ah-orange" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#fb8c00"/></marker>
+          <marker id="ah-orange2" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#fb8c00" opacity="0.85"/></marker>
+          <marker id="ah-blue"   markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#4285f4"/></marker>
+          <marker id="ah-purple" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#673ab7"/></marker>
+          <marker id="ah-purple-opt" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#9c27b0" opacity="0.8"/></marker>
+        </defs>
+      </svg>
+    </div><!-- /diagram-wrap -->
+
+    <!-- Legend -->
+    <div class="legend">
+      <div class="li">
+        <div class="ld" style="background:#e6f4ea; border:2px solid #34a853; background-image:linear-gradient(to bottom,#e6f4ea 45%,white 45%)"></div>
+        ⚙️ 程序 / App（本項目）
+      </div>
+      <div class="li"><div class="ld" style="background:#fffbf5; border:1.5px solid #fb8c00"></div>🗄️ 資料庫</div>
+      <div class="li"><div class="ld" style="background:#fdf8ff; border:1.5px solid #9c27b0"></div>📋 JSON 文件</div>
+      <div class="li"><div class="ld" style="background:#f9fafb; border:1.5px solid #9ca3af"></div>外部資料源</div>
+      <div class="li">
+        <div class="ld" style="background:#f5f0ff; border:1.5px dashed #673ab7"></div>
+        可選功能
+      </div>
+      <div class="li">
+        <svg width="28" height="10"><line x1="0" y1="5" x2="28" y2="5" stroke="#fb8c00" stroke-width="2"/></svg>
+        Catalog 數據流
+      </div>
+      <div class="li">
+        <svg width="28" height="10"><line x1="0" y1="5" x2="28" y2="5" stroke="#673ab7" stroke-width="2"/></svg>
+        BD 數據流
+      </div>
+      <div class="li">
+        <svg width="28" height="10"><line x1="0" y1="5" x2="28" y2="5" stroke="#9c27b0" stroke-width="2" stroke-dasharray="5,4"/></svg>
+        可選數據流
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── 五步流程 ─── -->
+<div class="section">
+  <div class="section-title">端到端流程（五步）</div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num sn-green">1</div>
+      <div class="step-content">
+        <div class="st-title">⚙️ Catalog Dev 建立 Catalog DB</div>
+        <div class="st-desc">Catalog Dev App 從 poe2db 提取裝備、詞綴、技能數據，整理成標準化 Catalog DB。此步驟獨立進行，為其他所有功能提供基礎數據。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num sn-blue">2</div>
+      <div class="step-content">
+        <div class="st-title">Build 資料 → AI → Draft-1 Schema JSON</div>
+        <div class="st-desc">任何 Build 相關資料（網站、文檔、攻略）作為 Prompt 輸入，AI 解析後輸出 Draft-1 Schema JSON 初稿，內容已結構化但尚未對齊 Catalog ID。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num sn-purple">3</div>
+      <div class="step-content">
+        <div class="st-title">⚙️ BD Manager 標準化 → 1.0 Schema JSON</div>
+        <div class="st-desc">BD Manager App Import Draft-1 JSON，同時查詢 Catalog DB 中的標準 ID 與名稱，完成對齊後輸出符合規格的 1.0 Schema JSON。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num sn-orange">4</div>
+      <div class="step-content">
+        <div class="st-title">⚙️ Overlay 核心功能 — Hint &amp; Reward</div>
+        <div class="st-desc">POE2 Overlay 讀取 Catalog DB，在遊戲中即時顯示裝備 Hint 與 Reward 資訊。</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num sn-purple">5</div>
+      <div class="step-content">
+        <div class="st-title">⚙️ Overlay 可選功能 — BD Cards
+          <span class="badge b-optional">可選</span>
+        </div>
+        <div class="st-desc">Overlay 可額外載入指定的 1.0 Schema JSON，啟用 BD 相關卡片顯示，呈現完整的 Build Detail 資訊。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── 核心數據產物 ─── -->
+<div class="section">
+  <div class="section-title">核心數據產物</div>
+  <div class="artifacts">
+    <div class="artifact art-orange">
+      <div class="art-title">🗄️ Catalog DB</div>
+      <div class="art-desc">由 Catalog Dev App 維護。裝備、詞綴、技能的標準化 catalog。Overlay 與 BD Manager 共用，是整個系統的數據基礎。</div>
+    </div>
+    <div class="artifact art-purple">
+      <div class="art-title">📋 Draft-1 Schema JSON</div>
+      <div class="art-desc">AI 自動生成的 Build 初稿 JSON。結構化但尚未對齊 Catalog ID，需由 BD Manager App 處理。</div>
+    </div>
+    <div class="artifact art-purple2">
+      <div class="art-title">✅ 1.0 Schema JSON</div>
+      <div class="art-desc">BD Manager App 輸出的標準化版本。Overlay 可選讀取，驅動 BD 卡片功能。也是對外分享 Build 的標準格式。</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const wrap = document.querySelector('.diagram-wrap');
+const svg  = document.getElementById('arrows');
+
+function rel(el) {
+  const r  = el.getBoundingClientRect();
+  const wr = wrap.getBoundingClientRect();
+  return {
+    cx: r.left - wr.left + r.width  / 2,
+    cy: r.top  - wr.top  + r.height / 2,
+    top:    r.top    - wr.top,
+    bottom: r.bottom - wr.top,
+    left:   r.left   - wr.left,
+    right:  r.right  - wr.left,
+    w: r.width, h: r.height
+  };
+}
+
+function mkline(x1, y1, x2, y2, color, dashed, marker) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  el.setAttribute('x1', x1); el.setAttribute('y1', y1);
+  el.setAttribute('x2', x2); el.setAttribute('y2', y2);
+  el.setAttribute('stroke', color); el.setAttribute('stroke-width', '2');
+  if (dashed) el.setAttribute('stroke-dasharray', '5,4');
+  if (marker) el.setAttribute('marker-end', `url(#${marker})`);
+  svg.appendChild(el);
+}
+
+function mkpath(d, color, dashed, marker) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  el.setAttribute('d', d); el.setAttribute('stroke', color);
+  el.setAttribute('stroke-width', '2'); el.setAttribute('fill', 'none');
+  if (dashed) el.setAttribute('stroke-dasharray', '5,4');
+  if (marker) el.setAttribute('marker-end', `url(#${marker})`);
+  svg.appendChild(el);
+}
+
+function mklabel(x, y, text, bg, fg) {
+  const g    = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  const tw   = text.length * 5.5 + 10;
+  const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  rect.setAttribute('x', x - tw/2); rect.setAttribute('y', y - 7);
+  rect.setAttribute('width', tw); rect.setAttribute('height', 14);
+  rect.setAttribute('rx', 7); rect.setAttribute('fill', bg || '#fff');
+  rect.setAttribute('stroke', fg || '#e5e7eb'); rect.setAttribute('stroke-width', '1');
+  const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  t.setAttribute('x', x); t.setAttribute('y', y + 4);
+  t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', '9');
+  t.setAttribute('font-weight', '700');
+  t.setAttribute('font-family', '-apple-system, BlinkMacSystemFont, sans-serif');
+  t.setAttribute('fill', fg || '#6b7280'); t.textContent = text;
+  g.appendChild(rect); g.appendChild(t); svg.appendChild(g);
+}
+
+function drawAll() {
+  svg.innerHTML = svg.querySelector('defs').outerHTML; // keep defs, clear paths
+
+  const poe    = rel(document.getElementById('b-poe2db'));
+  const catdev = rel(document.getElementById('b-catalog-dev'));
+  const catdb  = rel(document.getElementById('b-catalog-db'));
+  const build  = rel(document.getElementById('b-build-data'));
+  const ai     = rel(document.getElementById('b-prompt-ai'));
+  const draft  = rel(document.getElementById('b-draft-json'));
+  const bdmgr  = rel(document.getElementById('b-bd-manager'));
+  const s10    = rel(document.getElementById('b-schema-10'));
+  const ov     = rel(document.getElementById('b-overlay'));
+
+  // Catalog pipeline
+  mkline(poe.cx,    poe.bottom,    catdev.cx, catdev.top - 2, '#34a853', false, 'ah-green');
+  mkline(catdev.cx, catdev.bottom, catdb.cx,  catdb.top  - 2, '#fb8c00', false, 'ah-orange');
+
+  // BD pipeline
+  mkline(build.cx, build.bottom, ai.cx,    ai.top    - 2, '#4285f4', false, 'ah-blue');
+  mkline(ai.cx,    ai.bottom,    draft.cx, draft.top - 2, '#673ab7', false, 'ah-purple');
+  mkline(draft.cx, draft.bottom, bdmgr.cx, bdmgr.top - 2, '#673ab7', false, 'ah-purple');
+  mkline(bdmgr.cx, bdmgr.bottom, s10.cx,   s10.top   - 2, '#673ab7', false, 'ah-purple');
+
+  // ★ Catalog DB → BD Manager (L-shape)
+  const lx = catdb.right + (bdmgr.left - catdb.right) * 0.5;
+  mkpath(
+    `M ${catdb.right} ${catdb.cy} L ${lx} ${catdb.cy} L ${lx} ${bdmgr.cy} L ${bdmgr.left + 2} ${bdmgr.cy}`,
+    '#fb8c00', false, 'ah-orange2'
+  );
+  mklabel(lx, catdb.cy - 11, '查詢 Catalog', '#fff3e0', '#c05c00');
+
+  // ★ Catalog DB → Overlay
+  const lox = ov.left + ov.w * 0.28;
+  mkpath(
+    `M ${catdb.cx} ${catdb.bottom} L ${catdb.cx} ${ov.top - 12} L ${lox} ${ov.top - 2}`,
+    '#fb8c00', false, 'ah-orange'
+  );
+
+  // ★ 1.0 Schema → Overlay (optional, dashed)
+  const rox = ov.left + ov.w * 0.65;
+  mkpath(
+    `M ${s10.cx} ${s10.bottom} L ${s10.cx} ${ov.top - 12} L ${rox} ${ov.top - 2}`,
+    '#9c27b0', true, 'ah-purple-opt'
+  );
+}
+
+window.addEventListener('load', drawAll);
+window.addEventListener('resize', drawAll);
+</script>
+
+</body>
+</html>

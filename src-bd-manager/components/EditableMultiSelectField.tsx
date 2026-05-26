@@ -14,6 +14,14 @@ interface EditableMultiSelectFieldProps {
   modalTitle?: string;
   emptyMessage?: string;
   requireSelection?: boolean;
+  /**
+   * Forwarded to the inner `MultiSelect`. Default `true`. Set `false` when
+   * the parent renders its own (richer) representation of the selection
+   * outside the modal — e.g. the gear-plan editor renders selected affixes
+   * as inline draggable cards, so the modal's chip row would just duplicate
+   * them.
+   */
+  showSelectedChips?: boolean;
 }
 
 export function EditableMultiSelectField({
@@ -27,6 +35,7 @@ export function EditableMultiSelectField({
   modalTitle,
   emptyMessage,
   requireSelection = false,
+  showSelectedChips = true,
 }: EditableMultiSelectFieldProps) {
   const { t } = useTranslation();
   const resolvedEmptyLabel = emptyLabel ?? t("multiSelect.emptyValue");
@@ -81,6 +90,7 @@ export function EditableMultiSelectField({
           onChange={setDraft}
           placeholder={resolvedPlaceholder}
           emptyMessage={emptyMessage}
+          showSelectedChips={showSelectedChips}
         />
       </SelectionModal>
     </div>
