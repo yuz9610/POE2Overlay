@@ -121,7 +121,8 @@ Step 6 寫入 `docs/sprints/Sprint X/SUMMARY.md` 時使用下列章節（標題�
 
 | Sprint | 說明 |
 |--------|------|
-| [Sprint 8](./Sprint%208/) | I030-09 Build JSON 1.0 runtime + migration；I030-08 UI chrome i18n（三 app 三 locale baseline，每 binary 獨立 UI locale）；ad-hoc-013 三 app 全 component feature validation + 修復（e2e infra 留 Sprint 9） — Planned |
+| [Sprint 9](./Sprint%209/) | ad-hoc-014 飾品 item bases 抓取 / 清洗 / 生成 DB；ad-hoc-015 BD Manager 顯示優化；I032-04 draft-1 AI JSON import + catalog-assisted Build JSON 1.0 conversion — Planned |
+| [Sprint 8](./Sprint%208/) | I030-09 Build JSON 1.0 runtime + migration；I030-08 UI chrome i18n（三 app 三 locale baseline，每 binary 獨立 UI locale）；ad-hoc-013 三 app 全 component feature validation + 修復（scope cut，剩餘拆 Sprint 9） — [SUMMARY](./Sprint%208/SUMMARY.md) |
 | [Sprint 7](./Sprint%207/) | I030-01、I030-02、I030-04、I030-07 多語言架構、catalog schema、三 app 顯示與 Build JSON schema；I027-03/04 Catalog Dev 全 domain 瀏覽 + 六段式 pipeline；I029-01～04 poe2db 抓取、清洗校驗、diff 與 DB 導入流水線；ad-hoc-010/011/012 areas v2 + 全語系 import + force fallback — [SUMMARY](./Sprint%207/SUMMARY.md) |
 | [Sprint 6](./Sprint%206/) | I027-01 Catalog Dev exe + `--target`；ad-hoc-009 Overlay dev 区域卡内联编辑 — [SUMMARY](./Sprint%206/SUMMARY.md) |
 | [Sprint 5](./Sprint%205/) | ad-hoc-004／006／007／008；I032-01～02 Done；I032-03／ad-hoc-005 Deferred — [SUMMARY](./Sprint%205/SUMMARY.md) |

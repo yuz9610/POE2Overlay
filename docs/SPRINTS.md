@@ -10,29 +10,29 @@
 
 | Area | Status |
 |------|--------|
-| Current Sprint | [Sprint 8](#sprint-8) |
-| Last completed sprint | [Sprint 7](#sprint-7) — [summary](./sprints/Sprint%207/SUMMARY.md) |
+| Current Sprint | [Sprint 9](#sprint-9) |
+| Last completed sprint | [Sprint 8](#sprint-8) — [summary](./sprints/Sprint%208/SUMMARY.md) |
 | In-progress tasks | — |
 | Deferred / waiting | ad-hoc-005、I030-05、I032-03 |
-| Active parent items | I027（Started）、I030（Started）、I032（Started） |
+| Active parent items | I027（Started）、I032（Started） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
 | Task / summary format | [sprints/README.md](./sprints/README.md) |
 
 ## Current Sprint
 
-#### Sprint 8
+#### Sprint 9
 
-Sprint 8 目標：收尾 **I030 全鏈路多語言**——完成 Build JSON 1.0 runtime + migration（I030-09）與 UI chrome i18n 三 app 三 locale baseline（I030-08，**每 binary 獨立 UI locale dropdown**）；ad-hoc-013 對三 app 所有 component 做 feature regression sweep + 修復發現的所有 bug（無上限，剩餘 handoff Sprint 9）。I030 parent item 預計本 sprint Step 6 一次升 Done（I030-05 維持 Deferred；build 顯示 polish 若被 sweep 發現直接併入 ad-hoc-013 修）。e2e test infra 不含在本 sprint，留給 Sprint 9 依 ad-hoc-013 sweep 結果規劃覆蓋範圍。
+Sprint 9 目標：把 Sprint 8 ad-hoc-013 拆出的剩餘問題收斂成三個可驗收 task：補齊飾品 item bases 的抓取 / 清洗 / DB 生成、優化 BD Manager 顯示層三語與 fallback 行為、支援 import draft-1 AI JSON 並轉成可手動修正 / 保存的 Build JSON 1.0。
 
-並行方式：I030-09 與 I030-08 互無依賴可並行；ad-hoc-013 軟依賴前兩者 Accept（可先掃 pre-I030 components）。
+並行方式：ad-hoc-014 是資料流水線；ad-hoc-015 可先處理顯示 polish 並在 ad-hoc-014 完成後驗飾品 slot；I032-04 依賴 I030-09 / I032-02，與 ad-hoc-014 可並行，但 catalog match 品質會受飾品資料完整度影響。
 
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
-| I030-09 | Build JSON 1.0 runtime + migration | Done | 依 I030-07 schema 實作 Rust `BuildInfo` / TS Build 1.0 欄位、`extraHints[].areaRef` catalog 解析、v2→1.0 migration 入口（lazy vs explicit 由 Step 4 決）；至少一份範例 1.0 build；`BUILD_JSON.md` support status 更新。Task doc: [I030-09](./sprints/Sprint%208/I030-09-build-json-1-0-runtime.md) |
-| I030-08 | UI chrome i18n（三 app 三 locale baseline，每 binary 獨立 locale） | Done | `react-i18next` + `i18next` framework；三 app UI chrome strings → translation keys；zh-TW + en + zh-CN 三份 translation（auto-translated baseline）；**每 binary 獨立 settings 檔，置於 `config/`**：`config/overlay-settings.json`、`config/bd-manager-settings.json`、`config/catalog-dev-settings.json`；舊 `data/settings.json` 自動遷移。每 app header 獨立 `Language` dropdown，與 I030-04 catalog locale 解耦。Task doc: [I030-08](./sprints/Sprint%208/I030-08-ui-chrome-i18n.md) |
-| ad-hoc-013 | 三 app 全 component feature validation + 修復 | Done | **Accept 2026-05-26 by scope cut**。已修 BD Manager catalog locale / gear catalog regression，恢復 Overlay areas dev edit 寫 `areasInfo_zh-TW.json` 且不 reimport catalog.db；飾品資料缺口與剩餘顯示 / import scope handoff Sprint 9。Task doc: [ad-hoc-013](./sprints/Sprint%208/ad-hoc-013-component-feature-validation.md) |
+| ad-hoc-014 | 飾品 item bases 抓取、清洗、生成 DB | Planned | 補 rings / belts / amulets item-bases fetch、clean、candidate DB generation；驗證 `catalog_localized_text` 三語與 BD Manager slot picker。Task doc: [ad-hoc-014](./sprints/Sprint%209/ad-hoc-014-accessory-item-bases-catalog.md) |
+| ad-hoc-015 | BD Manager 顯示優化 | Planned | 三語顯示 polish、missing i18n key、raw slug fallback、slot / affix / empty-state 顯示掃描；與 ad-hoc-014 協同驗飾品 slot。Task doc: [ad-hoc-015](./sprints/Sprint%209/ad-hoc-015-bd-manager-display-polish.md) |
+| I032-04 | draft-1 AI JSON import + catalog-assisted Build JSON 1.0 conversion | Planned | Import draft-1 後嘗試用 catalog 生成 1.0 candidate，標記無法自動處理項，允許手動修改並保存為 1.0 schema。Task doc: [I032-04](./sprints/Sprint%209/I032-04-draft-import-catalog-conversion.md) |
 
-本 sprint 刻意不包含：I004-01 / I031-01（Sprint 9 候選；user 重導後優先 I030 收尾）；I030-05（維持 Deferred，相關 polish 併入 ad-hoc-013）；e2e test infra（Q6=C，Sprint 9）；I027-02（等 I027-03 全 domain × locale 觸發驗證）；I011-01 / I012-01（容量）；I013-01 / I032-03 / ad-hoc-005（Deferred）。
+本 sprint 刻意不包含：I004-01 / I031-01（仍可排但本輪先處理 ad-hoc-013 handoff）；I030-05（維持 Deferred）；I032-03 舊發布 gate（由 I032-04 先處理 draft import / conversion）；e2e test infra；I027-02；I011 / I012 大批量資料擴充；ad-hoc-005（Deferred）。
 
 ## Planning Pool
 
@@ -74,7 +74,6 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | ID | Name | Description | Status | Priority |
 |----|------|-------------|--------|----------|
 | I027 | Catalog 開發維護 UI | 第三 exe **`poe2-catalog-dev`**：瀏覽／編輯 **`catalog.db`**；dev `--target` 可單啟 overlay／bd-manager／catalog-dev 或全部；release build 統一打包三個 exe。 | Started | P0 |
-| I030 | 全鏈路多語言 | UI、build、catalog、areas 多語言；執行期 locale 與 Client.txt 遊戲語言一致。 | Started | P1 |
 | I032 | AI build 入庫工作流 | 外部 AI + prompt 產 draft JSON → BD Manager 檢視／編輯 → 發布至 `data/build/`；草稿 `data/build/.drafts/`。 | Started | P1 |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦；第一版只做文字步驟、關鍵節點或等級段，不做完整互動天賦樹。 | Unscheduled | P1 |
 | I031 | Act／地圖通關計時 | 每張 map 累計停留；Act1 完成 = 首次進 Act2 map；重訪 town 累計時間。 | Unscheduled | P2 |
@@ -82,6 +81,7 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I012 | 更多 BD | Long-running item：在 `data/build/` 持續增加更多可選 build JSON；每份 build 單獨追蹤、驗證與驗收。 | Unscheduled | P1 |
 | I013 | 資料驗證 | 原全 `data/` 驗證；**catalog 範圍已併入 I029**；I013-01 維持 Deferred 不 reopen。 | Deferred | P0 |
 | I029 | poe2db Catalog 更新流水線 | 抓取 poe2db → 清理 → 生成候選 `catalog.db`（不 replace）→ DB 對比 → Catalog Dev 編輯 → 發布（備份後 replace `data/catalog.db`）；所有產物歸於 `data/stage/`。**承接原 I013 catalog 驗證 scope**。 | Done | P0 |
+| I030 | 全鏈路多語言 | UI、build、catalog、areas 多語言；執行期 locale 與 Client.txt 遊戲語言一致。Sprint 8 完成核心 scope；I030-05 polish 維持 Deferred。 | Done | P1 |
 | I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；編輯時可查看區域 catalog 輔助填 `extraHints`；Overlay 對 build 只讀。 | Done | P0 |
 | I026 | 首次啟動引導 | 第一次啟動的分步引導：開遊戲寫入日誌、偵測或填 `Client.txt`、可選 BD、透明度與浮球說明等。 | Done | P1 |
 | I001 | Client.txt 連線健康狀態 | 首次啟動與日常使用時，用主畫面紅／黃／綠狀態點讓使用者一眼知道 `Client.txt` 是否正常；有問題時點擊進設定頁，只顯示未設定、路徑無效或需重啟／重新儲存等可行動原因，技術性的 watcher 狀態留給 log / Dev。 | Done | P0 |
@@ -109,6 +109,7 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I032-01 | I032 | AI build prompt pack | Sprint 5 | Done | 無 | draft-1 + 三語 prompt + `check:build-draft-schema`。**Accept 2026-05-23**。Task doc: [I032-01](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
 | I032-02 | I032 | Draft 檢視與編輯（`.drafts/`） | Sprint 5 | Done | I032-01 | BD Manager **Import** + Draft 列表／編輯。**Accept 2026-05-23**。Task doc: [I032-02](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
 | I032-03 | I032 | 發布 gate（draft → published） | Sprint 5 | Deferred | I032-02, I030 | draft→v3 發布；Sprint 5 不交付。Task doc: [I032-03](./sprints/Sprint%205/I032-03-publish-gate.md) |
+| I032-04 | I032 | draft-1 AI JSON import + catalog-assisted Build JSON 1.0 conversion | Sprint 9 | Planned | I032-01, I032-02, I030-09 | Import draft-1 後嘗試用 catalog 生成 Build JSON 1.0 candidate，標記無法自動處理項，可手動修正後保存為 1.0 schema。Task doc: [I032-04](./sprints/Sprint%209/I032-04-draft-import-catalog-conversion.md) |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | Unscheduled | Unscheduled | 無 | 定義第一版語意並同步 `BUILD_JSON.md`，必要時同步 `CREATE_BUILD.md` |
 | I004-02 | I004 | Passives 型別與 build parsing | Unscheduled | Unscheduled | I004-01 | 更新 Rust / TS 型別與讀取路徑，保持與 build JSON schema 對齊 |
 | I004-03 | I004 | Passives 卡片渲染 | Unscheduled | Unscheduled | I004-02 | 在現有 Passives 卡顯示文字步驟、關鍵節點或等級段 |
@@ -156,12 +157,28 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | ad-hoc-008 | — | Overlay Client.txt 原生文件選擇 | Sprint 5 | Done | 無 | 設定 **瀏覽…**（`rfd`）。**Accept 2026-05-23**。Task doc: [ad-hoc-008](./sprints/Sprint%205/ad-hoc-008-client-txt-file-picker.md) |
 | ad-hoc-009 | — | Overlay dev 區域卡 hint／rewards 內聯編輯 | Sprint 6 | Done | 無 | devMode 區域卡 header 編輯 toggle（session）；map 改 hint/rewards；town 改上一張 map 的 townHint + town 標簽 rewards；無 config 時在 `areas.json` 創建 entry；自動儲存。**Accept 2026-05-23**。Task doc: [ad-hoc-009](./sprints/Sprint%206/ad-hoc-009-overlay-dev-area-edit.md) |
 | ad-hoc-013 | — | 三 app 全 component feature validation + 修復 | Sprint 8 | Done | I030-09, I030-08（軟依賴） | **Accept 2026-05-26 by scope cut**。已修 BD Manager 簡中 catalog 顯示、底材/詞綴 locale-aware 顯示與 Overlay areas dev edit contract；飾品抓取/清洗/DB、剩餘 BD Manager 顯示 polish、draft import 轉換 handoff Sprint 9。Task doc: [ad-hoc-013](./sprints/Sprint%208/ad-hoc-013-component-feature-validation.md) |
+| ad-hoc-014 | — (catalog pipeline) | 飾品 item bases 抓取、清洗、生成 DB | Sprint 9 | Planned | I029-01, I029-02, I029-04, ad-hoc-013 | 補 rings / belts / amulets item-bases fetch、clean、candidate DB generation；驗證三語 localized text 與 BD Manager slot picker。Task doc: [ad-hoc-014](./sprints/Sprint%209/ad-hoc-014-accessory-item-bases-catalog.md) |
+| ad-hoc-015 | — | BD Manager 顯示優化 | Sprint 9 | Planned | ad-hoc-013 | 三語顯示 polish、missing i18n key、raw slug fallback、slot / affix / empty-state 顯示掃描；與 ad-hoc-014 協同驗飾品 slot。Task doc: [ad-hoc-015](./sprints/Sprint%209/ad-hoc-015-bd-manager-display-polish.md) |
 
 ## Sprint History
 
 本區只保留已收尾 sprint。**不使用 `Next Sprint`**；Step 3 sprint planning 確認後，新 plan 直接寫入上方 [Current Sprint](#current-sprint)。
 
 從 [Task List](#task-list) 挑選可並行、可完成的一組 task 排入 sprint；sprint 區塊與 summary 模板見 [sprints/README.md](./sprints/README.md)。若排新 sprint 時 Current 仍有未完成 task，須先 Step 6 收尾、延後移出，或明確寫入「刻意不包含」與後續狀態，不可靜默覆蓋。
+
+#### Sprint 8
+
+Sprint 8 目標：收尾 **I030 全鏈路多語言**——完成 Build JSON 1.0 runtime + migration（I030-09）與 UI chrome i18n 三 app 三 locale baseline（I030-08，**每 binary 獨立 UI locale dropdown**）；ad-hoc-013 對三 app 所有 component 做 feature regression sweep + 修復發現的所有 bug（無上限，剩餘 handoff Sprint 9）。I030 core scope 在本 sprint 完成；I030-05 維持 Deferred。
+
+| ID | Item | Progress | Notes |
+|----|------|----------|-------|
+| I030-09 | Build JSON 1.0 runtime + migration | Done | **Accept 2026-05-26**。[Task doc](./sprints/Sprint%208/I030-09-build-json-1-0-runtime.md) |
+| I030-08 | UI chrome i18n（三 app 三 locale baseline，每 binary 獨立 locale） | Done | **Accept 2026-05-26**。[Task doc](./sprints/Sprint%208/I030-08-ui-chrome-i18n.md) |
+| ad-hoc-013 | 三 app 全 component feature validation + 修復 | Done | **Accept 2026-05-26 by scope cut**；飾品資料、BD Manager 顯示 polish、draft import conversion handoff Sprint 9。[Task doc](./sprints/Sprint%208/ad-hoc-013-component-feature-validation.md) |
+
+本 sprint 刻意不包含：I004-01 / I031-01；I030-05（Deferred）；e2e test infra；I027-02；I011-01 / I012-01；I013-01 / I032-03 / ad-hoc-005（Deferred）。
+
+驗收報告：[Sprint 8 SUMMARY.md](./sprints/Sprint%208/SUMMARY.md)
 
 #### Sprint 7
 
