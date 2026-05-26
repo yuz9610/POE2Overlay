@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { MultiSelect, type MultiSelectOption } from "./MultiSelect";
 import { SelectionModal } from "./SelectionModal";
 
@@ -21,12 +22,15 @@ export function EditableMultiSelectField({
   options,
   onChange,
   separator = "，",
-  emptyLabel = "（未選）",
-  placeholder = "搜尋…",
+  emptyLabel,
+  placeholder,
   modalTitle,
   emptyMessage,
   requireSelection = false,
 }: EditableMultiSelectFieldProps) {
+  const { t } = useTranslation();
+  const resolvedEmptyLabel = emptyLabel ?? t("multiSelect.emptyValue");
+  const resolvedPlaceholder = placeholder ?? t("multiSelect.placeholder");
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(selected);
 
@@ -44,7 +48,7 @@ export function EditableMultiSelectField({
               options.find((option) => option.value === value)?.label ?? value,
           )
           .join(separator)
-      : emptyLabel;
+      : resolvedEmptyLabel;
 
   return (
     <div className="bd-editable-field">
@@ -58,12 +62,12 @@ export function EditableMultiSelectField({
           className="bd-btn-edit"
           onClick={() => setOpen(true)}
         >
-          編輯
+          {t("multiSelect.edit")}
         </button>
       </div>
       <SelectionModal
         open={open}
-        title={modalTitle ?? `編輯${label}`}
+        title={modalTitle ?? t("multiSelect.modalTitleFormat", { label })}
         onClose={() => setOpen(false)}
         onConfirm={() => {
           onChange(draft);
@@ -75,7 +79,7 @@ export function EditableMultiSelectField({
           options={options}
           selected={draft}
           onChange={setDraft}
-          placeholder={placeholder}
+          placeholder={resolvedPlaceholder}
           emptyMessage={emptyMessage}
         />
       </SelectionModal>

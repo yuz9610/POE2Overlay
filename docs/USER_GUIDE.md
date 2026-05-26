@@ -287,7 +287,7 @@ Client.txt 偵測到新角色會自動切 profile；也可在設定中手動切�
 | **Client.txt 路徑** | 日誌檔位置；**瀏覽…** 以系統檔案對話框選取；**自動偵測** 可嘗試搜尋預設路徑 |
 | **Client.txt 連線狀態** | 顯示連線是否正常與可行動原因；正常時極簡，有問題時顯示建議；見下方說明 |
 | **未配置提示時也顯示區域名** | 關閉時，沒有 hint／extraHint 的區域可能不弹出卡片 |
-| **顯示語言（catalog data）** | 切換 catalog 顯示語言（`zh-TW` / `zh-CN` / `en`）：影響 area card 區域名／hint、區域 rewards、BD Manager 區域列表、Catalog Dev section label。儲存設定後自動 reload，**不需重啟** app；UI 介面文字不切換（屬 I030-08）。BD Manager 的 gear / modifier 視圖目前仍顯示繁體（I030-04 v1 限制，後續 task 處理） |
+| **語言 / 语言 / Language**（設定頁右上角） | 切換 **介面 + catalog 資料** 顯示語言（`zh-TW` / `zh-CN` / `en`）：同時覆蓋固定 UI 文案（按鈕、菜單、設定欄位）與 catalog 顯示（area card 區域名／hint、區域 rewards、BD Manager 區域列表、Catalog Dev section label）。**切換即時生效，不需重啟**。Label 文字依當前語系顯示為「語言／语言／Language」。**僅影響 Overlay 自身**；BD Manager / Catalog Dev 各自有獨立 dropdown |
 | **Dev 模式** | 在視窗底部顯示最新 `Client.txt` 原文，方便除錯；schema 1.0 catalog 資料請在 Catalog Dev 資料管理中編輯候選 DB 後發布 |
 | **透明度** | 20%–100%，影響卡片背景透明度 |
 | **浮球模式換區時顯示提示** | 最小化為 **POE 浮球** 時，換區後短暫彈出目前區域 hint、BD `extraHints`（若已選 BD）與本區 **rewards**；排版與區域卡一致 |
@@ -360,6 +360,8 @@ Client.txt 偵測到新角色會自動切 profile；也可在設定中手動切�
 ---
 
 ## PoE2 BD Manager（build 列表與編輯）
+
+> **語言切換**：BD Manager 視窗右上角的 **語言／语言／Language** 下拉可切換 UI 介面語言（`zh-TW` / `zh-CN` / `en`），即時生效並寫入 `config/bd-manager-settings.json`。與 Overlay／Catalog Dev 的語言設定彼此獨立。
 
 **PoE2 BD Manager** 是與 Overlay 同捆的**第二個桌面程式**（`poe2-bd-manager.exe`），用一般視窗瀏覽與編輯 build JSON（published 在 `data/build/`；AI 初稿經 **Import** 入庫為 Draft，I032-02）。
 

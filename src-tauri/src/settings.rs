@@ -34,8 +34,11 @@ pub struct AppSettings {
     pub compact_ball_state: Option<WindowState>,
     #[serde(default)]
     pub compact_overlay_anchor_offset: Option<CompactOverlayAnchorOffset>,
-    /// Catalog display locale (`zh-TW` / `zh-CN` / `en`). `None` means use the
-    /// runtime default (`zh-TW`). I030 v1 does not auto-detect OS locale.
+    /// Unified locale (`zh-TW` / `zh-CN` / `en`): drives BOTH catalog data
+    /// display AND UI chrome i18n (I030-08 follow-up: merged with the former
+    /// `language` field). `None` means use the runtime default (`zh-TW`).
+    /// I030 v1 does not auto-detect OS locale. Unknown extra fields (e.g.
+    /// the legacy `language` from pre-merge saves) are ignored by serde.
     #[serde(default)]
     pub locale: Option<String>,
 }
@@ -103,13 +106,35 @@ pub fn effective_locale(settings: &AppSettings) -> &str {
 }
 
 fn settings_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
-    let dir = paths::data_dir();
-    fs::create_dir_all(&dir)?;
-    Ok(paths::settings_file())
+    paths::init_config_dir().map_err(|error| -> Box<dyn std::error::Error> { error.into() })?;
+    let path = paths::overlay_settings_file();
+    if !path.is_file() {
+        let legacy = paths::legacy_settings_file();
+        if legacy.is_file() {
+            log::info!(
+                target: "overlay-rust-settings",
+                "migrate legacy settings: {} -> {}",
+                legacy.display(),
+                path.display(),
+            );
+            if let Err(error) = fs::rename(&legacy, &path) {
+                log::warn!(
+                    target: "overlay-rust-settings",
+                    "rename failed ({error}); attempting copy + delete"
+                );
+                fs::copy(&legacy, &path)?;
+                let _ = fs::remove_file(&legacy);
+            }
+        }
+    }
+    Ok(path)
 }
 
 pub fn settings_file_exists() -> bool {
-    paths::settings_file().is_file()
+    if paths::overlay_settings_file().is_file() {
+        return true;
+    }
+    paths::legacy_settings_file().is_file()
 }
 
 pub fn load() -> Result<AppSettings, Box<dyn std::error::Error>> {
@@ -221,4 +246,80 @@ pub fn detect_client_txt() -> Option<String> {
     }
     log::debug!(target: "overlay-rust-settings", "Client.txt not found in default locations");
     None
+}
+
+// --- Per-binary UI-only settings (I030-08) ---------------------------------
+
+/// Settings file for the BD Manager binary; only stores UI language for now.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BdManagerSettings {
+    #[serde(default)]
+    pub language: Option<String>,
+}
+
+/// Settings file for the Catalog Dev binary; only stores UI language for now.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CatalogDevSettings {
+    #[serde(default)]
+    pub language: Option<String>,
+}
+
+fn ensure_config_dir_or_err() -> Result<(), Box<dyn std::error::Error>> {
+    paths::init_config_dir().map_err(|error| -> Box<dyn std::error::Error> { error.into() })
+}
+
+pub fn load_bd_manager_settings() -> Result<BdManagerSettings, Box<dyn std::error::Error>> {
+    ensure_config_dir_or_err()?;
+    let path = paths::bd_manager_settings_file();
+    if !path.is_file() {
+        log::info!(
+            target: "bd-manager-rust-settings",
+            "no bd-manager settings file, using defaults"
+        );
+        return Ok(BdManagerSettings::default());
+    }
+    let raw = fs::read_to_string(path)?;
+    let value = serde_json::from_str(&raw)?;
+    log::debug!(target: "bd-manager-rust-settings", "loaded bd-manager settings from disk");
+    Ok(value)
+}
+
+pub fn save_bd_manager_settings(
+    value: &BdManagerSettings,
+) -> Result<(), Box<dyn std::error::Error>> {
+    ensure_config_dir_or_err()?;
+    let path = paths::bd_manager_settings_file();
+    let raw = format!("{}\n", serde_json::to_string_pretty(value)?);
+    fs::write(path, raw)?;
+    log::debug!(target: "bd-manager-rust-settings", "saved bd-manager settings");
+    Ok(())
+}
+
+pub fn load_catalog_dev_settings() -> Result<CatalogDevSettings, Box<dyn std::error::Error>> {
+    ensure_config_dir_or_err()?;
+    let path = paths::catalog_dev_settings_file();
+    if !path.is_file() {
+        log::info!(
+            target: "catalog-dev-rust-settings",
+            "no catalog-dev settings file, using defaults"
+        );
+        return Ok(CatalogDevSettings::default());
+    }
+    let raw = fs::read_to_string(path)?;
+    let value = serde_json::from_str(&raw)?;
+    log::debug!(target: "catalog-dev-rust-settings", "loaded catalog-dev settings from disk");
+    Ok(value)
+}
+
+pub fn save_catalog_dev_settings(
+    value: &CatalogDevSettings,
+) -> Result<(), Box<dyn std::error::Error>> {
+    ensure_config_dir_or_err()?;
+    let path = paths::catalog_dev_settings_file();
+    let raw = format!("{}\n", serde_json::to_string_pretty(value)?);
+    fs::write(path, raw)?;
+    log::debug!(target: "catalog-dev-rust-settings", "saved catalog-dev settings");
+    Ok(())
 }

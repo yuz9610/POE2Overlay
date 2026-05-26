@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { AreaEvent } from "../../types";
 import { PanelChromeActions } from "./PanelChromeActions";
 import { formatChapterLabel } from "../../utils/areaDisplay";
@@ -30,9 +31,10 @@ export function OverlayCard({
   onCollapse,
   onAreaUpdated,
 }: Props) {
+  const { t } = useTranslation();
   const extraHint = area.extraHint.trim();
   const showExtraHint = extraHint.length > 0;
-  const chapterLabel = formatChapterLabel(area.section);
+  const chapterLabel = formatChapterLabel(area.section, t);
   const showActions = !collapsed && !!onCollapse;
 
   const {
@@ -78,12 +80,12 @@ export function OverlayCard({
               .join(" ")}
             title={
               area.isTown && !area.catalogEditMapName
-                ? "需先从 map 进入 town"
-                : "编辑 catalog hint / rewards"
+                ? t("area.devEditDisabled")
+                : t("area.devEditTooltip")
             }
             onClick={() => setEditEnabled(!editEnabled)}
           >
-            编辑
+            {t("area.devEdit")}
           </button>
         ) : null}
         {showActions && (
@@ -91,7 +93,7 @@ export function OverlayCard({
             expandOn={expandOn}
             onToggleExpand={onToggleExpand}
             onCollapse={onCollapse}
-            collapseTitle="收合區域提示"
+            collapseTitle={t("area.collapseTooltip")}
           />
         )}
       </div>

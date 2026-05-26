@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { resolveOnboardingCalloutStyle } from "../app/onboardingCalloutLayout";
 import {
   OnboardingWalkthroughCalloutBody,
@@ -32,10 +33,12 @@ function CalloutPanel({
   onExit: () => void;
   onFinish: () => void;
 }) {
+  const { t } = useTranslation();
   const step = ONBOARDING_WALKTHROUGH_STEPS[stepIndex];
   const isFirst = stepIndex <= 0;
   const isLast = stepIndex >= ONBOARDING_WALKTHROUGH_STEP_COUNT - 1;
   const calloutStyle = resolveOnboardingCalloutStyle(rect);
+  const body = step.bodyKey ? t(step.bodyKey) : "";
 
   return (
     <div
@@ -49,16 +52,16 @@ function CalloutPanel({
       }}
     >
       <div className="onboarding-walkthrough__callout-header">
-        <h3 id="onboarding-walkthrough-title">{step.title}</h3>
+        <h3 id="onboarding-walkthrough-title">{t(step.titleKey)}</h3>
         <button
           type="button"
           className="ghost onboarding-walkthrough__exit"
           onClick={onExit}
         >
-          退出引導
+          {t("onboarding.exitGuide")}
         </button>
       </div>
-      <OnboardingWalkthroughCalloutBody target={step.target} body={step.body} />
+      <OnboardingWalkthroughCalloutBody target={step.target} body={body} />
       <div className="onboarding-walkthrough__nav">
         {isFirst ? (
           <span
@@ -71,11 +74,14 @@ function CalloutPanel({
             className="ghost onboarding-walkthrough__nav-slot"
             onClick={() => onStepChange(stepIndex - 1)}
           >
-            上一個
+            {t("onboarding.previous")}
           </button>
         )}
         <span className="onboarding-walkthrough__progress">
-          {stepIndex + 1}/{ONBOARDING_WALKTHROUGH_STEP_COUNT}
+          {t("onboarding.progress", {
+            step: stepIndex + 1,
+            total: ONBOARDING_WALKTHROUGH_STEP_COUNT,
+          })}
         </span>
         {isLast ? (
           <button
@@ -83,7 +89,7 @@ function CalloutPanel({
             className="onboarding-walkthrough__nav-slot"
             onClick={onFinish}
           >
-            完成
+            {t("onboarding.finish")}
           </button>
         ) : (
           <button
@@ -91,7 +97,7 @@ function CalloutPanel({
             className="onboarding-walkthrough__nav-slot"
             onClick={() => onStepChange(stepIndex + 1)}
           >
-            下一個
+            {t("onboarding.next")}
           </button>
         )}
       </div>
@@ -99,7 +105,7 @@ function CalloutPanel({
   );
 }
 
-/** 高亮層：僅覆蓋 overlay 內容區（不含右側旁注欄）。 */
+/** Highlight layer; covers only the overlay content area (right-side aside excluded). */
 export function OnboardingWalkthroughOverlay({
   stepIndex,
   layoutRefreshKey,
@@ -139,8 +145,9 @@ export function OnboardingWalkthroughOverlay({
   );
 }
 
-/** 旁注欄：在 overlay 視窗右側獨立區域，不遮擋遊戲 overlay 內容。 */
+/** Aside callout pane; rendered to the right of the overlay window. */
 export function OnboardingWalkthroughCallout(props: Props) {
+  const { t } = useTranslation();
   const rect = useWalkthroughTargetRect(
     ONBOARDING_WALKTHROUGH_STEPS[props.stepIndex].target,
     true,
@@ -151,14 +158,14 @@ export function OnboardingWalkthroughCallout(props: Props) {
   return (
     <aside
       className="onboarding-callout-lane onboarding-callout-lane--highlighted"
-      aria-label="引導說明"
+      aria-label={t("onboarding.calloutAside")}
     >
       <CalloutPanel {...props} rect={rect} />
     </aside>
   );
 }
 
-/** @deprecated 使用 Overlay + Callout 拆分；保留以免舊引用報錯。 */
+/** @deprecated Use Overlay + Callout split. Kept to avoid breaking older callers. */
 export function OnboardingWalkthrough(props: Props) {
   return (
     <>

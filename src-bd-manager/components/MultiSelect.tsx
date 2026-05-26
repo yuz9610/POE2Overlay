@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 export interface MultiSelectOption {
   value: string;
@@ -17,9 +18,12 @@ export function MultiSelect({
   options,
   selected,
   onChange,
-  placeholder = "搜尋…",
-  emptyMessage = "沒有可選項目",
+  placeholder,
+  emptyMessage,
 }: MultiSelectProps) {
+  const { t } = useTranslation();
+  const resolvedPlaceholder = placeholder ?? t("multiSelect.placeholder");
+  const resolvedEmpty = emptyMessage ?? t("multiSelect.emptyMessage");
   const [filter, setFilter] = useState("");
 
   const filtered = useMemo(() => {
@@ -47,13 +51,13 @@ export function MultiSelect({
       <input
         type="search"
         className="bd-multi-select-filter"
-        placeholder={placeholder}
+        placeholder={resolvedPlaceholder}
         value={filter}
         onChange={(event) => setFilter(event.target.value)}
       />
       <div className="bd-multi-select-list">
         {filtered.length === 0 ? (
-          <p className="bd-multi-select-empty">{emptyMessage}</p>
+          <p className="bd-multi-select-empty">{resolvedEmpty}</p>
         ) : (
           filtered.map((option) => (
             <label key={option.value} className="bd-multi-select-item">

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { GemReminderConfig } from "../types";
 
 interface Props {
@@ -6,7 +7,10 @@ interface Props {
 }
 
 export function GemReminderView({ config, onDismiss }: Props) {
-  const dismissTitle = `不再提醒 ${config.skillLevel} 級技能寶石`;
+  const { t } = useTranslation();
+  const dismissTitle = t("reminders.gem.dismissTitle", {
+    level: config.skillLevel,
+  });
 
   return (
     <div
@@ -15,7 +19,7 @@ export function GemReminderView({ config, onDismiss }: Props) {
       aria-live="polite"
     >
       <div className="reminder-banner__content">
-        <span className="reminder-banner__label">技能寶石</span>
+        <span className="reminder-banner__label">{t("reminders.gem.label")}</span>
         <span className="reminder-banner__sep" aria-hidden="true">
           ·
         </span>

@@ -73,8 +73,27 @@ export interface AppSettings {
   compactMode?: boolean;
   compactBallState?: WindowState | null;
   compactOverlayAnchorOffset?: CompactOverlayAnchorOffset | null;
-  /** Catalog display locale; undefined means runtime default (zh-TW). */
+  /** Unified locale: drives both catalog data display AND UI chrome i18n.
+   *  Undefined means runtime default (zh-TW). */
   locale?: CatalogLocaleId;
+  /** @deprecated Merged into `locale` (I030-08 follow-up); kept for backward
+   *  compatibility when older settings files still carry this field. */
+  language?: UiLocaleId;
+}
+
+/** UI chrome locale for any binary (Overlay / BD Manager / Catalog Dev). */
+export type UiLocaleId = "zh-TW" | "zh-CN" | "en";
+
+/** Standalone settings file for the BD Manager binary. `language` is the
+ *  unified UI locale (BD Manager currently has no catalog data display). */
+export interface BdManagerSettings {
+  language?: UiLocaleId;
+}
+
+/** Standalone settings file for the Catalog Dev binary. `language` is the
+ *  unified locale: drives both UI chrome AND catalog browse display. */
+export interface CatalogDevSettings {
+  language?: UiLocaleId;
 }
 
 export interface CompactOverlayAnchorOffset {

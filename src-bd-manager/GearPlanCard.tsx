@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { BuildGearPlan } from "../src/types";
 import type { GearAffixOption, GearSlotOption } from "../src/types";
 import { WEAPON_SET_OPTIONS } from "./characterOptions";
@@ -17,12 +18,19 @@ interface GearPlanCardProps {
   onRemove?: () => void;
 }
 
-function weaponSetDisplay(plan: BuildGearPlan): string | null {
+function weaponSetDisplay(
+  plan: BuildGearPlan,
+  t: ReturnType<typeof useTranslation>["t"],
+): string | null {
   if (plan.weaponSet === "set1") {
-    return WEAPON_SET_OPTIONS.find((option) => option.value === "set1")?.label ?? "Set1";
+    return t("characterOptions.weaponSet.set1",
+      WEAPON_SET_OPTIONS.find((option) => option.value === "set1")?.label ?? "Set1",
+    );
   }
   if (plan.weaponSet === "set2") {
-    return WEAPON_SET_OPTIONS.find((option) => option.value === "set2")?.label ?? "Set2";
+    return t("characterOptions.weaponSet.set2",
+      WEAPON_SET_OPTIONS.find((option) => option.value === "set2")?.label ?? "Set2",
+    );
   }
   return null;
 }
@@ -35,6 +43,7 @@ export function GearPlanCard({
   onChange,
   onRemove,
 }: GearPlanCardProps) {
+  const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(plan);
 
@@ -44,7 +53,7 @@ export function GearPlanCard({
     }
   }, [plan, editing]);
 
-  const weaponSetLabel = weaponSetDisplay(plan);
+  const weaponSetLabel = weaponSetDisplay(plan, t);
 
   const confirmEdit = () => {
     onChange(draft);
@@ -59,7 +68,7 @@ export function GearPlanCard({
           <div className="bd-card-actions-col">
             {onRemove && (
               <button type="button" className="bd-btn-delete" onClick={onRemove}>
-                刪除
+                {t("gear.cardDelete")}
               </button>
             )}
             <button
@@ -70,14 +79,14 @@ export function GearPlanCard({
                 setEditing(true);
               }}
             >
-              編輯
+              {t("gear.cardEdit")}
             </button>
           </div>
         </div>
         <div className="bd-gear-plan-summary">
           {plan.basePool.length > 0 && (
             <div className="bd-gear-plan-summary-row">
-              <span className="bd-gear-plan-summary-label">底材</span>
+              <span className="bd-gear-plan-summary-label">{t("gear.cardSummaryBase")}</span>
               <span className="bd-gear-plan-summary-value">
                 {plan.basePool.join("，")}
               </span>
@@ -85,7 +94,7 @@ export function GearPlanCard({
           )}
           {plan.affixes.length > 0 && (
             <div className="bd-gear-plan-summary-row">
-              <span className="bd-gear-plan-summary-label">詞綴</span>
+              <span className="bd-gear-plan-summary-label">{t("gear.cardSummaryAffixes")}</span>
               <span className="bd-gear-plan-summary-value">
                 {plan.affixes.map((affix) => affix.label).join("，")}
               </span>
@@ -93,7 +102,7 @@ export function GearPlanCard({
           )}
           {weaponSetLabel && (
             <div className="bd-gear-plan-summary-row">
-              <span className="bd-gear-plan-summary-label">套裝</span>
+              <span className="bd-gear-plan-summary-label">{t("gear.cardSummarySet")}</span>
               <span className="bd-gear-plan-summary-value">{weaponSetLabel}</span>
             </div>
           )}
@@ -103,7 +112,7 @@ export function GearPlanCard({
       {editing && (
         <EditModal
           open={editing}
-          title={`編輯 ${title}`}
+          title={t("gear.cardEditTitle", { title })}
           onClose={() => setEditing(false)}
           onConfirm={confirmEdit}
           confirmDisabled={draft.affixes.length === 0}

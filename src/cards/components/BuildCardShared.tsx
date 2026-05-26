@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { BuildInfo, CharacterInfo } from "../../types";
 import { PanelChromeActions } from "./PanelChromeActions";
 
@@ -19,6 +20,7 @@ export function BuildCardHeader({
   onCollapse?: () => void;
   showActions?: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="build-card__header">
       <span className="build-card__badge">{label}</span>
@@ -34,7 +36,7 @@ export function BuildCardHeader({
             expandOn={expandOn}
             onToggleExpand={onToggleExpand}
             onCollapse={onCollapse}
-            collapseTitle={`收合${label}`}
+            collapseTitle={t("cards.chromeCollapse", { label })}
           />
         )}
       </div>

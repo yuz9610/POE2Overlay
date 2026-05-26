@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   BuildStageAttributesSummary,
   stageAttributesFromSupportTotals,
@@ -16,6 +17,7 @@ export function BuildSkillsCard({
   onToggleExpand,
   onCollapse,
 }: BuildCardProps) {
+  const { t } = useTranslation();
   const stage = currentStage(build, character?.level);
   const gemIndexState = useGemIndex();
   const gemIndex = gemIndexState.status === "ready" ? gemIndexState.index : null;
@@ -33,7 +35,7 @@ export function BuildSkillsCard({
 
   const header = (
     <BuildCardHeader
-      label="Skills"
+      label={t("cards.skills.label")}
       center={stage?.label}
       headerMeta={
         stageAttributes ||
@@ -68,10 +70,10 @@ export function BuildSkillsCard({
     <section className="build-card build-card--skills">
       {header}
       {gemIndexState.status === "loading" ? (
-        <p className="build-card__overview">Loading gem data…</p>
+        <p className="build-card__overview">{t("cards.transition.gemLoading")}</p>
       ) : gemIndexState.status === "error" ? (
         <p className="build-card__overview build-card__overview--error">
-          Gem data failed: {gemIndexState.message}
+          {t("cards.transition.gemFailed", { error: gemIndexState.message })}
         </p>
       ) : stage ? (
         <BuildSkillLinksList stage={stage} gemIndex={gemIndex} />

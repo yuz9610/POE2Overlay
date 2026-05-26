@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { AreaReward } from "../../types";
 import type { AreaCatalogSaveStatus } from "../useAreaCatalogDevEdit";
 
@@ -21,17 +22,20 @@ const PRIORITY_OPTIONS = [
   { value: "O", label: "O" },
 ];
 
-function saveStatusLabel(status: AreaCatalogSaveStatus) {
-  switch (status) {
-    case "saving":
-      return "保存中…";
-    case "saved":
-      return "已保存";
-    case "error":
-      return "保存失败";
-    default:
-      return "";
-  }
+function useSaveStatusLabel() {
+  const { t } = useTranslation();
+  return (status: AreaCatalogSaveStatus) => {
+    switch (status) {
+      case "saving":
+        return t("devEdit.saving");
+      case "saved":
+        return t("devEdit.saved");
+      case "error":
+        return t("devEdit.error");
+      default:
+        return "";
+    }
+  };
 }
 
 export function AreaCatalogDevEditPanel({
@@ -45,16 +49,22 @@ export function AreaCatalogDevEditPanel({
   onAddReward,
   onRemoveReward,
 }: Props) {
+  const { t } = useTranslation();
+  const saveStatusLabel = useSaveStatusLabel();
+  const title = (() => {
+    if (!isTown) {
+      return t("devEdit.titleEditMap");
+    }
+    const mapName = previousMapName?.trim();
+    return mapName
+      ? t("devEdit.titleEditTownWithMap", { mapName })
+      : t("devEdit.titleEditTownNoMap");
+  })();
+
   return (
     <div className="overlay-card__dev-edit">
       <div className="overlay-card__dev-edit-header">
-        <span className="overlay-card__dev-edit-title">
-          {isTown
-            ? previousMapName?.trim()
-              ? `编辑回城提示（${previousMapName.trim()}）`
-              : "编辑回城提示（需先从 map 进入 town）"
-            : "编辑区域 catalog"}
-        </span>
+        <span className="overlay-card__dev-edit-title">{title}</span>
         {saveStatus !== "idle" ? (
           <span
             className={[
@@ -69,7 +79,7 @@ export function AreaCatalogDevEditPanel({
         ) : null}
       </div>
       <label className="overlay-card__dev-edit-field">
-        <span className="overlay-card__dev-edit-label">Hint</span>
+        <span className="overlay-card__dev-edit-label">{t("devEdit.hintLabel")}</span>
         <textarea
           className="overlay-card__dev-edit-textarea"
           value={hint}
@@ -79,17 +89,19 @@ export function AreaCatalogDevEditPanel({
       </label>
       <div className="overlay-card__dev-edit-rewards">
         <div className="overlay-card__dev-edit-rewards-header">
-          <span className="overlay-card__dev-edit-label">Rewards</span>
+          <span className="overlay-card__dev-edit-label">
+            {t("devEdit.rewardsLabel")}
+          </span>
           <button
             type="button"
             className="overlay-card__dev-edit-add"
             onClick={onAddReward}
           >
-            + 添加
+            {t("devEdit.addReward")}
           </button>
         </div>
         {rewards.length === 0 ? (
-          <p className="overlay-card__dev-edit-empty">（无 reward）</p>
+          <p className="overlay-card__dev-edit-empty">{t("devEdit.rewardsEmpty")}</p>
         ) : (
           rewards.map((reward, index) => (
             <div
@@ -99,7 +111,11 @@ export function AreaCatalogDevEditPanel({
               <input
                 className="overlay-card__dev-edit-input"
                 value={reward.label}
-                placeholder={isTown ? "NPC" : "标签"}
+                placeholder={
+                  isTown
+                    ? t("devEdit.rewardLabelTownPlaceholder")
+                    : t("devEdit.rewardLabelMapPlaceholder")
+                }
                 onChange={(event) =>
                   onRewardChange(index, { label: event.target.value })
                 }
@@ -107,7 +123,7 @@ export function AreaCatalogDevEditPanel({
               <input
                 className="overlay-card__dev-edit-input overlay-card__dev-edit-input--wide"
                 value={reward.text}
-                placeholder="说明"
+                placeholder={t("devEdit.rewardTextPlaceholder")}
                 onChange={(event) =>
                   onRewardChange(index, { text: event.target.value })
                 }
@@ -128,7 +144,7 @@ export function AreaCatalogDevEditPanel({
               <button
                 type="button"
                 className="overlay-card__dev-edit-remove"
-                title="删除"
+                title={t("devEdit.removeReward")}
                 onClick={() => onRemoveReward(index)}
               >
                 ×

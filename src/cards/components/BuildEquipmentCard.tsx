@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { CharacterInfo } from "../../types";
 import type { EquipmentRecommendation } from "../../api/tauri";
 import { currentStage } from "../../utils/buildStage";
@@ -24,6 +25,7 @@ export function BuildEquipmentCard({
   onToggleExpand,
   onCollapse,
 }: BuildEquipmentCardProps) {
+  const { t } = useTranslation();
   const stage = currentStage(build, character?.level);
   const gearPlans = useMemo(
     () => gearPlansForStage(build, stage),
@@ -103,7 +105,10 @@ export function BuildEquipmentCard({
 
   const headerMeta =
     gearPlans.length > 0 ? (
-      <span className="build-card__gear-toggle-list" aria-label="裝備詞條顯示切換">
+      <span
+        className="build-card__gear-toggle-list"
+        aria-label={t("cards.equipment.gearVisibilityAria")}
+      >
         {gearPlans.map((gear, index) => {
           const isVisible = visibleGearIds.has(gear.id);
           return (
@@ -138,7 +143,7 @@ export function BuildEquipmentCard({
 
   const header = (
     <BuildCardHeader
-      label="Equipment"
+      label={t("cards.equipment.label")}
       headerMeta={headerMeta}
       expandOn={expandOn}
       onToggleExpand={onToggleExpand}
@@ -166,8 +171,10 @@ export function BuildEquipmentCard({
           {isLoading && (
             <p className="build-card__overview">
               {recommendationError
-                ? `Equipment data failed: ${recommendationError}`
-                : "Loading equipment data..."}
+                ? t("cards.equipment.loadingFailed", {
+                    error: recommendationError,
+                  })
+                : t("cards.equipment.loading")}
             </p>
           )}
           {gearPlans
@@ -216,7 +223,7 @@ export function BuildEquipmentCard({
             })}
         </>
       ) : (
-        <p className="build-card__overview">No equipment plan configured.</p>
+        <p className="build-card__overview">{t("cards.equipment.noPlan")}</p>
       )}
     </section>
   );

@@ -1,7 +1,7 @@
-import {
-  deriveClientTxtHealth,
-  type ClientTxtHealthViewModel,
-  type WatcherStatusViewModel,
+import { deriveClientTxtHealth } from "./watcherStatusView";
+import type {
+  ClientTxtHealthViewModel,
+  WatcherStatusViewModel,
 } from "./watcherStatusView";
 import type {
   AreaEvent,
@@ -10,93 +10,27 @@ import type {
   ProfilesState,
 } from "../types";
 
+/** Translator type compatible with `react-i18next`'s `t` (subset). */
+type Translator = (key: string, options?: Record<string, unknown>) => string;
+
 export const ONBOARDING_SAMPLE_BUILD_FILE = "onboarding-sample.json";
 
-/** 引導裝備卡預設展開的詞條（對應 onboarding-sample.json gear id）。 */
+/** Onboarding equipment card opens this slot id by default. */
 export const ONBOARDING_SAMPLE_EXPAND_GEAR_ID = "demo-bow";
 
 export const ONBOARDING_SAMPLE_PROFILE_NAME = "Sample Ranger";
 
-export const ONBOARDING_SAMPLE_CHARACTER: CharacterInfo = {
-  name: ONBOARDING_SAMPLE_PROFILE_NAME,
-  className: "遊俠",
-  level: 16,
-  timestamp: "onboarding-sample",
-};
-
-export const ONBOARDING_SAMPLE_COMPACT_TOAST = {
-  key: "onboarding-compact-toast",
-  area: "皆伐",
-  isTown: false,
-  areaLevel: 4,
-  hint: "先找營地拿寶石",
-  extraHint: "（示範）浮球換區時會短暫顯示區域與 BD 提示",
-};
-
-export const ONBOARDING_SAMPLE_AREA: AreaEvent = {
-  area: "皆伐",
-  areaLevel: 4,
-  section: "ACT1",
-  hint: "先找營地拿寶石",
-  extraHint: "",
-  rewards: [
-    {
-      label: "神秘營地",
-      text: "技能寶石 (lv1)",
-      priority: "H",
-      completed: false,
-    },
-    {
-      label: "腐敗獸群",
-      text: "10冰抗",
-      priority: "M",
-      completed: false,
-    },
-  ],
-  hasCustomHint: true,
-  timestamp: "onboarding-sample",
-  isTown: false,
-  previousMap: null,
-  catalogEditMapName: "皆伐",
-};
-
-export function buildOnboardingSampleProfilesState(
-  buildFile: string,
-): ProfilesState {
-  return {
-    activeProfileName: ONBOARDING_SAMPLE_PROFILE_NAME,
-    activeBuildFile: buildFile,
-    profiles: [
-      {
-        name: ONBOARDING_SAMPLE_PROFILE_NAME,
-        className: ONBOARDING_SAMPLE_CHARACTER.className,
-        level: ONBOARDING_SAMPLE_CHARACTER.level,
-        lastSeen: ONBOARDING_SAMPLE_CHARACTER.timestamp,
-        buildFile,
-        active: true,
-      },
-    ],
-  };
-}
-
-export const ONBOARDING_SAMPLE_BUILD_WARNING =
-  "（示範）找不到 BD 檔案時會出現此類提示，可從設定重新指定。";
-
-/** 示範用路徑（檔案不存在），與 watcher 實際錯誤文案一致。 */
+/** Demo Client.txt path string (file does not exist) — matches watcher copy. */
 export const ONBOARDING_SAMPLE_CLIENT_TXT_PATH =
   "C:\\Program Files (x86)\\Grinding Gear Games\\Path of Exile 2\\logs\\Client.txt";
 
-export const ONBOARDING_SAMPLE_CLIENT_TXT_ERROR = `找不到 Client.txt：${ONBOARDING_SAMPLE_CLIENT_TXT_PATH}`;
-
-export const ONBOARDING_SAMPLE_CLIENT_TXT_WARNING = `（示範）${ONBOARDING_SAMPLE_CLIENT_TXT_ERROR}`;
-
+/** Stable view model used by the demo (path-invalid). Shape only — labels are
+ *  resolved via i18n at render time. */
 export const ONBOARDING_SAMPLE_WATCHER_STATUS_VIEW: WatcherStatusViewModel = {
   state: "pathInvalid",
-  label: "Client.txt 路徑無效",
   severity: "error",
-  suggestedAction:
-    "確認路徑指向實際的 Client.txt，並確認檔案可讀。",
-  detailMessage: ONBOARDING_SAMPLE_CLIENT_TXT_ERROR,
+  isStale: false,
+  detailMessage: null,
   lastSessionEvent: null,
   clientLogFreshness: "none",
 };
@@ -104,9 +38,98 @@ export const ONBOARDING_SAMPLE_WATCHER_STATUS_VIEW: WatcherStatusViewModel = {
 export const ONBOARDING_SAMPLE_CLIENT_TXT_HEALTH: ClientTxtHealthViewModel =
   deriveClientTxtHealth(ONBOARDING_SAMPLE_WATCHER_STATUS_VIEW);
 
+export function buildOnboardingSampleProfilesState(
+  buildFile: string,
+  className: string,
+  level: number,
+): ProfilesState {
+  return {
+    activeProfileName: ONBOARDING_SAMPLE_PROFILE_NAME,
+    activeBuildFile: buildFile,
+    profiles: [
+      {
+        name: ONBOARDING_SAMPLE_PROFILE_NAME,
+        className,
+        level,
+        lastSeen: "onboarding-sample",
+        buildFile,
+        active: true,
+      },
+    ],
+  };
+}
+
+/** Localised sample character (class name uses the active UI locale). */
+export function getOnboardingSampleCharacter(t: Translator): CharacterInfo {
+  return {
+    name: ONBOARDING_SAMPLE_PROFILE_NAME,
+    className: t("onboarding.sampleClassName"),
+    level: 16,
+    timestamp: "onboarding-sample",
+  };
+}
+
+export function getOnboardingSampleArea(t: Translator): AreaEvent {
+  const areaName = t("onboarding.sampleAreaName");
+  return {
+    area: areaName,
+    areaLevel: 4,
+    section: "ACT1",
+    hint: t("onboarding.sampleAreaHint"),
+    extraHint: "",
+    rewards: [
+      {
+        label: t("onboarding.sampleRewards.campLabel"),
+        text: t("onboarding.sampleRewards.campText"),
+        priority: "H",
+        completed: false,
+      },
+      {
+        label: t("onboarding.sampleRewards.mobLabel"),
+        text: t("onboarding.sampleRewards.mobText"),
+        priority: "M",
+        completed: false,
+      },
+    ],
+    hasCustomHint: true,
+    timestamp: "onboarding-sample",
+    isTown: false,
+    previousMap: null,
+    catalogEditMapName: areaName,
+  };
+}
+
+export function getOnboardingSampleCompactToast(t: Translator) {
+  return {
+    key: "onboarding-compact-toast",
+    area: t("onboarding.sampleAreaName"),
+    isTown: false,
+    areaLevel: 4,
+    hint: t("onboarding.sampleAreaHint"),
+    extraHint: t("onboarding.sampleCompactExtra"),
+  };
+}
+
+export function getOnboardingSampleBuildWarning(t: Translator): string {
+  return t("onboarding.sampleBuildWarning");
+}
+
+export function getOnboardingSampleClientTxtError(t: Translator): string {
+  return t("onboarding.sampleClientTxtErrorPrefix", {
+    path: ONBOARDING_SAMPLE_CLIENT_TXT_PATH,
+  });
+}
+
+export function getOnboardingSampleClientTxtWarning(t: Translator): string {
+  return t("onboarding.sampleClientTxtWarning", {
+    path: ONBOARDING_SAMPLE_CLIENT_TXT_PATH,
+  });
+}
+
 export function withOnboardingExtraHint(
   buildInfo: BuildInfo | null,
   area: AreaEvent,
+  t: Translator,
 ): AreaEvent {
   if (!buildInfo) {
     return area;
@@ -114,7 +137,7 @@ export function withOnboardingExtraHint(
   const extra =
     buildInfo.extraHints
       ?.find((entry) => entry.name === area.area)
-      ?.hint?.trim() ?? "（示範）BD 可為特定區域提供額外提示。";
+      ?.hint?.trim() ?? t("onboarding.sampleExtraHintFallback");
   return {
     ...area,
     extraHint: extra || area.extraHint,

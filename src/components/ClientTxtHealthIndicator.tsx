@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { ClientTxtHealthViewModel } from "../app/watcherStatusView";
 
 interface Props {
@@ -6,7 +7,14 @@ interface Props {
 }
 
 export function ClientTxtHealthIndicator({ health, onOpenDiagnostics }: Props) {
-  const tooltip = `${health.label} — ${health.suggestedAction}`;
+  const { t } = useTranslation();
+  const label = health.isStale
+    ? t("watcher.health.stale.label")
+    : t(`watcher.health.${health.state}.label`);
+  const action = health.isStale
+    ? t("watcher.health.stale.action")
+    : t(`watcher.health.${health.state}.action`);
+  const tooltip = `${label} — ${action}`;
 
   if (health.isActionRequired && onOpenDiagnostics) {
     return (
@@ -15,7 +23,7 @@ export function ClientTxtHealthIndicator({ health, onOpenDiagnostics }: Props) {
         className={`client-txt-health client-txt-health--${health.level} client-txt-health--actionable`}
         onClick={onOpenDiagnostics}
         title={tooltip}
-        aria-label={`${health.label}。點擊開啟設定診斷。`}
+        aria-label={t("watcher.indicatorClickHint", { label })}
       >
         <span className="client-txt-health__dot" aria-hidden="true" />
       </button>
@@ -26,7 +34,7 @@ export function ClientTxtHealthIndicator({ health, onOpenDiagnostics }: Props) {
     <span
       className={`client-txt-health client-txt-health--${health.level}`}
       title={tooltip}
-      aria-label={health.label}
+      aria-label={label}
     >
       <span className="client-txt-health__dot" aria-hidden="true" />
     </span>

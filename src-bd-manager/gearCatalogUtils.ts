@@ -5,6 +5,7 @@ import type {
   GearCategoryCatalog,
   GearSlotOption,
 } from "../src/types";
+import type { TFunction } from "i18next";
 import { WEAPON_SET_OPTIONS } from "./characterOptions";
 
 export function indexGearCatalog(catalog: GearCatalogSummary) {
@@ -53,13 +54,16 @@ export function uniqueGearSlots(slotOptions: GearSlotOption[]): string[] {
   return [...new Set(slotOptions.map((option) => option.slot))];
 }
 
-export function gearPlanSummaryLabel(plan: BuildGearPlan): string {
-  const slotName = plan.label || plan.slot || "新槽位";
+export function gearPlanSummaryLabel(plan: BuildGearPlan, t: TFunction): string {
+  const slotName = plan.label || plan.slot || t("gear.summaryNewSlot");
   if (plan.weaponSet === "set1" || plan.weaponSet === "set2") {
     const setLabel =
-      WEAPON_SET_OPTIONS.find((option) => option.value === plan.weaponSet)
-        ?.label ?? plan.weaponSet;
-    return `${slotName} - ${setLabel}`;
+      t(
+        `characterOptions.weaponSet.${plan.weaponSet}`,
+        WEAPON_SET_OPTIONS.find((option) => option.value === plan.weaponSet)
+          ?.label ?? plan.weaponSet,
+      );
+    return t("gear.summaryWithSet", { name: slotName, set: setLabel });
   }
   return slotName;
 }

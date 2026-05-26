@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   loadCatalogDevBrowseDetail,
   loadCatalogDevBrowseSummary,
@@ -13,11 +14,11 @@ import type {
 import { CatalogBrowseList } from "./CatalogBrowseList";
 import { CatalogEntryInspector } from "./CatalogEntryInspector";
 
-export const BROWSE_DOMAINS: { id: CatalogDevBrowseDomainId; label: string }[] = [
-  { id: "areas", label: "區域" },
-  { id: "skills", label: "技能" },
-  { id: "item-bases", label: "物品基底" },
-  { id: "modifiers", label: "詞綴" },
+export const BROWSE_DOMAINS: { id: CatalogDevBrowseDomainId }[] = [
+  { id: "areas" },
+  { id: "skills" },
+  { id: "item-bases" },
+  { id: "modifiers" },
 ];
 
 export const BROWSE_LOCALES: CatalogLocaleId[] = ["zh-TW", "zh-CN", "en"];
@@ -48,6 +49,7 @@ export function CatalogBrowser({
   onLocaleChange,
   embedded = false,
 }: Props) {
+  const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [state, setState] = useState<BrowserState>({ kind: "loading" });
   const [selectedEntry, setSelectedEntry] = useState<CatalogDevBrowseEntry | null>(null);
@@ -136,7 +138,11 @@ export function CatalogBrowser({
   const toolbar = (onDomainChange || onLocaleChange) && (
     <div className="catalog-dev-candidate-browser-toolbar">
       {onDomainChange && (
-        <div className="catalog-dev-segmented" role="tablist" aria-label="Catalog domain">
+        <div
+          className="catalog-dev-segmented"
+          role="tablist"
+          aria-label={t("browse.domainAriaLabel")}
+        >
           {BROWSE_DOMAINS.map((option) => (
             <button
               key={option.id}
@@ -144,14 +150,14 @@ export function CatalogBrowser({
               className={domain === option.id ? "is-active" : ""}
               onClick={() => onDomainChange(option.id)}
             >
-              {option.label}
+              {t(`browse.domain.${option.id}`)}
             </button>
           ))}
         </div>
       )}
       {onLocaleChange && (
         <label>
-          Locale
+          {t("app.localeLabel")}
           <select
             value={locale}
             onChange={(event) => onLocaleChange(event.target.value as CatalogLocaleId)}
@@ -168,7 +174,7 @@ export function CatalogBrowser({
   );
   const meta = (
     <div className="catalog-dev-candidate-browser-meta">
-      <span>{entries.length} entries</span>
+      <span>{t("browse.entryCount", { count: entries.length })}</span>
       <code>{state.kind === "ready" ? state.dbPath : source}</code>
     </div>
   );
@@ -185,11 +191,11 @@ export function CatalogBrowser({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Filter id, name, group, category"
+            placeholder={t("browse.filterPlaceholder")}
           />
         </div>
         {state.kind === "loading" ? (
-          <p className="catalog-dev-muted">Loading catalog...</p>
+          <p className="catalog-dev-muted">{t("browse.loading")}</p>
         ) : state.kind === "error" ? (
           <p className="catalog-dev-error">{state.message}</p>
         ) : (

@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type {
   CatalogFetchManifestSummary,
   CatalogFetchPageCoverageGap,
@@ -52,6 +53,7 @@ export function buildLocaleCoverageMatrix(
 
 export function pageCoverageGapItems(
   gaps: CatalogFetchPageCoverageGap[] | undefined,
+  t: TFunction,
 ): PipelineDetailItem[] {
   return (gaps ?? []).map((gap) => ({
     id: `${gap.group}-${gap.locale}-${gap.pageKey}`,
@@ -59,13 +61,14 @@ export function pageCoverageGapItems(
     domain: gap.domain,
     code: "page_coverage",
     recordId: gap.relativePath,
-    message: `缺少 ${gap.locale} 页面：${gap.pageKey}`,
+    message: t("coverage.missingPage", { locale: gap.locale, pageKey: gap.pageKey }),
     detail: gap.group,
   }));
 }
 
 export function pageCoverageExtraItems(
   extras: CatalogFetchPageCoverageGap[] | undefined,
+  t: TFunction,
 ): PipelineDetailItem[] {
   return (extras ?? []).map((extra) => ({
     id: `extra-${extra.group}-${extra.locale}-${extra.pageKey}`,
@@ -73,12 +76,15 @@ export function pageCoverageExtraItems(
     domain: extra.domain,
     code: "page_coverage",
     recordId: extra.relativePath,
-    message: `额外 ${extra.locale} 页面：${extra.pageKey}`,
+    message: t("coverage.extraPage", { locale: extra.locale, pageKey: extra.pageKey }),
     detail: extra.group,
   }));
 }
 
-export function localeCoverageGapItems(rows: LocaleCoverageRow[]): PipelineDetailItem[] {
+export function localeCoverageGapItems(
+  rows: LocaleCoverageRow[],
+  t: TFunction,
+): PipelineDetailItem[] {
   const items: PipelineDetailItem[] = [];
   for (const row of rows) {
     for (const locale of row.gapLocales) {
@@ -88,7 +94,11 @@ export function localeCoverageGapItems(rows: LocaleCoverageRow[]): PipelineDetai
         domain: row.domain.split("-")[0],
         code: "locale_coverage",
         recordId: row.domain,
-        message: `${locale}：${row.counts[locale]} 筆，預期 ${row.expected} 筆（各語系應相同）`,
+        message: t("coverage.localeMismatch", {
+          locale,
+          count: row.counts[locale],
+          expected: row.expected,
+        }),
         detail: row.domain,
       });
     }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { listCollectionTasks, setCollectionTaskCompleted } from "../../api/tauri";
 import type { CharacterInfo, CollectionTaskItem } from "../../types";
 import { BuildCardHeader } from "./BuildInfoCard";
@@ -17,7 +18,7 @@ interface Props {
   onCollapse?: () => void;
   onTasksChanged: () => void;
   onLayoutChange?: () => void;
-  /** 引導示範時僅顯示前 N 筆任務。 */
+  /** Walkthrough trims the task list to the first N entries. */
   maxVisibleTasks?: number;
 }
 
@@ -38,6 +39,8 @@ export function CollectionTaskPanel({
   onLayoutChange,
   maxVisibleTasks,
 }: Props) {
+  const { t } = useTranslation();
+  const sectionFallback = t("cards.collection.sectionFallback");
   const [tasks, setTasks] = useState<CollectionTaskItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +72,7 @@ export function CollectionTaskPanel({
   const groupedTasks = useMemo(() => {
     const groups = new Map<string, CollectionTaskItem[]>();
     for (const task of visibleTasks) {
-      const section = task.section.trim() || "其他";
+      const section = task.section.trim() || sectionFallback;
       const list = groups.get(section) ?? [];
       list.push(task);
       groups.set(section, list);
@@ -77,7 +80,7 @@ export function CollectionTaskPanel({
     return [...groups.entries()].sort(
       ([left], [right]) => actSortKey(left) - actSortKey(right),
     );
-  }, [visibleTasks]);
+  }, [visibleTasks, sectionFallback]);
 
   useLayoutEffect(() => {
     onLayoutChange?.();
@@ -104,11 +107,16 @@ export function CollectionTaskPanel({
   };
 
   const progressMeta =
-    tasks.length > 0 ? `${completedCount}/${tasks.length} 已完成` : undefined;
+    tasks.length > 0
+      ? t("cards.collection.progress", {
+          completed: completedCount,
+          total: tasks.length,
+        })
+      : undefined;
 
   const header = (
     <BuildCardHeader
-      label="收集"
+      label={t("cards.collection.label")}
       headerMeta={
         progressMeta ? (
           <span className="build-card__version">{progressMeta}</span>
@@ -137,20 +145,18 @@ export function CollectionTaskPanel({
     <section className="build-card build-card--collection">
       {header}
 
-      {loading && <p className="collection-panel__msg">載入中...</p>}
+      {loading && <p className="collection-panel__msg">{t("cards.collection.loading")}</p>}
       {error && <p className="error">{error}</p>}
 
       {!loading && tasks.length === 0 && (
-        <p className="collection-panel__msg">
-          尚未配置收集任務。可在 Catalog Dev 的 areas rewards 中加入 priority 為 M（Must）的項目。
-        </p>
+        <p className="collection-panel__msg">{t("cards.collection.empty")}</p>
       )}
 
       {!loading && groupedTasks.length > 0 && (
         <div className="collection-panel__groups">
           {groupedTasks.map(([section, sectionTasks]) => (
             <section key={section} className="collection-panel__group">
-              <h3>{formatCollectionActLabel(section)}：</h3>
+              <h3>{formatCollectionActLabel(section, t)}：</h3>
               <ul className="collection-panel__list">
                 {sectionTasks.map((task) => (
                   <li key={task.id} className="collection-panel__item">

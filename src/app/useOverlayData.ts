@@ -64,7 +64,7 @@ export { clampOpacity } from "./overlayState";
 
 const RUNNING_WATCHER_STATUS: WatcherStatus = {
   state: "running",
-  message: "監聽中",
+  message: "running",
 };
 
 export function useOverlayData() {

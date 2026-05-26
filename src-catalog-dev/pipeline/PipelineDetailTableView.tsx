@@ -1,14 +1,7 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { PipelineDetailItem, PipelineDetailView } from "./pipelineDetailTypes";
 import { PIPELINE_TABLE_PAGE_SIZES, usePipelineTableState, usePipelineTableStateForDiffChanges } from "./pipelineTableState";
-
-const DOMAIN_LABELS: Record<string, string> = {
-  areas: "區域",
-  skills: "技能",
-  "item-bases": "物品基底",
-  modifiers: "詞綴",
-  pipeline: "流程",
-};
 
 export function PipelineDetailTableView({
   view,
@@ -21,6 +14,7 @@ export function PipelineDetailTableView({
   onSaveLocale?: (item: PipelineDetailItem, value: string) => Promise<void>;
   saveBusyId?: string | null;
 }) {
+  const { t } = useTranslation();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const showFixColumn = Boolean(view.allowLocaleEdit && onSaveLocale);
   const diffChanges = view.diffChanges ?? [];
@@ -30,16 +24,25 @@ export function PipelineDetailTableView({
   const table = useDiffSource ? diffTable : itemTable;
   const sourceCount = useDiffSource ? diffChanges.length : view.items.length;
 
+  const domainLabel = (key: string | undefined) => {
+    if (!key) {
+      return t("pipeline.valueDash");
+    }
+    return t(`pipeline.domain.${key}`, key);
+  };
+
   return (
     <section className="catalog-dev-pipeline-section catalog-dev-pipeline-detail-view">
       <div className="catalog-dev-pipeline-detail-header">
         <button type="button" className="catalog-dev-pipeline-back" onClick={onBack}>
-          ← 返回
+          {t("detailTable.back")}
         </button>
         <h2>{view.title}</h2>
         <p className="catalog-dev-muted">
-          共 {sourceCount} 筆
-          {table.totalCount !== sourceCount ? ` · 篩選後 ${table.totalCount} 筆` : ""}
+          {t("detailTable.summaryTotal", { count: sourceCount })}
+          {table.totalCount !== sourceCount
+            ? t("detailTable.summaryFiltered", { count: table.totalCount })
+            : ""}
         </p>
       </div>
 
@@ -51,35 +54,35 @@ export function PipelineDetailTableView({
         <>
           <div className="catalog-dev-pipeline-table-toolbar">
             <label className="catalog-dev-pipeline-table-search">
-              <span className="catalog-dev-muted">搜尋</span>
+              <span className="catalog-dev-muted">{t("detailTable.search")}</span>
               <input
                 type="search"
                 value={table.query}
-                placeholder="記錄、訊息、代碼…"
+                placeholder={t("detailTable.searchPlaceholder")}
                 onChange={(event) => table.setQuery(event.target.value)}
               />
             </label>
             <label>
-              <span className="catalog-dev-muted">範圍</span>
+              <span className="catalog-dev-muted">{t("detailTable.domainLabel")}</span>
               <select
                 value={table.domainFilter}
                 onChange={(event) => table.setDomainFilter(event.target.value)}
               >
-                <option value="">全部</option>
+                <option value="">{t("detailTable.allOption")}</option>
                 {table.domainOptions.map((domain) => (
                   <option key={domain} value={domain}>
-                    {DOMAIN_LABELS[domain] ?? domain}
+                    {domainLabel(domain)}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              <span className="catalog-dev-muted">代碼</span>
+              <span className="catalog-dev-muted">{t("detailTable.codeLabel")}</span>
               <select
                 value={table.codeFilter}
                 onChange={(event) => table.setCodeFilter(event.target.value)}
               >
-                <option value="">全部</option>
+                <option value="">{t("detailTable.allOption")}</option>
                 {table.codeOptions.map((code) => (
                   <option key={code} value={code}>
                     {code}
@@ -89,12 +92,12 @@ export function PipelineDetailTableView({
             </label>
             {table.levelOptions.length > 1 ? (
               <label>
-                <span className="catalog-dev-muted">級別</span>
+                <span className="catalog-dev-muted">{t("detailTable.levelLabel")}</span>
                 <select
                   value={table.levelFilter}
                   onChange={(event) => table.setLevelFilter(event.target.value)}
                 >
-                  <option value="">全部</option>
+                  <option value="">{t("detailTable.allOption")}</option>
                   {table.levelOptions.map((level) => (
                     <option key={level} value={level}>
                       {level}
@@ -104,7 +107,7 @@ export function PipelineDetailTableView({
               </label>
             ) : null}
             <label>
-              <span className="catalog-dev-muted">每頁</span>
+              <span className="catalog-dev-muted">{t("detailTable.pageSizeLabel")}</span>
               <select
                 value={table.pageSize}
                 onChange={(event) => table.setPageSize(Number(event.target.value))}
@@ -119,26 +122,26 @@ export function PipelineDetailTableView({
           </div>
 
           {table.totalCount === 0 ? (
-            <p className="catalog-dev-muted">沒有符合篩選條件的項目。</p>
+            <p className="catalog-dev-muted">{t("detailTable.noResults")}</p>
           ) : (
             <>
               <div className="catalog-dev-pipeline-table-wrap">
                 <table className="catalog-dev-pipeline-table">
                   <thead>
                     <tr>
-                      <th>級別</th>
-                      <th>範圍</th>
-                      <th>代碼</th>
-                      <th>記錄</th>
-                      <th>訊息</th>
+                      <th>{t("detailTable.columns.level")}</th>
+                      <th>{t("detailTable.columns.domain")}</th>
+                      <th>{t("detailTable.columns.code")}</th>
+                      <th>{t("detailTable.columns.record")}</th>
+                      <th>{t("detailTable.columns.message")}</th>
                       {table.showComparisonColumns ? (
                         <>
-                          <th>之前</th>
-                          <th>之後</th>
+                          <th>{t("detailTable.columns.before")}</th>
+                          <th>{t("detailTable.columns.after")}</th>
                         </>
                       ) : null}
-                      <th>詳情</th>
-                      {showFixColumn ? <th>手動修正</th> : null}
+                      <th>{t("detailTable.columns.detail")}</th>
+                      {showFixColumn ? <th>{t("detailTable.columns.manualFix")}</th> : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -147,22 +150,22 @@ export function PipelineDetailTableView({
                       const canEdit = Boolean(showFixColumn && item.editable);
                       return (
                         <tr key={item.id}>
-                          <td>{item.level || "—"}</td>
-                          <td>{DOMAIN_LABELS[item.domain ?? ""] ?? item.domain ?? "—"}</td>
+                          <td>{item.level || t("pipeline.valueDash")}</td>
+                          <td>{domainLabel(item.domain ?? "")}</td>
                           <td>
-                            <code>{item.code || "—"}</code>
+                            <code>{item.code || t("pipeline.valueDash")}</code>
                           </td>
                           <td>
-                            <code>{item.recordId || "—"}</code>
+                            <code>{item.recordId || t("pipeline.valueDash")}</code>
                           </td>
                           <td>{item.message}</td>
                           {table.showComparisonColumns ? (
                             <>
                               <td className="catalog-dev-pipeline-table-compare">
-                                {item.before ? <code>{item.before}</code> : "—"}
+                                {item.before ? <code>{item.before}</code> : t("pipeline.valueDash")}
                               </td>
                               <td className="catalog-dev-pipeline-table-compare">
-                                {item.after ? <code>{item.after}</code> : "—"}
+                                {item.after ? <code>{item.after}</code> : t("pipeline.valueDash")}
                               </td>
                             </>
                           ) : null}
@@ -176,7 +179,7 @@ export function PipelineDetailTableView({
                               </>
                             ) : null}
                             {item.detail ? <code>{item.detail}</code> : null}
-                            {!item.url && !item.detail ? "—" : null}
+                            {!item.url && !item.detail ? t("pipeline.valueDash") : null}
                           </td>
                           {showFixColumn ? (
                             <td>
@@ -198,11 +201,13 @@ export function PipelineDetailTableView({
                                     disabled={!draft.trim() || saveBusyId === item.id}
                                     onClick={() => void onSaveLocale?.(item, draft.trim())}
                                   >
-                                    {saveBusyId === item.id ? "儲存中…" : "儲存"}
+                                    {saveBusyId === item.id
+                                      ? t("detailTable.saveBusy")
+                                      : t("detailTable.save")}
                                   </button>
                                 </div>
                               ) : (
-                                <span className="catalog-dev-muted">—</span>
+                                <span className="catalog-dev-muted">{t("pipeline.valueDash")}</span>
                               )}
                             </td>
                           ) : null}
@@ -219,17 +224,20 @@ export function PipelineDetailTableView({
                   disabled={table.page <= 1}
                   onClick={() => table.setPage(table.page - 1)}
                 >
-                  上一頁
+                  {t("detailTable.pagination.prev")}
                 </button>
                 <span className="catalog-dev-muted">
-                  第 {table.page} / {table.totalPages} 頁
+                  {t("detailTable.pagination.counter", {
+                    page: table.page,
+                    totalPages: table.totalPages,
+                  })}
                 </span>
                 <button
                   type="button"
                   disabled={table.page >= table.totalPages}
                   onClick={() => table.setPage(table.page + 1)}
                 >
-                  下一頁
+                  {t("detailTable.pagination.next")}
                 </button>
               </div>
             </>

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 interface SelectionModalProps {
   open: boolean;
@@ -16,9 +17,12 @@ export function SelectionModal({
   onClose,
   onConfirm,
   children,
-  confirmLabel = "確定",
+  confirmLabel,
   confirmDisabled = false,
 }: SelectionModalProps) {
+  const { t } = useTranslation();
+  const cancelLabel = t("modal.cancel");
+  const resolvedConfirmLabel = confirmLabel ?? t("modal.confirmDefault");
   if (!open) {
     return null;
   }
@@ -39,13 +43,13 @@ export function SelectionModal({
         <div className="bd-modal-header">
           <h3 id="bd-modal-title">{title}</h3>
           <button type="button" className="bd-btn-ghost" onClick={onClose}>
-            取消
+            {cancelLabel}
           </button>
         </div>
         <div className="bd-modal-body">{children}</div>
         <div className="bd-modal-footer">
           <button type="button" className="bd-btn-secondary" onClick={onClose}>
-            取消
+            {cancelLabel}
           </button>
           <button
             type="button"
@@ -53,7 +57,7 @@ export function SelectionModal({
             disabled={confirmDisabled}
             onClick={onConfirm}
           >
-            {confirmLabel}
+            {resolvedConfirmLabel}
           </button>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { useTranslation } from "react-i18next";
 import type { BuildPassivePoints, BuildStageAttributes } from "../types";
 import type { SupportAttributeTotals } from "./gemIndex";
 
@@ -128,6 +129,7 @@ export function BuildStageAttributesSummary({
   reservationSpirit?: number;
   extraReservationSpirit?: number;
 }) {
+  const { t } = useTranslation();
   const hasAttributes =
     attributes &&
     (attributes.strength > 0 ||
@@ -148,8 +150,8 @@ export function BuildStageAttributesSummary({
       className="build-card__attribute-stats"
       aria-label={
         hasSpirit
-          ? "力量、敏捷、智慧需求，精魂保留與額外精魂保留"
-          : "力量、敏捷、智慧需求"
+          ? t("cards.attributesAriaWithSpirit")
+          : t("cards.attributesAria")
       }
     >
       {hasAttributes ? (
@@ -228,6 +230,7 @@ export function PassivePointsSummary({
 }: {
   points?: BuildPassivePoints;
 }) {
+  const { t } = useTranslation();
   const summary = formatPassivePointsSummary(points);
   if (!summary) {
     return null;
@@ -236,7 +239,7 @@ export function PassivePointsSummary({
   return (
     <span
       className="build-card__passive-points"
-      aria-label="天賦點：總計、武器套裝一、武器套裝二"
+      aria-label={t("cards.passivePointsAria")}
     >
       {summary}
     </span>

@@ -31,14 +31,14 @@ import {
 } from "./api/tauri";
 import {
   buildOnboardingSampleProfilesState,
-  ONBOARDING_SAMPLE_AREA,
+  getOnboardingSampleArea,
+  getOnboardingSampleBuildWarning,
+  getOnboardingSampleCharacter,
+  getOnboardingSampleClientTxtWarning,
+  getOnboardingSampleCompactToast,
   ONBOARDING_SAMPLE_BUILD_FILE,
-  ONBOARDING_SAMPLE_BUILD_WARNING,
-  ONBOARDING_SAMPLE_CHARACTER,
   ONBOARDING_SAMPLE_CLIENT_TXT_HEALTH,
   ONBOARDING_SAMPLE_CLIENT_TXT_PATH,
-  ONBOARDING_SAMPLE_CLIENT_TXT_WARNING,
-  ONBOARDING_SAMPLE_COMPACT_TOAST,
   ONBOARDING_SAMPLE_EXPAND_GEAR_ID,
   ONBOARDING_SAMPLE_WATCHER_STATUS_VIEW,
   withOnboardingExtraHint,
@@ -110,6 +110,7 @@ import { isOverlayHotkeyConflict } from "./utils/hotkeyFormat";
 import { displayableRewards } from "./utils/rewardDisplay";
 import { migrateBuildInfo } from "./utils/buildSchema";
 import type { AppSettings, AreaEvent, BuildInfo } from "./types";
+import { useTranslation } from "react-i18next";
 
 interface SavedWindowState extends MinimizeToBallResult {}
 
@@ -157,6 +158,7 @@ function buildCompactAreaToast(
 }
 
 export default function App() {
+  const { t } = useTranslation();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [walkthroughStep, setWalkthroughStep] = useState(0);
   const [walkthroughDismissed, setWalkthroughDismissed] = useState(false);
@@ -257,8 +259,28 @@ export default function App() {
     };
   }, [walkthroughSessionActive]);
 
+  const onboardingSampleCharacter = useMemo(
+    () => getOnboardingSampleCharacter(t),
+    [t],
+  );
+  const onboardingSampleArea = useMemo(
+    () => getOnboardingSampleArea(t),
+    [t],
+  );
+  const onboardingSampleCompactToast = useMemo(
+    () => getOnboardingSampleCompactToast(t),
+    [t],
+  );
+  const onboardingSampleClientTxtWarning = useMemo(
+    () => getOnboardingSampleClientTxtWarning(t),
+    [t],
+  );
+  const onboardingSampleBuildWarning = useMemo(
+    () => getOnboardingSampleBuildWarning(t),
+    [t],
+  );
   const displayCharacter = walkthroughSessionActive
-    ? ONBOARDING_SAMPLE_CHARACTER
+    ? onboardingSampleCharacter
     : character;
   const displayBuildInfo = walkthroughSessionActive ? demoBuildInfo : buildInfo;
   const displayLastArea = useMemo(() => {
@@ -268,10 +290,14 @@ export default function App() {
     if (!demoBuildInfo) {
       return null;
     }
-    return withOnboardingExtraHint(demoBuildInfo, ONBOARDING_SAMPLE_AREA);
-  }, [walkthroughSessionActive, demoBuildInfo, lastArea]);
+    return withOnboardingExtraHint(demoBuildInfo, onboardingSampleArea, t);
+  }, [walkthroughSessionActive, demoBuildInfo, lastArea, onboardingSampleArea, t]);
   const displayProfilesState = walkthroughSessionActive
-    ? buildOnboardingSampleProfilesState(ONBOARDING_SAMPLE_BUILD_FILE)
+    ? buildOnboardingSampleProfilesState(
+        ONBOARDING_SAMPLE_BUILD_FILE,
+        onboardingSampleCharacter.className,
+        onboardingSampleCharacter.level,
+      )
     : profilesState;
   const displayClientTxtHealth = walkthroughSessionActive
     ? ONBOARDING_SAMPLE_CLIENT_TXT_HEALTH
@@ -1315,13 +1341,13 @@ export default function App() {
                   onClick={cardStack.toggleSmartResize}
                   title={
                     cardStack.smartResizeEnabled
-                      ? "智能 resize 已啟用"
-                      : "啟用智能 resize"
+                      ? t("header.smartResizeOn")
+                      : t("header.smartResizeOff")
                   }
                   aria-label={
                     cardStack.smartResizeEnabled
-                      ? "智能 resize 已啟用"
-                      : "啟用智能 resize"
+                      ? t("header.smartResizeOn")
+                      : t("header.smartResizeOff")
                   }
                   aria-pressed={cardStack.smartResizeEnabled}
                 >
@@ -1332,8 +1358,8 @@ export default function App() {
                   className="chrome-btn"
                   data-walkthrough-target="settings-btn"
                   onClick={openSettingsPanel}
-                  title="Settings"
-                  aria-label="Settings"
+                  title={t("header.settingsTooltip")}
+                  aria-label={t("header.settingsTooltip")}
                 >
                   &#9881;
                 </button>
@@ -1360,10 +1386,10 @@ export default function App() {
                       className="onboarding-demo-alert onboarding-demo-alert--client-txt"
                       role="note"
                     >
-                      {ONBOARDING_SAMPLE_CLIENT_TXT_WARNING}
+                      {onboardingSampleClientTxtWarning}
                     </div>
                     <div className="onboarding-demo-alert" role="note">
-                      {ONBOARDING_SAMPLE_BUILD_WARNING}
+                      {onboardingSampleBuildWarning}
                     </div>
                   </>
                 )}
@@ -1392,6 +1418,9 @@ export default function App() {
               onSave={(next) => {
                 void handleSaveSettings(next);
               }}
+              onSaveLanguage={async (locale) => {
+                await saveSettings({ ...settings, locale });
+              }}
               onClose={() => {
                 if (walkthroughSessionActive) {
                   return;
@@ -1419,13 +1448,13 @@ export default function App() {
                     onMouseDown={(event) => event.stopPropagation()}
                   >
                     <div className="confirm-dialog__header">
-                      <h3 id="build-warning-title">BD 檔案缺失</h3>
+                      <h3 id="build-warning-title">{t("app.buildWarningTitle")}</h3>
                       <button
                         type="button"
                         className="chrome-btn chrome-btn--close"
                         onClick={dismissBuildFileWarning}
-                        title="關閉"
-                        aria-label="關閉"
+                        title={t("app.closeButton")}
+                        aria-label={t("app.closeButton")}
                       >
                         ×
                       </button>
@@ -1435,14 +1464,14 @@ export default function App() {
                     </p>
                     <div className="confirm-dialog__actions">
                       <button type="button" onClick={openSettingsPanel}>
-                        開啟設定
+                        {t("app.openSettings")}
                       </button>
                       <button
                         type="button"
                         className="ghost"
                         onClick={dismissBuildFileWarning}
                       >
-                        知道了
+                        {t("app.acknowledge")}
                       </button>
                     </div>
                   </div>
@@ -1455,8 +1484,8 @@ export default function App() {
             type="button"
             className="resize-handle"
             onMouseDown={startResize}
-            title="Resize window"
-            aria-label="Resize window"
+            title={t("header.resizeWindow")}
+            aria-label={t("header.resizeWindow")}
           />
         </>
       )}
@@ -1494,7 +1523,7 @@ export default function App() {
                 showHint={
                   walkthroughStep === WALKTHROUGH_FLOATING_BALL_HINT_STEP_INDEX
                 }
-                toast={ONBOARDING_SAMPLE_COMPACT_TOAST}
+                toast={onboardingSampleCompactToast}
               />
             </div>
           ) : (

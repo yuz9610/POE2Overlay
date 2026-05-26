@@ -1,6 +1,7 @@
 import type { BuildSkillLinkEntry, BuildWeaponSet } from "../src/types";
 import { normalizeSkillLink, skillLinkText } from "../src/utils/buildSkillLinks";
 import { parseSkillLinkParts } from "../src/utils/gemIndex";
+import type { TFunction } from "i18next";
 import type { WeaponSetChoice } from "./characterOptions";
 import { WEAPON_SET_OPTIONS } from "./characterOptions";
 
@@ -17,8 +18,10 @@ export function weaponSetFromEntry(entry: BuildSkillLinkEntry): WeaponSetChoice 
   return "none";
 }
 
-export function weaponSetLabel(choice: WeaponSetChoice): string {
-  return WEAPON_SET_OPTIONS.find((option) => option.value === choice)?.label ?? choice;
+export function weaponSetLabel(choice: WeaponSetChoice, t?: TFunction): string {
+  const fallback =
+    WEAPON_SET_OPTIONS.find((option) => option.value === choice)?.label ?? choice;
+  return t ? t(`characterOptions.weaponSet.${choice}`, fallback) : fallback;
 }
 
 export function applyWeaponSet(

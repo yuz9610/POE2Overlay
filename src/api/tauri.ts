@@ -42,6 +42,8 @@ import type {
   AreaEvent,
   AppSettings,
   AreasCatalogSummary,
+  BdManagerSettings,
+  CatalogDevSettings,
   CatalogDiffReport,
   CatalogDiffStatus,
   CatalogDevBrowseDetail,
@@ -174,6 +176,22 @@ export function loadSettings() {
 
 export function saveSettings(settings: AppSettings) {
   return invoke("save_settings", { settings });
+}
+
+export function loadBdManagerSettings() {
+  return invoke<BdManagerSettings>("load_bd_manager_settings");
+}
+
+export function saveBdManagerSettings(settings: BdManagerSettings) {
+  return invoke("save_bd_manager_settings", { settings });
+}
+
+export function loadCatalogDevSettings() {
+  return invoke<CatalogDevSettings>("load_catalog_dev_settings");
+}
+
+export function saveCatalogDevSettings(settings: CatalogDevSettings) {
+  return invoke("save_catalog_dev_settings", { settings });
 }
 
 export function getOverlayHotkeyStatus() {

@@ -1,6 +1,7 @@
 import type { GemIndex } from "../src/utils/gemIndex";
 import { formatGemLabel, isSupportGem } from "../src/utils/gemIndex";
 import type { BuildSkillLinkEntry } from "../src/types";
+import type { TFunction } from "i18next";
 import { partsFromEntry } from "./skillLinkUtils";
 
 export type GemPickerKind = "skill" | "support" | "lineage" | "spirit";
@@ -28,7 +29,14 @@ function kindFromGemClass(gemClass: string | undefined): GemPickerKind {
   return "skill";
 }
 
-const KIND_LABELS: Record<GemPickerKind, string> = {
+const KIND_LABEL_KEYS: Record<GemPickerKind, string> = {
+  skill: "skills.kindSkill",
+  support: "skills.kindSupport",
+  lineage: "skills.kindLineage",
+  spirit: "skills.kindSpirit",
+};
+
+const KIND_LABELS_DEFAULT: Record<GemPickerKind, string> = {
   skill: "主動技能",
   support: "輔助寶石",
   lineage: "傳承輔助",
@@ -57,11 +65,14 @@ export function buildGemPickerOptions(index: GemIndex): GemPickerOption[] {
     });
 }
 
-export function gemKindLabel(kind: GemPickerKind): string {
-  return KIND_LABELS[kind];
+export function gemKindLabel(kind: GemPickerKind, t?: TFunction): string {
+  if (t) {
+    return t(KIND_LABEL_KEYS[kind], KIND_LABELS_DEFAULT[kind]);
+  }
+  return KIND_LABELS_DEFAULT[kind];
 }
 
-export function groupedGemOptions(options: GemPickerOption[]) {
+export function groupedGemOptions(options: GemPickerOption[], t?: TFunction) {
   const groups = new Map<GemPickerKind, GemPickerOption[]>();
   for (const option of options) {
     const list = groups.get(option.kind) ?? [];
@@ -70,7 +81,7 @@ export function groupedGemOptions(options: GemPickerOption[]) {
   }
   return [...groups.entries()].map(([kind, items]) => ({
     kind,
-    label: gemKindLabel(kind),
+    label: gemKindLabel(kind, t),
     items,
   }));
 }
@@ -92,13 +103,16 @@ export function gemDisplayForEnglishName(
 export function skillLinkSummaryLabel(
   index: GemIndex | null,
   entry: BuildSkillLinkEntry,
+  t?: TFunction,
 ): string {
   const parts = partsFromEntry(entry);
   if (parts.length === 0) {
-    return "新連結";
+    return t ? t("skills.chainPlaceholder") : "新連結";
   }
   const skillName = gemDisplayForEnglishName(index, parts[0]);
-  return `${skillName} - ${parts.length}連`;
+  return t
+    ? t("skills.chainSummary", { name: skillName, count: parts.length })
+    : `${skillName} - ${parts.length}連`;
 }
 
 export const FIRST_LINK_GEM_KINDS: readonly GemPickerKind[] = ["skill", "spirit"];

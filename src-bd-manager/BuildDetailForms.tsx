@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type {
   AreaCatalogEntrySummary,
   BuildExtraHint,
@@ -24,6 +25,7 @@ interface BuildMetadataFormProps {
 }
 
 export function BuildMetadataForm({ draft, onChange }: BuildMetadataFormProps) {
+  const { t } = useTranslation();
   const source = draft.source ?? {
     site: "",
     author: "",
@@ -34,10 +36,10 @@ export function BuildMetadataForm({ draft, onChange }: BuildMetadataFormProps) {
 
   return (
     <section className="bd-detail-section">
-      <h2 className="bd-detail-section-title">基本資訊</h2>
+      <h2 className="bd-detail-section-title">{t("metadata.sectionTitle")}</h2>
       <div className="bd-detail-grid">
         <label className="bd-field">
-          <span>名稱</span>
+          <span>{t("metadata.name")}</span>
           <input
             type="text"
             value={draft.name}
@@ -47,11 +49,11 @@ export function BuildMetadataForm({ draft, onChange }: BuildMetadataFormProps) {
           />
         </label>
         <label className="bd-field">
-          <span>ID（唯讀）</span>
+          <span>{t("metadata.idReadonly")}</span>
           <input type="text" value={draft.id} readOnly />
         </label>
         <label className="bd-field">
-          <span>語言</span>
+          <span>{t("metadata.language")}</span>
           <select
             value={draft.language || "zh-TW"}
             onChange={(event) =>
@@ -60,17 +62,17 @@ export function BuildMetadataForm({ draft, onChange }: BuildMetadataFormProps) {
           >
             {BUILD_LANGUAGE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t(`language.options.${option.value}`, option.label)}
               </option>
             ))}
           </select>
         </label>
         <label className="bd-field">
-          <span>遊戲版本（唯讀）</span>
+          <span>{t("metadata.gameVersionReadonly")}</span>
           <input type="text" value={draft.gameVersion} readOnly />
         </label>
         <label className="bd-field bd-field--wide">
-          <span>標籤（逗號分隔）</span>
+          <span>{t("metadata.tags")}</span>
           <input
             type="text"
             value={draft.tags.join("，")}
@@ -86,7 +88,7 @@ export function BuildMetadataForm({ draft, onChange }: BuildMetadataFormProps) {
           />
         </label>
         <label className="bd-field bd-field--wide">
-          <span>概述</span>
+          <span>{t("metadata.overview")}</span>
           <textarea
             rows={2}
             value={draft.overview}
@@ -96,7 +98,7 @@ export function BuildMetadataForm({ draft, onChange }: BuildMetadataFormProps) {
           />
         </label>
         <label className="bd-field">
-          <span>來源網站</span>
+          <span>{t("metadata.sourceSite")}</span>
           <input
             type="text"
             value={source.site}
@@ -109,7 +111,7 @@ export function BuildMetadataForm({ draft, onChange }: BuildMetadataFormProps) {
           />
         </label>
         <label className="bd-field">
-          <span>作者</span>
+          <span>{t("metadata.sourceAuthor")}</span>
           <input
             type="text"
             value={source.author}
@@ -122,7 +124,7 @@ export function BuildMetadataForm({ draft, onChange }: BuildMetadataFormProps) {
           />
         </label>
         <label className="bd-field bd-field--wide">
-          <span>URL</span>
+          <span>{t("metadata.url")}</span>
           <input
             type="text"
             value={source.url}
@@ -135,7 +137,7 @@ export function BuildMetadataForm({ draft, onChange }: BuildMetadataFormProps) {
           />
         </label>
         <label className="bd-field">
-          <span>更新日期</span>
+          <span>{t("metadata.updatedAt")}</span>
           <input
             type="text"
             value={source.updatedAt}
@@ -149,11 +151,11 @@ export function BuildMetadataForm({ draft, onChange }: BuildMetadataFormProps) {
         </label>
         <div className="bd-field bd-field--wide">
           <EditableMultiSelectField
-            label="職業"
+            label={t("metadata.classes")}
             selected={character.classes}
             options={BUILD_CLASS_OPTIONS.map((value) => ({
               value,
-              label: value,
+              label: t(`characterOptions.classes.${value}`, value),
             }))}
             onChange={(classes) =>
               onChange({
@@ -161,17 +163,17 @@ export function BuildMetadataForm({ draft, onChange }: BuildMetadataFormProps) {
                 character: { ...character, classes },
               })
             }
-            placeholder="搜尋職業…"
-            emptyLabel="（未選職業）"
+            placeholder={t("metadata.classesPlaceholder")}
+            emptyLabel={t("metadata.classesEmpty")}
           />
         </div>
         <div className="bd-field bd-field--wide">
           <EditableMultiSelectField
-            label="昇華"
+            label={t("metadata.ascendancies")}
             selected={character.ascendancies}
             options={BUILD_ASCENDANCY_OPTIONS.map((value) => ({
               value,
-              label: value,
+              label: t(`characterOptions.ascendancies.${value}`, value),
             }))}
             onChange={(ascendancies) =>
               onChange({
@@ -179,8 +181,8 @@ export function BuildMetadataForm({ draft, onChange }: BuildMetadataFormProps) {
                 character: { ...character, ascendancies },
               })
             }
-            placeholder="搜尋昇華…"
-            emptyLabel="（未選昇華）"
+            placeholder={t("metadata.ascendanciesPlaceholder")}
+            emptyLabel={t("metadata.ascendanciesEmpty")}
           />
         </div>
       </div>
@@ -201,6 +203,7 @@ export function BuildStagesSection({
   gearCatalog,
   onChange,
 }: BuildStagesSectionProps) {
+  const { t } = useTranslation();
   const [activeStageId, setActiveStageId] = useState(
     () => draft.stages[0]?.id ?? "",
   );
@@ -218,8 +221,8 @@ export function BuildStagesSection({
   if (draft.stages.length === 0) {
     return (
       <section className="bd-detail-section">
-        <h2 className="bd-detail-section-title">階段（stages）</h2>
-        <p className="bd-area-panel-empty">此 build 沒有 stages。</p>
+        <h2 className="bd-detail-section-title">{t("stages.sectionTitle")}</h2>
+        <p className="bd-area-panel-empty">{t("stages.stagesEmpty")}</p>
       </section>
     );
   }
@@ -228,7 +231,7 @@ export function BuildStagesSection({
 
   return (
     <section className="bd-detail-section">
-      <h2 className="bd-detail-section-title">階段（stages）</h2>
+      <h2 className="bd-detail-section-title">{t("stages.sectionTitle")}</h2>
       <TabBar
         tabs={draft.stages.map((item) => ({
           id: item.id,
@@ -241,7 +244,7 @@ export function BuildStagesSection({
         <article className="bd-stage-card">
           <div className="bd-detail-grid">
             <label className="bd-field">
-              <span>標籤</span>
+              <span>{t("stages.label")}</span>
               <input
                 type="text"
                 value={stage.label}
@@ -254,7 +257,7 @@ export function BuildStagesSection({
               />
             </label>
             <label className="bd-field">
-              <span>等級範圍</span>
+              <span>{t("stages.levelRange")}</span>
               <input
                 type="text"
                 value={stage.levelRange.join("–")}
@@ -305,6 +308,8 @@ export function BuildExtraHintsSection({
   areasByName,
   onChange,
 }: BuildExtraHintsSectionProps) {
+  const { t } = useTranslation();
+
   const updateHint = (index: number, hint: BuildExtraHint) => {
     const extraHints = [...draft.extraHints];
     extraHints[index] = hint;
@@ -327,11 +332,11 @@ export function BuildExtraHintsSection({
 
   return (
     <section className="bd-detail-section">
-      <h2 className="bd-detail-section-title">區域額外提示（extraHints）</h2>
+      <h2 className="bd-detail-section-title">{t("extraHints.sectionTitle")}</h2>
       {draft.extraHints.length > 0 && (
         <div className="bd-extra-hints-row bd-extra-hints-row--header">
-          <span>區域名稱</span>
-          <span>額外提示</span>
+          <span>{t("extraHints.columnArea")}</span>
+          <span>{t("extraHints.columnHint")}</span>
           <span className="bd-extra-hints-actions-heading" aria-hidden="true" />
         </div>
       )}
@@ -344,7 +349,7 @@ export function BuildExtraHintsSection({
                 type="text"
                 className="bd-extra-hint-input"
                 list="bd-area-name-list"
-                placeholder="區域名稱"
+                placeholder={t("extraHints.inputAreaPlaceholder")}
                 value={hint.name}
                 onChange={(event) =>
                   updateHint(index, { ...hint, name: event.target.value })
@@ -352,14 +357,14 @@ export function BuildExtraHintsSection({
               />
               {!inCatalog && hint.name.trim() && (
                 <span className="bd-field-warning">
-                  不在 areas catalog 中
+                  {t("extraHints.notInCatalog")}
                 </span>
               )}
             </div>
             <input
               type="text"
               className="bd-extra-hint-input bd-extra-hint-text"
-              placeholder="額外提示"
+              placeholder={t("extraHints.inputHintPlaceholder")}
               value={hint.hint}
               onChange={(event) =>
                 updateHint(index, { ...hint, hint: event.target.value })
@@ -370,13 +375,13 @@ export function BuildExtraHintsSection({
               className="bd-btn-delete bd-extra-hint-delete"
               onClick={() => removeHint(index)}
             >
-              刪除
+              {t("extraHints.delete")}
             </button>
           </div>
         );
       })}
       <button type="button" className="bd-btn-add" onClick={addHint}>
-        新增 extraHint
+        {t("extraHints.add")}
       </button>
     </section>
   );

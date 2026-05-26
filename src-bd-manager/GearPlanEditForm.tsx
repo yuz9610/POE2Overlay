@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { BuildGearAffix, BuildGearPlan } from "../src/types";
 import type { GearAffixOption, GearSlotOption } from "../src/types";
 import {
@@ -53,6 +54,7 @@ export function GearPlanEditForm({
   categoryByName,
   onChange,
 }: GearPlanEditFormProps) {
+  const { t } = useTranslation();
   const labelOptions = slotLabelOptions(slotOptions, plan.slot);
   const affixOptions = affixOptionsForCategory(categoryByName, plan.category);
   const baseOptions = baseNameOptionsForCategory(categoryByName, plan.category);
@@ -117,23 +119,23 @@ export function GearPlanEditForm({
     <div className="bd-gear-plan-edit">
       <div className="bd-gear-plan-meta bd-detail-grid">
         <label className="bd-field">
-          <span>槽位</span>
+          <span>{t("gear.fieldSlot")}</span>
           <select value={plan.slot} onChange={(event) => applySlot(event.target.value)}>
             {GEAR_SLOT_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t(`characterOptions.gearSlot.${option.value}`, option.label)}
               </option>
             ))}
           </select>
         </label>
         <label className="bd-field">
-          <span>標籤</span>
+          <span>{t("gear.fieldLabel")}</span>
           <select
             value={plan.label}
             onChange={(event) => applyLabel(event.target.value)}
           >
             {labelOptions.length === 0 ? (
-              <option value={plan.label}>{plan.label || "（無 catalog 選項）"}</option>
+              <option value={plan.label}>{plan.label || t("gear.labelOptionFallback")}</option>
             ) : (
               labelOptions.map((option) => (
                 <option key={`${option.slot}-${option.label}`} value={option.label}>
@@ -145,7 +147,7 @@ export function GearPlanEditForm({
         </label>
         {isWeaponLikeSlot(plan.slot) && (
           <label className="bd-field">
-            <span>武器套裝</span>
+            <span>{t("gear.fieldWeaponSet")}</span>
             <select
               value={weaponSetChoice(plan)}
               onChange={(event) =>
@@ -159,7 +161,7 @@ export function GearPlanEditForm({
             >
               {WEAPON_SET_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(`characterOptions.weaponSet.${option.value}`, option.label)}
                 </option>
               ))}
             </select>
@@ -170,29 +172,31 @@ export function GearPlanEditForm({
       <div className="bd-gear-plan-fields">
         {baseOptions.length > 0 && (
           <EditableMultiSelectField
-            label="底材"
+            label={t("gear.fieldBaseLabel")}
             selected={plan.basePool}
             options={baseOptions.map((name) => ({ value: name, label: name }))}
             onChange={(basePool) => onChange({ ...plan, basePool })}
-            placeholder="搜尋底材…"
-            emptyLabel="（未選底材）"
-            modalTitle="編輯底材"
-            emptyMessage="此分類尚無 catalog 底材"
+            placeholder={t("gear.fieldBasePlaceholder")}
+            emptyLabel={t("gear.fieldBaseEmpty")}
+            modalTitle={t("gear.fieldBaseModalTitle")}
+            emptyMessage={t("gear.fieldBaseEmptyMessage")}
           />
         )}
         <EditableMultiSelectField
-          label="詞綴"
+          label={t("gear.fieldAffixLabel")}
           selected={plan.affixes.map((affix) => affix.label)}
           options={affixOptions.map((option) => ({
             value: option.label,
             label: option.label,
           }))}
           onChange={setAffixesFromLabels}
-          placeholder="搜尋詞綴…"
-          emptyLabel="（未選詞綴）"
-          modalTitle="編輯詞綴"
+          placeholder={t("gear.fieldAffixPlaceholder")}
+          emptyLabel={t("gear.fieldAffixEmpty")}
+          modalTitle={t("gear.fieldAffixModalTitle")}
           emptyMessage={
-            plan.category ? "此分類尚無 catalog 詞綴" : "請先選擇槽位與標籤"
+            plan.category
+              ? t("gear.fieldAffixEmptyMessageWithCategory")
+              : t("gear.fieldAffixEmptyMessageNoCategory")
           }
           requireSelection
         />

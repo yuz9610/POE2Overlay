@@ -1,4 +1,8 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { saveBdManagerSettings } from "../src/api/tauri";
+import { setI18nLanguage, UI_LOCALES, resolveUiLocale } from "../src/i18n";
+import type { UiLocaleId } from "../src/types";
 import BuildDetailView from "./BuildDetailView";
 import BuildDraftDetailView from "./BuildDraftDetailView";
 import BuildListView from "./BuildListView";
@@ -11,6 +15,8 @@ import { appLog } from "../src/shared/appLog";
 type ManagerView = "list" | "detail";
 
 export default function App() {
+  const { t, i18n } = useTranslation();
+
   useEffect(() => {
     appLog.info("bd-ui-app", "mount");
   }, []);
@@ -18,6 +24,9 @@ export default function App() {
   const { items, listError, loading, reload } = useBuildList();
   const [view, setView] = useState<ManagerView>("list");
   const [selection, setSelection] = useState<BuildListSelection | null>(null);
+  const [language, setLanguage] = useState<UiLocaleId>(() =>
+    resolveUiLocale(i18n.language),
+  );
 
   const openDetail = (next: BuildListSelection) => {
     appLog.info("bd-ui-app", "view.detail", {
@@ -34,14 +43,49 @@ export default function App() {
     setSelection(null);
   };
 
+  const handleLanguageChange = useCallback(
+    async (next: UiLocaleId) => {
+      if (next === language) {
+        return;
+      }
+      setLanguage(next);
+      try {
+        await setI18nLanguage(i18n, "bd-manager", next);
+        await saveBdManagerSettings({ language: next });
+      } catch (error) {
+        appLog.warn("bd-manager-ui-i18n", "save.failed", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+    [i18n, language],
+  );
+
   return (
     <div className="bd-manager-app">
       <header className="bd-manager-header">
-        <h1>PoE2 BD Manager</h1>
-        <p className="bd-manager-subtitle">
-          瀏覽與編輯 build JSON。**Import** 可匯入 AI draft（draft-1）或 published（v2／v3）。
-          Overlay 仍只讀 <code>data/build/</code> 中的 published build。
-        </p>
+        <div className="bd-manager-header-titles">
+          <h1>{t("app.title")}</h1>
+          <p
+            className="bd-manager-subtitle"
+            dangerouslySetInnerHTML={{ __html: renderSubtitle(t("app.subtitle")) }}
+          />
+        </div>
+        <label className="bd-manager-locale-picker">
+          <span>{t("language.label", { ns: "shared" })}</span>
+          <select
+            value={language}
+            onChange={(event) =>
+              void handleLanguageChange(event.target.value as UiLocaleId)
+            }
+          >
+            {UI_LOCALES.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.nativeLabel}
+              </option>
+            ))}
+          </select>
+        </label>
       </header>
       <main className="bd-manager-main">
         {view === "list" ? (
@@ -69,4 +113,13 @@ export default function App() {
       </main>
     </div>
   );
+}
+
+function renderSubtitle(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
 }

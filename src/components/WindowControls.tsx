@@ -1,4 +1,5 @@
 import type { MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { quitOverlayApplication } from "../api/tauri";
 
 interface Props {
@@ -6,6 +7,7 @@ interface Props {
 }
 
 export function WindowControls({ onMinimize }: Props) {
+  const { t } = useTranslation();
 
   const quitApplication = () => {
     void quitOverlayApplication();
@@ -18,8 +20,8 @@ export function WindowControls({ onMinimize }: Props) {
         className="chrome-btn"
         data-walkthrough-target="floating-ball-minimize"
         onClick={onMinimize}
-        title="最小化"
-        aria-label="最小化"
+        title={t("header.minimize")}
+        aria-label={t("header.minimize")}
       >
         ─
       </button>
@@ -27,8 +29,8 @@ export function WindowControls({ onMinimize }: Props) {
         type="button"
         className="chrome-btn chrome-btn--close"
         onClick={quitApplication}
-        title="關閉"
-        aria-label="關閉"
+        title={t("header.close")}
+        aria-label={t("header.close")}
       >
         ×
       </button>

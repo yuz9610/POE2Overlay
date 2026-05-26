@@ -1,4 +1,6 @@
-const CHAPTER_NUMERALS = [
+type Translator = (key: string, options?: Record<string, unknown>) => string;
+
+const FALLBACK_NUMERALS: ReadonlyArray<string> = [
   "零",
   "一",
   "二",
@@ -12,20 +14,40 @@ const CHAPTER_NUMERALS = [
   "十",
 ] as const;
 
-function chapterNumeral(value: number): string {
+const FALLBACK_TEEN_PREFIX = "十";
+
+function readNumeralTable(t: Translator): readonly string[] {
+  const value = t("area.chapterNumerals", {
+    returnObjects: true,
+    defaultValue: FALLBACK_NUMERALS as unknown as string[],
+  }) as unknown;
+  return Array.isArray(value) && value.length >= 11
+    ? (value as string[])
+    : FALLBACK_NUMERALS;
+}
+
+function chapterNumeral(value: number, t: Translator): string {
+  const table = readNumeralTable(t);
   if (value <= 0) {
     return String(value);
   }
   if (value <= 10) {
-    return CHAPTER_NUMERALS[value];
+    return table[value] ?? String(value);
   }
   if (value < 20) {
-    return `十${CHAPTER_NUMERALS[value - 10]}`;
+    const teenPrefix = t("area.chapterTeenPrefix", {
+      defaultValue: FALLBACK_TEEN_PREFIX,
+    });
+    const ones = table[value - 10] ?? String(value - 10);
+    return `${teenPrefix}${ones}`;
   }
   return String(value);
 }
 
-export function formatChapterLabel(section: string | null | undefined) {
+export function formatChapterLabel(
+  section: string | null | undefined,
+  t: Translator,
+) {
   const trimmed = section?.trim();
   if (!trimmed) {
     return undefined;
@@ -33,7 +55,8 @@ export function formatChapterLabel(section: string | null | undefined) {
 
   const actMatch = /^ACT(\d+)$/i.exec(trimmed);
   if (actMatch) {
-    return `第${chapterNumeral(Number(actMatch[1]))}章`;
+    const numeral = chapterNumeral(Number(actMatch[1]), t);
+    return t("area.chapterFormat", { numeral });
   }
 
   return trimmed;

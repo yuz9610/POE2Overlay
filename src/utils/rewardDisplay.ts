@@ -56,11 +56,13 @@ export function displayableRewards(rewards: AreaReward[]) {
   );
 }
 
-export function formatCollectionActLabel(section: string) {
+type Translator = (key: string, options?: Record<string, unknown>) => string;
+
+export function formatCollectionActLabel(section: string, t: Translator) {
   const trimmed = section.trim();
   const actMatch = /^ACT(\d+)$/i.exec(trimmed);
   if (actMatch) {
-    return `Act${actMatch[1]}`;
+    return t("cards.collection.actLabel", { number: actMatch[1] });
   }
   return trimmed;
 }

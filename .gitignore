@@ -10,8 +10,14 @@ src-tauri/target
 # Tauri build output (tauri_build::build(); regenerated on cargo build)
 src-tauri/gen/schemas/
 
-# Local user settings (see data/settings.example.json)
+# Local user settings (see data/settings.example.json). Legacy combined file
+# kept for one-time migration to `config/<binary>-settings.json` (I030-08).
 data/settings.json
+
+# Per-binary user settings (I030-08): UI language + Overlay catalog locale /
+# hotkey / opacity / window state etc. Migrated from `data/settings.json` on
+# first launch. Never commit; user-local data only.
+config/*.json
 
 # Per-character local state (Client.txt profiles; see src-tauri/src/profiles.rs)
 data/profile/*

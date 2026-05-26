@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { BuildInfo, BuildSkillLinkEntry } from "../src/types";
 import type { GemIndex } from "../src/utils/gemIndex";
 import { skillLinkSummaryLabel } from "./gemPickerOptions";
@@ -19,6 +20,7 @@ export function StageSkillsPanel({
   gemIndex,
   onChange,
 }: StageSkillsPanelProps) {
+  const { t } = useTranslation();
   const stage = build.stages[stageIndex];
   const [selectedLinkIndex, setSelectedLinkIndex] = useState(-1);
 
@@ -92,7 +94,7 @@ export function StageSkillsPanel({
 
   return (
     <section className="bd-stage-module bd-stage-module--skills">
-      <h3 className="bd-stage-module-title">技能</h3>
+      <h3 className="bd-stage-module-title">{t("skills.moduleTitle")}</h3>
 
       <SkillAttributeRequirements
         gemIndex={gemIndex}
@@ -116,7 +118,7 @@ export function StageSkillsPanel({
               }
               onClick={() => setSelectedLinkIndex(linkIndex)}
             >
-              {skillLinkSummaryLabel(gemIndex, entry)}
+              {skillLinkSummaryLabel(gemIndex, entry, t)}
             </button>
           );
         })}
@@ -125,7 +127,7 @@ export function StageSkillsPanel({
           className="bd-skill-link-tab bd-btn-add"
           onClick={addSkillLink}
         >
-          添加新技能連結
+          {t("skills.addSkillLink")}
         </button>
       </div>
 
@@ -144,12 +146,12 @@ export function StageSkillsPanel({
               className="bd-btn-delete"
               onClick={() => removeSkillLink(selectedLinkIndex)}
             >
-              刪除此連結
+              {t("skills.deleteLink")}
             </button>
           </div>
         </div>
       ) : (
-        <p className="bd-stage-module-empty">尚未設定技能連結。</p>
+        <p className="bd-stage-module-empty">{t("skills.skillLinksEmpty")}</p>
       )}
     </section>
   );

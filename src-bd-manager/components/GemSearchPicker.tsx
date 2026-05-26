@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { GemIndex } from "../../src/utils/gemIndex";
 import {
   buildGemPickerOptions,
@@ -18,7 +19,11 @@ interface GemSearchPickerProps {
   selectedEnglishName?: string;
 }
 
-function matchesQuery(option: GemPickerOption, query: string): boolean {
+function matchesQuery(
+  option: GemPickerOption,
+  query: string,
+  kindLabelLookup: (kind: GemPickerKind) => string,
+): boolean {
   const normalized = query.trim().toLowerCase();
   if (!normalized) {
     return true;
@@ -26,7 +31,7 @@ function matchesQuery(option: GemPickerOption, query: string): boolean {
   return (
     option.englishName.toLowerCase().includes(normalized) ||
     option.displayName.toLowerCase().includes(normalized) ||
-    gemKindLabel(option.kind).toLowerCase().includes(normalized)
+    kindLabelLookup(option.kind).toLowerCase().includes(normalized)
   );
 }
 
@@ -48,6 +53,7 @@ export function GemSearchPicker({
   initialEnglishName,
   selectedEnglishName,
 }: GemSearchPickerProps) {
+  const { t } = useTranslation();
   const [filter, setFilter] = useState(() =>
     initialFilter(gemIndex, initialEnglishName),
   );
@@ -66,10 +72,13 @@ export function GemSearchPicker({
   }, [allowedKinds, gemIndex]);
 
   const filtered = useMemo(
-    () => options.filter((option) => matchesQuery(option, filter)),
-    [filter, options],
+    () =>
+      options.filter((option) =>
+        matchesQuery(option, filter, (kind) => gemKindLabel(kind, t)),
+      ),
+    [filter, options, t],
   );
-  const grouped = groupedGemOptions(filtered);
+  const grouped = groupedGemOptions(filtered, t);
 
   return (
     <div className="bd-gem-search-picker">
@@ -77,20 +86,20 @@ export function GemSearchPicker({
         <input
           type="search"
           className="bd-multi-select-filter"
-          placeholder="搜尋寶石（繁中或英文）…"
+          placeholder={t("skills.pickerSearch")}
           value={filter}
           autoFocus
           onChange={(event) => setFilter(event.target.value)}
         />
         <button type="button" className="bd-btn-ghost" onClick={onCancel}>
-          取消
+          {t("skills.cancel")}
         </button>
       </div>
       <div className="bd-gem-search-picker-list">
         {!gemIndex ? (
-          <p className="bd-multi-select-empty">寶石 catalog 載入中…</p>
+          <p className="bd-multi-select-empty">{t("skills.pickerLoading")}</p>
         ) : grouped.length === 0 ? (
-          <p className="bd-multi-select-empty">沒有符合的寶石</p>
+          <p className="bd-multi-select-empty">{t("skills.pickerEmpty")}</p>
         ) : (
           grouped.map((group) => (
             <div key={group.kind} className="bd-gem-search-group">

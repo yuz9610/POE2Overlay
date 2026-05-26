@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { CompactAreaToastData } from "./CompactAreaToastView";
 import { CompactAreaToastView } from "./CompactAreaToastView";
 
@@ -6,8 +7,9 @@ interface Props {
   toast: CompactAreaToastData;
 }
 
-/** 引導末段：僅在 overlay 區顯示浮球與換區提示示範（非完整 Overlay 內容）。 */
+/** Final walkthrough preview: shows floating ball + zone-change hint demo. */
 export function OnboardingCompactPreview({ showHint, toast }: Props) {
+  const { t } = useTranslation();
   return (
     <div className="onboarding-compact-preview">
       {showHint ? (
@@ -28,7 +30,7 @@ export function OnboardingCompactPreview({ showHint, toast }: Props) {
           .filter(Boolean)
           .join(" ")}
         data-walkthrough-target="floating-ball"
-        aria-label="POE 浮球（示範）"
+        aria-label={t("onboarding.floatingBallSampleAria")}
       >
         POE
       </button>

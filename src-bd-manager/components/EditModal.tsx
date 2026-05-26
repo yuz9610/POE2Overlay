@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 interface EditModalProps {
   open: boolean;
@@ -18,9 +19,12 @@ export function EditModal({
   onConfirm,
   children,
   confirmDisabled = false,
-  confirmLabel = "確定",
+  confirmLabel,
   showFooter = true,
 }: EditModalProps) {
+  const { t } = useTranslation();
+  const cancelLabel = t("modal.cancel");
+  const resolvedConfirmLabel = confirmLabel ?? t("modal.confirmDefault");
   if (!open) {
     return null;
   }
@@ -37,14 +41,14 @@ export function EditModal({
         <div className="bd-modal-header">
           <h3 id="bd-edit-modal-title">{title}</h3>
           <button type="button" className="bd-btn-ghost" onClick={onClose}>
-            取消
+            {cancelLabel}
           </button>
         </div>
         <div className="bd-modal-body">{children}</div>
         {showFooter && (
           <div className="bd-modal-footer">
             <button type="button" className="bd-btn-secondary" onClick={onClose}>
-              取消
+              {cancelLabel}
             </button>
             <button
               type="button"
@@ -52,7 +56,7 @@ export function EditModal({
               disabled={confirmDisabled}
               onClick={onConfirm}
             >
-              {confirmLabel}
+              {resolvedConfirmLabel}
             </button>
           </div>
         )}

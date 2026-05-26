@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import {
   getCatalogDiffReport,
   getCatalogDiffStatus,
@@ -117,107 +119,91 @@ const IDLE_DIFF_STATUS: CatalogDiffStatus = {
   updatedAt: "",
 };
 
-const FETCH_DOMAIN_OPTIONS: { id: CatalogFetchDomainId; label: string }[] = [
-  { id: "areas", label: "區域" },
-  { id: "skills", label: "技能" },
-  { id: "item-bases", label: "物品基底" },
-  { id: "modifiers", label: "詞綴" },
-];
+const FETCH_DOMAIN_IDS: readonly CatalogFetchDomainId[] = [
+  "areas",
+  "skills",
+  "item-bases",
+  "modifiers",
+] as const;
 
-const LOCALE_OPTIONS: { id: CatalogLocaleId; label: string }[] = [
-  { id: "zh-TW", label: "繁體中文" },
-  { id: "zh-CN", label: "简体中文" },
-  { id: "en", label: "English" },
-];
+const LOCALE_IDS: readonly CatalogLocaleId[] = ["zh-TW", "zh-CN", "en"] as const;
 
-const DOMAIN_LABELS: Record<string, string> = Object.fromEntries(
-  FETCH_DOMAIN_OPTIONS.map((option) => [option.id, option.label]),
-);
+const ALL_DOMAIN_IDS = [...FETCH_DOMAIN_IDS];
+const ALL_LOCALE_IDS = [...LOCALE_IDS];
 
-const LOCALE_LABELS: Record<string, string> = Object.fromEntries(
-  LOCALE_OPTIONS.map((option) => [option.id, option.label]),
-);
-
-const ALL_DOMAIN_IDS = FETCH_DOMAIN_OPTIONS.map((option) => option.id);
-const ALL_LOCALE_IDS = LOCALE_OPTIONS.map((option) => option.id);
-
-const PHASE_LABELS: Record<string, string> = {
-  init: "初始化",
-  discover: "發現總量",
-  areas: "區域",
-  skills: "技能",
-  "item-bases": "物品基底",
-  modifiers: "詞綴",
-  "clean-areas": "清洗區域",
-  "clean-skills": "清洗技能",
-  "clean-item-bases": "清洗物品基底",
-  "clean-modifiers": "清洗詞綴",
-  validate: "校驗",
-  "export-baseline": "匯出 baseline",
-  load: "載入資料",
-  report: "產生報告",
-  "import-skills": "寫入技能 JSON",
-  "import-item-bases": "寫入物品基底 JSON",
-  "import-modifiers": "寫入詞綴 JSON",
-  "import-areas": "比對區域",
-  "json-done": "候選 JSON 已更新",
-  "awaiting-db-reimport": "等待生成候選 DB",
-  "db-reimport": "生成候選 DB",
-  publish: "發布",
-  done: "完成",
-  error: "錯誤",
-};
-
-const DOMAIN_ENTRY_POINTS: {
-  id: CatalogFetchDomainId;
-  label: string;
-  entry: string;
-  smoke: string;
-}[] = [
-  {
-    id: "areas",
-    label: "區域",
-    entry: "Act → 7 個 section（Act_1…4 + 3 interlude）→ 各 section Area 表 → map 頁",
-    smoke: "section-index + Act_1 表 + The_Riverbank 頁 × 所選語系",
-  },
-  {
-    id: "skills",
-    label: "技能",
-    entry:
-      "Skill_Gems / Support_Gems / Spirit_Gems / Lineage_Supports 索引 → 宝石页",
-    smoke: "Boneshatter 單頁 × 所選語系（煙測不抓索引 artifact）",
-  },
-  {
-    id: "item-bases",
-    label: "物品基底",
-    entry: "內建 26 類 slug（Claws、Bows…）→ https://poe2db.tw/{locale}/{slug}",
-    smoke: "Claws × 所選語系",
-  },
-  {
-    id: "modifiers",
-    label: "詞綴",
-    entry: "https://poe2db.tw/{locale}/Modifiers → 各類 #ModifiersCalc",
-    smoke: "Modifiers 索引 → Claws#ModifiersCalc × 所選語系",
-  },
-];
-
-function phaseLabel(phase: string): string {
-  return PHASE_LABELS[phase] ?? phase;
+function domainLabel(t: TFunction, id: string): string {
+  return t(`pipeline.domain.${id}`, { defaultValue: id });
 }
 
-function statusLabel(status: CatalogFetchStatus): string {
-  const parts = [status.state, phaseLabel(status.phase)].filter(Boolean);
+function localeLabel(t: TFunction, id: string): string {
+  return t(`pipeline.locale.${id}`, { defaultValue: id });
+}
+
+function phaseLabel(t: TFunction, phase: string): string {
+  if (!phase) {
+    return phase;
+  }
+  return t(`pipeline.phase.${phase}`, { defaultValue: phase });
+}
+
+function fetchDomainOptions(
+  t: TFunction,
+): { id: CatalogFetchDomainId; label: string }[] {
+  return FETCH_DOMAIN_IDS.map((id) => ({ id, label: domainLabel(t, id) }));
+}
+
+function statusLabel(t: TFunction, status: CatalogFetchStatus): string {
+  const parts = [status.state, phaseLabel(t, status.phase)].filter(Boolean);
   if (status.locale) {
     parts.push(status.locale);
   }
   return parts.join(" · ");
 }
 
-function formatDomains(domains: CatalogFetchDomainId[] | undefined): string {
+function formatDomains(
+  t: TFunction,
+  domains: CatalogFetchDomainId[] | undefined,
+): string {
   if (!domains || domains.length === 0) {
     return "—";
   }
-  return domains.map((domain) => DOMAIN_LABELS[domain] ?? domain).join("、");
+  return domains.map((domain) => domainLabel(t, domain)).join("、");
+}
+
+interface DomainEntryPoint {
+  id: CatalogFetchDomainId;
+  label: string;
+  entry: string;
+  smoke: string;
+}
+
+function domainEntryPoints(t: TFunction): DomainEntryPoint[] {
+  return [
+    {
+      id: "areas",
+      label: domainLabel(t, "areas"),
+      entry: t("pipeline.fetch.domainEntry.areas"),
+      smoke: t("pipeline.fetch.domainEntry.areasSmoke"),
+    },
+    {
+      id: "skills",
+      label: domainLabel(t, "skills"),
+      entry: t("pipeline.fetch.domainEntry.skills"),
+      smoke: t("pipeline.fetch.domainEntry.skillsSmoke"),
+    },
+    {
+      id: "item-bases",
+      label: domainLabel(t, "item-bases"),
+      entry: t("pipeline.fetch.domainEntry.itemBases"),
+      smoke: t("pipeline.fetch.domainEntry.itemBasesSmoke"),
+    },
+    {
+      id: "modifiers",
+      label: domainLabel(t, "modifiers"),
+      entry: t("pipeline.fetch.domainEntry.modifiers"),
+      smoke: t("pipeline.fetch.domainEntry.modifiersSmoke"),
+    },
+  ];
 }
 
 function fetchEventCoverageDomain(relativePath?: string): string | null {
@@ -297,11 +283,14 @@ function hasProcessState(status: { state?: string; phase?: string; message?: str
   return Boolean(status.state && status.state !== "idle");
 }
 
-function formatLocales(locales: CatalogLocaleId[] | undefined): string {
+function formatLocales(
+  t: TFunction,
+  locales: CatalogLocaleId[] | undefined,
+): string {
   if (!locales || locales.length === 0) {
     return "—";
   }
-  return locales.map((locale) => LOCALE_LABELS[locale] ?? locale).join("、");
+  return locales.map((locale) => localeLabel(t, locale)).join("、");
 }
 
 function formatPipelineStats(stats: { label: string; value: number }[] | undefined): string {
@@ -342,10 +331,11 @@ function FetchProgressDisplay({
   onOpenFetchFailures: () => void;
   onOpenParseFailures: () => void;
 }) {
+  const { t } = useTranslation();
   if (discovering) {
     return (
       <p className="catalog-dev-muted catalog-dev-pipeline-discovering">
-        {discoverMessage || "正在發現待抓取連結…"}
+        {discoverMessage || t("pipeline.fetch.progress.discovering")}
       </p>
     );
   }
@@ -362,7 +352,11 @@ function FetchProgressDisplay({
         aria-valuemin={0}
         aria-valuemax={progress.total}
         aria-valuenow={progress.completed}
-        aria-label={`已完成 ${progress.completed}，失敗 ${progress.failed}，待處理 ${progress.pending}`}
+        aria-label={t("pipeline.fetch.progress.ariaLabel", {
+          completed: progress.completed,
+          failed: progress.failed,
+          pending: progress.pending,
+        })}
       >
         <div
           className="catalog-dev-pipeline-progress-segment catalog-dev-pipeline-progress-segment-completed"
@@ -379,29 +373,29 @@ function FetchProgressDisplay({
       </div>
       <dl className="catalog-dev-pipeline-dl">
         <div>
-          <dt>總數</dt>
+          <dt>{t("pipeline.fetch.progress.total")}</dt>
           <dd>{progress.total}</dd>
         </div>
         <div>
-          <dt>已完成</dt>
+          <dt>{t("pipeline.fetch.progress.completed")}</dt>
           <dd>{progress.completed}</dd>
         </div>
         <div>
-          <dt>待處理</dt>
+          <dt>{t("pipeline.fetch.progress.pending")}</dt>
           <dd>{progress.pending}</dd>
         </div>
         <PipelineStatLink
-          label="抓取失敗"
+          label={t("pipeline.fetch.progress.fetchFailures")}
           count={progress.fetchFailures}
           onOpen={onOpenFetchFailures}
         />
         <PipelineStatLink
-          label="解析失敗"
+          label={t("pipeline.fetch.progress.parseFailures")}
           count={progress.parseFailures}
           onOpen={onOpenParseFailures}
         />
         <PipelineStatLink
-          label="本次寫入"
+          label={t("pipeline.fetch.progress.newWrites")}
           count={newWriteCount}
           onOpen={onOpenCompletedEvents}
         />
@@ -419,11 +413,13 @@ function DomainLocalePicker({
   disabled: boolean;
   onToggleDomain: (domain: CatalogFetchDomainId) => void;
 }) {
+  const { t } = useTranslation();
+  const options = useMemo(() => fetchDomainOptions(t), [t]);
   return (
     <div className="catalog-dev-pipeline-domain-picker">
-      <p className="catalog-dev-muted">資料範圍（至少保留一項）：</p>
+      <p className="catalog-dev-muted">{t("pipeline.domainPicker.hint")}</p>
       <div className="catalog-dev-pipeline-domain-options">
-        {FETCH_DOMAIN_OPTIONS.map((option) => (
+        {options.map((option) => (
           <label key={option.id} className="catalog-dev-pipeline-domain-option">
             <input
               type="checkbox"
@@ -448,6 +444,7 @@ function InventoryList({
   emptyMessage: string;
   items: { domain: string; summaryLabel: string; samplePaths: string[] }[];
 }) {
+  const { t } = useTranslation();
   return (
     <section className="catalog-dev-pipeline-section">
       <h3>{title}</h3>
@@ -457,7 +454,7 @@ function InventoryList({
         <ul className="catalog-dev-pipeline-domains">
           {items.map((item) => (
             <li key={item.domain}>
-              <strong>{DOMAIN_LABELS[item.domain] ?? item.domain}</strong>
+              <strong>{domainLabel(t, item.domain)}</strong>
               {item.summaryLabel ? (
                 <>
                   {" "}
@@ -484,6 +481,7 @@ function InventoryList({
 
 
 export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
+  const { t } = useTranslation();
   const [state, setState] = useState<PipelineLoadState>({ kind: "loading" });
   const [activeTab, setActiveTab] = useState<PipelineTab>("fetch");
   const [fetchBusy, setFetchBusy] = useState(false);
@@ -780,11 +778,13 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
   const clearStaging = async (domainsToClear?: CatalogFetchDomainId[]) => {
     const scopeText =
       domainsToClear && domainsToClear.length > 0
-        ? `所選 fetch domain：${formatDomains(domainsToClear)}`
-        : "data/stage/fetch/ 內所有已抓取資料";
+        ? t("pipeline.confirm.clearStagingScopeSelected", {
+            domains: formatDomains(t, domainsToClear),
+          })
+        : t("pipeline.confirm.clearStagingScopeAll");
     if (
       !window.confirm(
-        `確定要清空 ${scopeText} 嗎？此操作無法復原。`,
+        t("pipeline.confirm.clearStaging", { scope: scopeText }),
       )
     ) {
       return;
@@ -855,11 +855,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
   };
 
   const clearNormalized = async () => {
-    if (
-      !window.confirm(
-        "確定要清空 data/stage/clean/ 內所有清洗輸出嗎？不會修改 catalog.db。",
-      )
-    ) {
+    if (!window.confirm(t("pipeline.confirm.clearNormalized"))) {
       return;
     }
     try {
@@ -872,7 +868,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
   };
 
   const clearDiff = async () => {
-    if (!window.confirm("確定要清空 data/stage/diff/ 內所有對比報告嗎？")) {
+    if (!window.confirm(t("pipeline.confirm.clearDiff"))) {
       return;
     }
     try {
@@ -885,11 +881,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
   };
 
   const clearImport = async () => {
-    if (
-      !window.confirm(
-        "確定要清空 data/stage/publish/ 內容嗎？只會清除生成／發布報告，不會修改 catalog.db。",
-      )
-    ) {
+    if (!window.confirm(t("pipeline.confirm.clearImport"))) {
       return;
     }
     try {
@@ -1053,11 +1045,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
   };
 
   const runPublish = async () => {
-    if (
-      !window.confirm(
-        "確定要發布 data/stage/catalog.db？現有 data/catalog.db 會移動為 data/stage/catalog.db.backup。",
-      )
-    ) {
+    if (!window.confirm(t("pipeline.confirm.publish"))) {
       return;
     }
     setImportBusy(true);
@@ -1085,7 +1073,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
   };
 
   if (state.kind === "loading") {
-    return <p className="catalog-dev-muted">正在載入資料管理狀態…</p>;
+    return <p className="catalog-dev-muted">{t("pipeline.loading")}</p>;
   }
 
   if (state.kind === "error") {
@@ -1093,7 +1081,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
       <div className="catalog-dev-pipeline">
         <p className="catalog-dev-error">{state.message}</p>
         <button type="button" onClick={() => void refresh()}>
-          重試
+          {t("pipeline.retry")}
         </button>
       </div>
     );
@@ -1185,9 +1173,15 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
     );
   }
 
+  const entryPoints = domainEntryPoints(t);
+
   return (
     <div className="catalog-dev-pipeline">
-      <div className="catalog-dev-pipeline-tabs" role="tablist" aria-label="資料管理步驟">
+      <div
+        className="catalog-dev-pipeline-tabs"
+        role="tablist"
+        aria-label={t("pipeline.tabsLabel")}
+      >
         <button
           type="button"
           role="tab"
@@ -1198,7 +1192,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
             setActiveTab("fetch");
           }}
         >
-          抓取
+          {t("pipeline.tab.fetch")}
         </button>
         <button
           type="button"
@@ -1210,7 +1204,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
             setActiveTab("clean");
           }}
         >
-          清洗
+          {t("pipeline.tab.clean")}
         </button>
         <button
           type="button"
@@ -1222,7 +1216,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
             setActiveTab("generate");
           }}
         >
-          生成候選 DB
+          {t("pipeline.tab.generate")}
         </button>
         <button
           type="button"
@@ -1234,7 +1228,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
             setActiveTab("diff");
           }}
         >
-          DB 對比
+          {t("pipeline.tab.diff")}
         </button>
         <button
           type="button"
@@ -1246,7 +1240,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
             setActiveTab("edit");
           }}
         >
-          編輯
+          {t("pipeline.tab.edit")}
         </button>
         <button
           type="button"
@@ -1258,7 +1252,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
             setActiveTab("publish");
           }}
         >
-          發布
+          {t("pipeline.tab.publish")}
         </button>
       </div>
 
@@ -1271,19 +1265,18 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
       {activeTab === "fetch" ? (
         <>
           <section className="catalog-dev-pipeline-section">
-            <h2>Poe2DB 抓取</h2>
-            <p className="catalog-dev-muted">
-              在背景執行 <code>scripts/fetch_poe2db_catalog.ps1</code>，輸出至{" "}
-              <code>data/stage/fetch/</code>。可只抓取勾選的範圍與語系。
-            </p>
+            <h2>{t("pipeline.fetch.heading")}</h2>
+            <p className="catalog-dev-muted">{t("pipeline.fetch.description")}</p>
             <details className="catalog-dev-pipeline-entry-points">
-              <summary>各範圍起始點（poe2db.tw）</summary>
+              <summary>{t("pipeline.fetch.entryPointsSummary")}</summary>
               <ul>
-                {DOMAIN_ENTRY_POINTS.map((entry) => (
+                {entryPoints.map((entry) => (
                   <li key={entry.id}>
                     <strong>{entry.label}</strong> · {entry.entry}
                     <br />
-                    <span className="catalog-dev-muted">煙測：{entry.smoke}</span>
+                    <span className="catalog-dev-muted">
+                      {t("pipeline.fetch.smokeLabel", { smoke: entry.smoke })}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -1294,14 +1287,14 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                 disabled={pipelineBusy || !selectionValid}
                 onClick={() => void runFetch(true)}
               >
-                煙測抓取
+                {t("pipeline.fetch.actions.smoke")}
               </button>
               <button
                 type="button"
                 disabled={pipelineBusy || !selectionValid}
                 onClick={() => void runFetch(false)}
               >
-                完整抓取
+                {t("pipeline.fetch.actions.full")}
               </button>
               {canRetryFailed ? (
                 <button
@@ -1309,7 +1302,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                   disabled={pipelineBusy}
                   onClick={() => void runFetch(status.mode === "smoke", true, retryDomains)}
                 >
-                  重試失敗項目
+                  {t("pipeline.fetch.actions.retry")}
                 </button>
               ) : null}
               <button
@@ -1317,27 +1310,27 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                 disabled={!isFetchRunning}
                 onClick={() => void stopFetch()}
               >
-                停止抓取
+                {t("pipeline.fetch.actions.stop")}
               </button>
               <button
                 type="button"
                 disabled={isFetchRunning || !hasSelectedStagingArtifacts}
                 onClick={() => void clearStaging(selectedDomainsWithArtifacts)}
               >
-                清空所選 fetch
+                {t("pipeline.fetch.actions.clearSelected")}
               </button>
               <button
                 type="button"
                 disabled={isFetchRunning || !hasStagingArtifacts}
                 onClick={() => void clearStaging()}
               >
-                清空全部 fetch
+                {t("pipeline.fetch.actions.clearAll")}
               </button>
             </div>
           </section>
 
           <section className="catalog-dev-pipeline-section">
-            <h3>抓取狀態</h3>
+            <h3>{t("pipeline.fetch.statusHeading")}</h3>
             {isFetchRunning || progress.total > 0 || status.discoveryComplete ? (
               <div className="catalog-dev-pipeline-progress">
                 <FetchProgressDisplay
@@ -1346,26 +1339,29 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                   newWriteCount={
                     fetchEvents?.events?.filter((event) => event.kind === "completed").length ?? 0
                   }
-                  discoverMessage={`正在發現待抓取連結… ${status.message || phaseLabel(status.phase)}${status.locale ? `（${status.locale}）` : ""}`}
+                  discoverMessage={t("pipeline.fetch.progress.discoveringWithMessage", {
+                    message: status.message || phaseLabel(t, status.phase),
+                    locale: status.locale ? `（${status.locale}）` : "",
+                  })}
                   onOpenCompletedEvents={() =>
                     void openFetchEventDetail(
-                      "抓取 · 本次寫入",
+                      t("pipeline.fetch.events.completedTitle"),
                       "completed",
-                      "尚無 completed 事件。",
+                      t("pipeline.fetch.events.completedEmpty"),
                     )
                   }
                   onOpenFetchFailures={() =>
                     void openFetchEventDetail(
-                      "抓取 · 抓取失敗",
+                      t("pipeline.fetch.events.fetchFailedTitle"),
                       "fetch_failed",
-                      "尚無 fetch_failed 事件。",
+                      t("pipeline.fetch.events.fetchFailedEmpty"),
                     )
                   }
                   onOpenParseFailures={() =>
                     void openFetchEventDetail(
-                      "抓取 · 解析失敗",
+                      t("pipeline.fetch.events.parseFailedTitle"),
                       "parse_failed",
-                      "尚無 parse_failed 事件。",
+                      t("pipeline.fetch.events.parseFailedEmpty"),
                     )
                   }
                 />
@@ -1373,29 +1369,29 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
             ) : null}
             <dl className="catalog-dev-pipeline-dl">
               <div>
-                <dt>進度</dt>
-                <dd>{statusLabel(status)}</dd>
+                <dt>{t("pipeline.fetch.statusFields.progress")}</dt>
+                <dd>{statusLabel(t, status)}</dd>
               </div>
               <div>
-                <dt>目前階段</dt>
-                <dd>{phaseLabel(status.phase) || "—"}</dd>
+                <dt>{t("pipeline.fetch.statusFields.phase")}</dt>
+                <dd>{phaseLabel(t, status.phase) || "—"}</dd>
               </div>
               <div>
-                <dt>本次範圍</dt>
-                <dd>{formatDomains(status.selectedDomains)}</dd>
+                <dt>{t("pipeline.fetch.statusFields.scope")}</dt>
+                <dd>{formatDomains(t, status.selectedDomains)}</dd>
               </div>
               <div>
-                <dt>模式</dt>
+                <dt>{t("pipeline.fetch.statusFields.mode")}</dt>
                 <dd>
                   {status.mode || "—"}
                 </dd>
               </div>
               <div>
-                <dt>訊息</dt>
+                <dt>{t("pipeline.fetch.statusFields.message")}</dt>
                 <dd>{status.message || "—"}</dd>
               </div>
               <div>
-                <dt>更新時間</dt>
+                <dt>{t("pipeline.fetch.statusFields.updatedAt")}</dt>
                 <dd>{status.updatedAt || "—"}</dd>
               </div>
             </dl>
@@ -1403,16 +1399,16 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
 
           {fetchRun ? (
             <section className="catalog-dev-pipeline-section">
-              <h3>抓取 run 累計</h3>
+              <h3>{t("pipeline.fetch.run.heading")}</h3>
               <dl className="catalog-dev-pipeline-dl">
                 <div>
-                  <dt>開始 / 更新</dt>
+                  <dt>{t("pipeline.fetch.run.startedUpdated")}</dt>
                   <dd>
                     {fetchRun.startedAt} → {fetchRun.updatedAt}
                   </dd>
                 </div>
                 <div>
-                  <dt>已完成 / 總數 / 待處理</dt>
+                  <dt>{t("pipeline.fetch.run.completedTotalPending")}</dt>
                   <dd>
                     {(() => {
                       const runProgress = fetchRunProgress(fetchRun);
@@ -1421,13 +1417,13 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                   </dd>
                 </div>
                 <div>
-                  <dt>抓取 / 解析失敗</dt>
+                  <dt>{t("pipeline.fetch.run.fetchParseFailures")}</dt>
                   <dd>
                     {fetchRun.fetchFailureCount} / {fetchRun.parseFailureCount}
                   </dd>
                 </div>
                 <div>
-                  <dt>上次狀態</dt>
+                  <dt>{t("pipeline.fetch.run.lastState")}</dt>
                   <dd>{fetchRun.lastState}</dd>
                 </div>
               </dl>
@@ -1436,28 +1432,35 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
 
           {manifest ? (
             <section className="catalog-dev-pipeline-section">
-              <h3>上次 manifest</h3>
+              <h3>{t("pipeline.fetch.manifest.heading")}</h3>
               <dl className="catalog-dev-pipeline-dl">
                 <div>
-                  <dt>結果</dt>
+                  <dt>{t("pipeline.fetch.manifest.result")}</dt>
                   <dd>
-                    {manifest.state} · {manifest.mode} · 硬失敗 {manifest.hardFailureCount}
+                    {t("pipeline.fetch.manifest.resultValue", {
+                      state: manifest.state,
+                      mode: manifest.mode,
+                      count: manifest.hardFailureCount,
+                    })}
                   </dd>
                 </div>
                 <div>
-                  <dt>範圍</dt>
-                  <dd>{formatDomains(manifest.selectedDomains)}</dd>
+                  <dt>{t("pipeline.fetch.manifest.scope")}</dt>
+                  <dd>{formatDomains(t, manifest.selectedDomains)}</dd>
                 </div>
                 <div>
-                  <dt>語系</dt>
+                  <dt>{t("pipeline.fetch.manifest.locales")}</dt>
                   <dd>
                     {manifest.locales?.length
-                      ? `${manifest.locales.length} 種（${manifest.locales.join(", ")}）`
+                      ? t("pipeline.fetch.manifest.localesValue", {
+                          count: manifest.locales.length,
+                          list: manifest.locales.join(", "),
+                        })
                       : "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt>已完成 / 總數 / 待處理</dt>
+                  <dt>{t("pipeline.fetch.manifest.completedTotalPending")}</dt>
                   <dd>
                     {(() => {
                       const manifestProgress = fetchManifestProgress(manifest);
@@ -1466,22 +1469,22 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                   </dd>
                 </div>
                 <div>
-                  <dt>抓取 / 解析失敗</dt>
+                  <dt>{t("pipeline.fetch.manifest.fetchParseFailures")}</dt>
                   <dd>
                     {manifest.fetchFailureCount ?? 0} / {manifest.parseFailureCount ?? 0}
                   </dd>
                 </div>
                 <div>
-                  <dt>錯誤數</dt>
+                  <dt>{t("pipeline.fetch.manifest.errors")}</dt>
                   <dd>
                     <PipelineStatLink
-                      label="錯誤"
+                      label={t("pipeline.fetch.coverage.expected")}
                       count={manifest.errorCount}
                       onOpen={() =>
                         openDetail({
-                          title: "上次 manifest · 錯誤",
+                          title: t("pipeline.fetch.manifest.errorsTitle"),
                           items: manifestErrorDetailItems(manifest.errors),
-                          emptyMessage: "無錯誤紀錄。",
+                          emptyMessage: t("pipeline.fetch.manifest.errorsEmpty"),
                         })
                       }
                     />
@@ -1492,40 +1495,40 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
           ) : null}
 
           <section className="catalog-dev-pipeline-section">
-            <h3>語系覆蓋（union 頁面 × 各語系）</h3>
+            <h3>{t("pipeline.fetch.coverage.heading")}</h3>
             {localeCoverageRows.length > 0 ? (
               <>
                 {localeCoverageGaps > 0 ? (
                   <p className="catalog-dev-pipeline-alert">
-                    有 {localeCoverageGaps} 個語系缺口。
+                    {t("pipeline.fetch.coverage.gapsAlert", { count: localeCoverageGaps })}
                     <PipelineStatLink
-                      label="查看缺口"
+                      label={t("pipeline.fetch.coverage.gapsLink")}
                       count={localeCoverageGaps}
                       onOpen={() =>
                         openDetail({
-                          title: "抓取 · 語系頁面缺口",
+                          title: t("pipeline.fetch.coverage.gapsTitle"),
                           items: [
                             ...pageCoverageGapItems(pageGaps),
                             ...pageCoverageExtraItems(pageExtras),
                             ...(pageGapCount > 0 ? [] : localeCoverageGapItems(localeCoverageRows)),
                           ],
-                          emptyMessage: "各語系页面一致。",
+                          emptyMessage: t("pipeline.fetch.coverage.gapsEmpty"),
                         })
                       }
                     />
                   </p>
                 ) : (
-                  <p className="catalog-dev-muted">各 domain 語系列數一致。</p>
+                  <p className="catalog-dev-muted">{t("pipeline.fetch.coverage.equal")}</p>
                 )}
                 <div className="catalog-dev-pipeline-table-wrap">
                   <table className="catalog-dev-pipeline-table catalog-dev-pipeline-coverage-table">
                     <thead>
                       <tr>
-                        <th>Domain</th>
+                        <th>{t("pipeline.fetch.coverage.domain")}</th>
                         {coverageLocales.map((locale) => (
                           <th key={locale}>{locale}</th>
                         ))}
-                        <th>預期</th>
+                        <th>{t("pipeline.fetch.coverage.expected")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1561,7 +1564,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                 </div>
               </>
             ) : (
-              <p className="catalog-dev-muted">尚無語系覆蓋資料。</p>
+              <p className="catalog-dev-muted">{t("pipeline.fetch.coverage.empty")}</p>
             )}
           </section>
         </>
@@ -1570,112 +1573,111 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
       {activeTab === "clean" ? (
         <>
           <section className="catalog-dev-pipeline-section">
-            <h2>清洗與校驗</h2>
-            <p className="catalog-dev-muted">
-              在背景執行 <code>scripts/process_poe2db_catalog.mjs</code>，讀取{" "}
-              <code>data/stage/fetch/</code>，輸出至 <code>data/stage/clean/</code>
-              。只會覆寫勾選範圍的 normalized 輸出；未勾選的 domain 保留原資料。
-            </p>
+            <h2>{t("pipeline.clean.heading")}</h2>
+            <p className="catalog-dev-muted">{t("pipeline.clean.description")}</p>
             <div className="catalog-dev-pipeline-actions">
               <button
                 type="button"
                 disabled={pipelineBusy || !selectionValid}
                 onClick={() => void runProcess(true)}
               >
-                煙測清洗／校驗
+                {t("pipeline.clean.actions.smoke")}
               </button>
               <button
                 type="button"
                 disabled={pipelineBusy || !selectionValid}
                 onClick={() => void runProcess(false)}
               >
-                完整清洗／校驗
+                {t("pipeline.clean.actions.full")}
               </button>
               <button
                 type="button"
                 disabled={isProcessRunning || !hasNormalizedArtifacts}
                 onClick={() => void clearNormalized()}
               >
-                清空 normalized
+                {t("pipeline.clean.actions.clear")}
               </button>
             </div>
             <dl className="catalog-dev-pipeline-dl">
               <div>
-                <dt>進度</dt>
+                <dt>{t("pipeline.clean.statusFields.progress")}</dt>
                 <dd>
-                  {[processStatus.state, phaseLabel(processStatus.phase)]
+                  {[processStatus.state, phaseLabel(t, processStatus.phase)]
                     .filter(Boolean)
                     .join(" · ") || "—"}
                 </dd>
               </div>
               <div>
-                <dt>本次範圍</dt>
-                <dd>{formatDomains(processStatus.selectedDomains)}</dd>
+                <dt>{t("pipeline.clean.statusFields.scope")}</dt>
+                <dd>{formatDomains(t, processStatus.selectedDomains)}</dd>
               </div>
               <div>
-                <dt>本次語系</dt>
+                <dt>{t("pipeline.clean.statusFields.locales")}</dt>
                 <dd>
                   {processStatus.localeCount
-                    ? `${processStatus.localeCount} 種 · ${formatLocales(processStatus.selectedLocales)}`
-                    : formatLocales(processStatus.selectedLocales)}
+                    ? t("pipeline.clean.statusFields.localesValue", {
+                        count: processStatus.localeCount,
+                        list: formatLocales(t, processStatus.selectedLocales),
+                      })
+                    : formatLocales(t, processStatus.selectedLocales)}
                 </dd>
               </div>
               <div>
-                <dt>模式</dt>
+                <dt>{t("pipeline.clean.statusFields.mode")}</dt>
                 <dd>{processStatus.mode || "—"}</dd>
               </div>
               <div>
-                <dt>訊息</dt>
+                <dt>{t("pipeline.clean.statusFields.message")}</dt>
                 <dd>{processStatus.message || "—"}</dd>
               </div>
               <PipelineStatLink
-                label="錯誤"
+                label={t("pipeline.clean.statusFields.errors")}
                 count={processStatus.errorCount ?? validationSummary?.totals.errorCount ?? 0}
                 onOpen={() =>
                   openDetail({
-                    title: "清洗 · 錯誤",
+                    title: t("pipeline.clean.detail.errorsTitle"),
                     items: validationDetailItems(validationSummary?.errors),
-                    emptyMessage: "無錯誤。",
+                    emptyMessage: t("pipeline.clean.detail.errorsEmpty"),
                     allowLocaleEdit: true,
                   })
                 }
               />
               <PipelineStatLink
-                label="警告"
+                label={t("pipeline.clean.statusFields.warnings")}
                 count={processStatus.warningCount ?? validationSummary?.totals.warningCount ?? 0}
                 onOpen={() =>
                   openDetail({
-                    title: "清洗 · 警告",
+                    title: t("pipeline.clean.detail.warningsTitle"),
                     items: validationDetailItems(validationSummary?.warnings),
-                    emptyMessage: "無警告。",
+                    emptyMessage: t("pipeline.clean.detail.warningsEmpty"),
                     allowLocaleEdit: true,
                   })
                 }
               />
               <div>
-                <dt>更新時間</dt>
+                <dt>{t("pipeline.clean.statusFields.updatedAt")}</dt>
                 <dd>{processStatus.updatedAt || "—"}</dd>
               </div>
             </dl>
           </section>
 
           <section className="catalog-dev-pipeline-section">
-            <h3>清洗統計</h3>
+            <h3>{t("pipeline.clean.stats.heading")}</h3>
             {normalizedDomains.length ? (
               <div className="catalog-dev-pipeline-table-wrap">
                 <table className="catalog-dev-pipeline-table">
                   <thead>
                     <tr>
-                      <th>資料域</th>
-                      <th>Records</th>
-                      <th>語系數</th>
+                      <th>{t("pipeline.clean.stats.domain")}</th>
+                      <th>{t("pipeline.clean.stats.records")}</th>
+                      <th>{t("pipeline.clean.stats.locales")}</th>
                       <th>Stats</th>
                     </tr>
                   </thead>
                   <tbody>
                     {normalizedDomains.map((domain) => (
                       <tr key={domain.domain}>
-                        <td>{DOMAIN_LABELS[domain.domain] ?? domain.domain}</td>
+                        <td>{domainLabel(t, domain.domain)}</td>
                         <td>{domain.recordCount}</td>
                         <td>{domain.localeCount}</td>
                         <td>{formatPipelineStats(domain.stats)}</td>
@@ -1685,47 +1687,50 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                 </table>
               </div>
             ) : (
-              <p className="catalog-dev-muted">尚無 normalized 統計。</p>
+              <p className="catalog-dev-muted">{t("pipeline.clean.stats.empty")}</p>
             )}
           </section>
 
           {validationSummary ? (
             <section className="catalog-dev-pipeline-section">
-              <h3>Validation 摘要</h3>
+              <h3>{t("pipeline.clean.validation.heading")}</h3>
               <dl className="catalog-dev-pipeline-dl">
                 <div>
-                  <dt>結果</dt>
+                  <dt>{t("pipeline.clean.validation.result")}</dt>
                   <dd>
-                    {validationSummary.state} · 錯誤 {validationSummary.totals.errorCount} · 警告{" "}
-                    {validationSummary.totals.warningCount}
+                    {t("pipeline.clean.validation.resultValue", {
+                      state: validationSummary.state,
+                      errors: validationSummary.totals.errorCount,
+                      warnings: validationSummary.totals.warningCount,
+                    })}
                   </dd>
                 </div>
                 <div>
-                  <dt>產生時間</dt>
+                  <dt>{t("pipeline.clean.validation.generatedAt")}</dt>
                   <dd>{validationSummary.generatedAt || "—"}</dd>
                 </div>
               </dl>
               <dl className="catalog-dev-pipeline-dl">
                 <PipelineStatLink
-                  label="錯誤明細"
+                  label={t("pipeline.clean.validation.errorsLabel")}
                   count={validationSummary.totals.errorCount}
                   onOpen={() =>
                     openDetail({
-                      title: "Validation · 錯誤",
+                      title: t("pipeline.clean.validation.errorsTitle"),
                       items: validationDetailItems(validationSummary.errors),
-                      emptyMessage: "無 blocking 錯誤。",
+                      emptyMessage: t("pipeline.clean.validation.errorsEmpty"),
                       allowLocaleEdit: true,
                     })
                   }
                 />
                 <PipelineStatLink
-                  label="警告明細"
+                  label={t("pipeline.clean.validation.warningsLabel")}
                   count={validationSummary.totals.warningCount}
                   onOpen={() =>
                     openDetail({
-                      title: "Validation · 警告",
+                      title: t("pipeline.clean.validation.warningsTitle"),
                       items: validationDetailItems(validationSummary.warnings),
-                      emptyMessage: "無警告。",
+                      emptyMessage: t("pipeline.clean.validation.warningsEmpty"),
                       allowLocaleEdit: true,
                     })
                   }
@@ -1739,127 +1744,123 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
       {activeTab === "diff" ? (
         <>
           <section className="catalog-dev-pipeline-section">
-            <h2>DB 對比</h2>
-            <p className="catalog-dev-muted">
-              比較 runtime <code>data/catalog.db</code> 與候選{" "}
-              <code>data/stage/catalog.db</code>，產出{" "}
-              <code>data/stage/diff/diff-report.json</code>。
-            </p>
+            <h2>{t("pipeline.diff.heading")}</h2>
+            <p className="catalog-dev-muted">{t("pipeline.diff.description")}</p>
             <div className="catalog-dev-pipeline-actions">
               <button
                 type="button"
                 disabled={pipelineBusy || !selectionValid}
                 onClick={() => void runDiff(true)}
               >
-                煙測對比
+                {t("pipeline.diff.actions.smoke")}
               </button>
               <button
                 type="button"
                 disabled={pipelineBusy || !selectionValid}
                 onClick={() => void runDiff(false)}
               >
-                完整對比
+                {t("pipeline.diff.actions.full")}
               </button>
               <button
                 type="button"
                 disabled={isDiffRunning || !hasDiffArtifacts}
                 onClick={() => void clearDiff()}
               >
-                清空 diff
+                {t("pipeline.diff.actions.clear")}
               </button>
             </div>
             <dl className="catalog-dev-pipeline-dl">
               <div>
-                <dt>進度</dt>
+                <dt>{t("pipeline.diff.statusFields.progress")}</dt>
                 <dd>
-                  {[diffStatus.state, phaseLabel(diffStatus.phase)].filter(Boolean).join(" · ") ||
+                  {[diffStatus.state, phaseLabel(t, diffStatus.phase)].filter(Boolean).join(" · ") ||
                     "—"}
                 </dd>
               </div>
               <div>
-                <dt>Diff gate</dt>
+                <dt>{t("pipeline.diff.statusFields.gate")}</dt>
                 <dd>{diffReport?.importGate || diffStatus.importGate || "—"}</dd>
               </div>
               <div>
-                <dt>本次範圍</dt>
-                <dd>{formatDomains(diffStatus.selectedDomains)}</dd>
+                <dt>{t("pipeline.diff.statusFields.scope")}</dt>
+                <dd>{formatDomains(t, diffStatus.selectedDomains)}</dd>
               </div>
               <div>
-                <dt>Runtime</dt>
+                <dt>{t("pipeline.diff.statusFields.runtime")}</dt>
                 <dd>{diffReport?.runtimeDbPath || "data/catalog.db"}</dd>
               </div>
               <div>
-                <dt>Candidate</dt>
+                <dt>{t("pipeline.diff.statusFields.candidate")}</dt>
                 <dd>{diffReport?.candidateDbPath || "data/stage/catalog.db"}</dd>
               </div>
               <PipelineStatLink
-                label="錯誤"
+                label={t("pipeline.diff.statusFields.errors")}
                 count={diffStatus.errorCount ?? diffReport?.totals.errorCount ?? 0}
                 onOpen={() =>
                   openDetail({
-                    title: "對比 · 錯誤",
+                    title: t("pipeline.diff.detail.errorsTitle"),
                     diffChanges: collectDiffChangesBySeverity(diffReport, "error"),
                     items: [],
-                    emptyMessage: "無 diff 錯誤。",
+                    emptyMessage: t("pipeline.diff.detail.errorsEmpty"),
                     allowLocaleEdit: true,
-                    hint: "含 pipeline 阻塞與資料 diff 錯誤。手動補 locale 後請重新執行對比。",
+                    hint: t("pipeline.diff.detail.errorsHint"),
                   })
                 }
               />
               <PipelineStatLink
-                label="警告"
+                label={t("pipeline.diff.statusFields.warnings")}
                 count={diffStatus.warningCount ?? diffReport?.totals.warningCount ?? 0}
                 onOpen={() =>
                   openDetail({
-                    title: "對比 · 警告",
+                    title: t("pipeline.diff.detail.warningsTitle"),
                     diffChanges: collectDiffChangesBySeverity(diffReport, "warning"),
                     items: [],
-                    emptyMessage: "無 diff 警告。",
+                    emptyMessage: t("pipeline.diff.detail.warningsEmpty"),
                     allowLocaleEdit: true,
-                    hint: "「之前／之後」欄位顯示 catalog.db 與 normalized 候選的差異。",
+                    hint: t("pipeline.diff.detail.warningsHint"),
                   })
                 }
               />
               <PipelineStatLink
-                label="Info"
+                label={t("pipeline.diff.statusFields.info")}
                 count={diffStatus.infoCount ?? diffReport?.totals.infoCount ?? 0}
                 onOpen={() =>
                   openDetail({
-                    title: "對比 · Info",
+                    title: t("pipeline.diff.detail.infoTitle"),
                     diffChanges: collectDiffChangesBySeverity(diffReport, "info"),
                     items: [],
-                    emptyMessage: "無 diff info。",
+                    emptyMessage: t("pipeline.diff.detail.infoEmpty"),
                   })
                 }
               />
               <div>
-                <dt>訊息</dt>
+                <dt>{t("pipeline.diff.statusFields.message")}</dt>
                 <dd>{diffStatus.message || "—"}</dd>
               </div>
             </dl>
           </section>
 
           <section className="catalog-dev-pipeline-section">
-            <h3>對比統計</h3>
+            <h3>{t("pipeline.diff.stats.heading")}</h3>
             {diffDomainRows.length ? (
               <div className="catalog-dev-pipeline-table-wrap">
                 <table className="catalog-dev-pipeline-table">
                   <thead>
                     <tr>
-                      <th>資料域</th>
-                      <th>本次語系</th>
-                      <th>新增</th>
-                      <th>移除</th>
-                      <th>變更</th>
-                      <th>疑似改名</th>
-                      <th>警告</th>
-                      <th>錯誤</th>
+                      <th>{t("pipeline.diff.stats.domain")}</th>
+                      <th>{t("pipeline.diff.stats.locales")}</th>
+                      <th>{t("pipeline.diff.stats.added")}</th>
+                      <th>{t("pipeline.diff.stats.removed")}</th>
+                      <th>{t("pipeline.diff.stats.changed")}</th>
+                      <th>{t("pipeline.diff.stats.possibleRename")}</th>
+                      <th>{t("pipeline.diff.stats.warnings")}</th>
+                      <th>{t("pipeline.diff.stats.errors")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {diffDomainRows.map(([domain, domainReport]) => (
                       <tr key={domain}>
-                        <td>{DOMAIN_LABELS[domain] ?? domain}</td>
+                        <td>{domainLabel(t, domain)}</td>
                         <td>
                           {diffReport?.localeCount ?? diffReport?.selectedLocales?.length ?? "—"}
                         </td>
@@ -1875,19 +1876,22 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                 </table>
               </div>
             ) : (
-              <p className="catalog-dev-muted">尚無 diff 統計。</p>
+              <p className="catalog-dev-muted">{t("pipeline.diff.stats.empty")}</p>
             )}
           </section>
 
           {diffReport ? (
             <section className="catalog-dev-pipeline-section">
-              <h3>對比摘要</h3>
+              <h3>{t("pipeline.diff.summary.heading")}</h3>
               <dl className="catalog-dev-pipeline-dl">
                 <div>
-                  <dt>結果</dt>
+                  <dt>{t("pipeline.diff.summary.result")}</dt>
                   <dd>
-                    {diffReport.importGate} · validation {diffReport.validationState} ·{" "}
-                    {diffReport.generatedAt}
+                    {t("pipeline.diff.summary.resultValue", {
+                      gate: diffReport.importGate,
+                      state: diffReport.validationState,
+                      generatedAt: diffReport.generatedAt,
+                    })}
                   </dd>
                 </div>
               </dl>
@@ -1895,11 +1899,16 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                 <ul className="catalog-dev-pipeline-domains">
                   {Object.entries(diffReport.domains).map(([domain, domainReport]) => (
                     <li key={domain}>
-                      <strong>{DOMAIN_LABELS[domain] ?? domain}</strong> · 新增{" "}
-                      {domainReport.summary.added}、移除 {domainReport.summary.removed}、變更{" "}
-                      {domainReport.summary.changed}
+                      <strong>{domainLabel(t, domain)}</strong> ·{" "}
+                      {t("pipeline.diff.summary.domainSummary", {
+                        added: domainReport.summary.added,
+                        removed: domainReport.summary.removed,
+                        changed: domainReport.summary.changed,
+                      })}
                       {domainReport.summary.warningCount > 0
-                        ? ` · 警告 ${domainReport.summary.warningCount}`
+                        ? t("pipeline.diff.summary.domainSummaryWithWarnings", {
+                            warnings: domainReport.summary.warningCount,
+                          })
                         : ""}
                     </li>
                   ))}
@@ -1907,28 +1916,28 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
               ) : null}
               <dl className="catalog-dev-pipeline-dl">
                 <PipelineStatLink
-                  label="Blocking"
+                  label={t("pipeline.diff.summary.blockingLabel")}
                   count={diffReport.blockingIssues?.length ?? 0}
                   onOpen={() =>
                     openDetail({
-                      title: "對比 · Blocking",
+                      title: t("pipeline.diff.summary.blockingTitle"),
                       items: diffDetailItems(diffReport.blockingIssues),
-                      emptyMessage: "無 blocking issues。",
+                      emptyMessage: t("pipeline.diff.summary.blockingEmpty"),
                       allowLocaleEdit: true,
-                      hint: "手動補 locale 會寫入 data/stage/clean/ 並重新校驗；請再執行「對比」刷新 diff 報告。",
+                      hint: t("pipeline.diff.summary.blockingHint"),
                     })
                   }
                 />
                 <PipelineStatLink
-                  label="全部變更"
+                  label={t("pipeline.diff.summary.allChangesLabel")}
                   count={diffReport.changes?.length ?? 0}
                   onOpen={() =>
                     openDetail({
-                      title: "對比 · 全部變更",
+                      title: t("pipeline.diff.summary.allChangesTitle"),
                       items: diffDetailItems(diffReport.changes),
-                      emptyMessage: "無 diff 變更紀錄。",
+                      emptyMessage: t("pipeline.diff.summary.allChangesEmpty"),
                       allowLocaleEdit: true,
-                      hint: "手動補 locale 會寫入 data/stage/clean/ 並重新校驗；請再執行「對比」刷新 diff 報告。",
+                      hint: t("pipeline.diff.summary.allChangesHint"),
                     })
                   }
                 />
@@ -1941,11 +1950,8 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
       {activeTab === "generate" ? (
         <>
           <section className="catalog-dev-pipeline-section">
-            <h2>生成候選 DB</h2>
-            <p className="catalog-dev-muted">
-              從清理輸出產生 staging JSON，並寫入候選 <code>data/stage/catalog.db</code>。
-              這一步不會 replace runtime <code>data/catalog.db</code>。
-            </p>
+            <h2>{t("pipeline.generate.heading")}</h2>
+            <p className="catalog-dev-muted">{t("pipeline.generate.description")}</p>
             <label className="catalog-dev-pipeline-checkbox">
               <input
                 type="checkbox"
@@ -1953,7 +1959,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                 disabled={pipelineBusy}
                 onChange={(event) => setForceImport(event.target.checked)}
               />
-              強制生成（缺 locale 以 fallback 補齊）
+              {t("pipeline.generate.forceLabel")}
             </label>
             <div className="catalog-dev-pipeline-actions">
               <button
@@ -1969,7 +1975,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                   })
                 }
               >
-                煙測生成
+                {t("pipeline.generate.actions.smoke")}
               </button>
               <button
                 type="button"
@@ -1984,59 +1990,59 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                   })
                 }
               >
-                完整生成
+                {t("pipeline.generate.actions.full")}
               </button>
               <button
                 type="button"
                 disabled={isImportRunning || !hasImportArtifacts}
                 onClick={() => void clearImport()}
               >
-                清空生成報告
+                {t("pipeline.generate.actions.clear")}
               </button>
             </div>
             {importNeedsWarningConfirm && !forceImport ? (
               <p className="catalog-dev-muted">
-                目前 diff 有 {diffWarningCount} 則 warnings；生成時會一併確認。
+                {t("pipeline.generate.warningConfirm", { count: diffWarningCount })}
               </p>
             ) : null}
             {forceImport ? (
               <p className="catalog-dev-muted catalog-dev-warning">
-                強制生成已啟用：缺漏 locale 以既有譯文 fallback 補齊。
+                {t("pipeline.generate.forceWarning")}
               </p>
             ) : null}
             <dl className="catalog-dev-pipeline-dl">
               <div>
-                <dt>進度</dt>
+                <dt>{t("pipeline.generate.statusFields.progress")}</dt>
                 <dd>
-                  {[importStatus.state, phaseLabel(importStatus.phase)]
+                  {[importStatus.state, phaseLabel(t, importStatus.phase)]
                     .filter(Boolean)
                     .join(" · ") || "—"}
                 </dd>
               </div>
               <div>
-                <dt>Candidate gate</dt>
+                <dt>{t("pipeline.generate.statusFields.gate")}</dt>
                 <dd>{importStatus.importGate || diffReport?.importGate || "—"}</dd>
               </div>
               <div>
-                <dt>本次範圍</dt>
-                <dd>{formatDomains(importStatus.selectedDomains)}</dd>
+                <dt>{t("pipeline.generate.statusFields.scope")}</dt>
+                <dd>{formatDomains(t, importStatus.selectedDomains)}</dd>
               </div>
               <div>
-                <dt>訊息</dt>
+                <dt>{t("pipeline.generate.statusFields.message")}</dt>
                 <dd>{importStatus.message || "—"}</dd>
               </div>
             </dl>
           </section>
 
           <section className="catalog-dev-pipeline-section">
-            <h3>生成統計</h3>
+            <h3>{t("pipeline.generate.stats.heading")}</h3>
             {importDomainRows.length ? (
               <div className="catalog-dev-pipeline-table-wrap">
                 <table className="catalog-dev-pipeline-table">
                   <thead>
                     <tr>
-                      <th>資料域</th>
-                      <th>本次語系</th>
+                      <th>{t("pipeline.generate.stats.domain")}</th>
+                      <th>{t("pipeline.generate.stats.locales")}</th>
                       <th>Resources</th>
                       <th>Rows</th>
                       <th>Total rows</th>
@@ -2045,7 +2051,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                   <tbody>
                     {importDomainRows.map((domain) => (
                       <tr key={domain.domain}>
-                        <td>{DOMAIN_LABELS[domain.domain] ?? domain.domain}</td>
+                        <td>{domainLabel(t, domain.domain)}</td>
                         <td>
                           {importReport?.localeCount ?? importReport?.selectedLocales?.length ?? "—"}
                         </td>
@@ -2058,7 +2064,7 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
                 </table>
               </div>
             ) : (
-              <p className="catalog-dev-muted">尚無生成統計。</p>
+              <p className="catalog-dev-muted">{t("pipeline.generate.stats.empty")}</p>
             )}
           </section>
         </>
@@ -2066,11 +2072,8 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
 
       {activeTab === "edit" ? (
         <section className="catalog-dev-pipeline-section">
-          <h2>編輯</h2>
-          <p className="catalog-dev-muted">
-            瀏覽候選 <code>data/stage/catalog.db</code>，用於發布前檢查生成結果。完整 runtime
-            DB 編輯 polish 仍屬 I027-02。
-          </p>
+          <h2>{t("pipeline.edit.heading")}</h2>
+          <p className="catalog-dev-muted">{t("pipeline.edit.description")}</p>
           <CatalogBrowser
             source="candidate"
             domain={editBrowseDomain}
@@ -2083,40 +2086,36 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
 
       {activeTab === "publish" ? (
         <section className="catalog-dev-pipeline-section">
-          <h2>發布</h2>
-          <p className="catalog-dev-muted">
-            發布會把現有 <code>data/catalog.db</code> 移動為{" "}
-            <code>data/stage/catalog.db.backup</code>，再用{" "}
-            <code>data/stage/catalog.db</code> 覆蓋 runtime DB。
-          </p>
+          <h2>{t("pipeline.publish.heading")}</h2>
+          <p className="catalog-dev-muted">{t("pipeline.publish.description")}</p>
           <div className="catalog-dev-pipeline-actions">
             <button type="button" disabled={pipelineBusy} onClick={() => void runPublish()}>
-              發布候選 DB
+              {t("pipeline.publish.action")}
             </button>
           </div>
           <dl className="catalog-dev-pipeline-dl">
             <div>
-              <dt>進度</dt>
+              <dt>{t("pipeline.publish.statusFields.progress")}</dt>
               <dd>
-                {[importStatus.state, phaseLabel(importStatus.phase)]
+                {[importStatus.state, phaseLabel(t, importStatus.phase)]
                   .filter(Boolean)
                   .join(" · ") || "—"}
               </dd>
             </div>
             <div>
-              <dt>Runtime</dt>
+              <dt>{t("pipeline.publish.statusFields.runtime")}</dt>
               <dd>{importReport?.publishRuntimePath || "data/catalog.db"}</dd>
             </div>
             <div>
-              <dt>Candidate</dt>
+              <dt>{t("pipeline.publish.statusFields.candidate")}</dt>
               <dd>{importReport?.publishCandidatePath || "data/stage/catalog.db"}</dd>
             </div>
             <div>
-              <dt>Backup</dt>
+              <dt>{t("pipeline.publish.statusFields.backup")}</dt>
               <dd>{importReport?.publishBackupPath || "data/stage/catalog.db.backup"}</dd>
             </div>
             <div>
-              <dt>訊息</dt>
+              <dt>{t("pipeline.publish.statusFields.message")}</dt>
               <dd>{importStatus.message || "—"}</dd>
             </div>
           </dl>
@@ -2125,8 +2124,8 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
 
       {activeTab === "fetch" ? (
         <InventoryList
-          title="Staging 資料域"
-          emptyMessage="尚無 staging artifact。"
+          title={t("pipeline.fetch.stagingHeading")}
+          emptyMessage={t("pipeline.fetch.stagingEmpty")}
           items={domains.map((domain) => ({
             domain: domain.domain,
             summaryLabel: domain.summaryLabel,
@@ -2137,8 +2136,8 @@ export function PipelinePanel({ locale }: { locale: CatalogLocaleId }) {
 
       {activeTab === "clean" ? (
         <InventoryList
-          title="Normalized 資料域"
-          emptyMessage="尚無 normalized 輸出。"
+          title={t("pipeline.clean.normalizedHeading")}
+          emptyMessage={t("pipeline.clean.normalizedEmpty")}
           items={normalizedDomains.map((domain) => ({
             domain: domain.domain,
             summaryLabel: domain.summaryLabel,

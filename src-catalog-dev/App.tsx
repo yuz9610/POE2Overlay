@@ -1,40 +1,71 @@
-import { useState } from "react";
-import type { CatalogDevBrowseDomainId, CatalogLocaleId } from "../src/types";
-import { BROWSE_DOMAINS, BROWSE_LOCALES, CatalogBrowser } from "./browse/CatalogBrowser";
+import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { saveCatalogDevSettings } from "../src/api/tauri";
+import { setI18nLanguage, UI_LOCALES, resolveUiLocale } from "../src/i18n";
+import type {
+  CatalogDevBrowseDomainId,
+  CatalogLocaleId,
+} from "../src/types";
+import { BROWSE_DOMAINS, CatalogBrowser } from "./browse/CatalogBrowser";
 import { PipelinePanel } from "./pipeline/PipelinePanel";
+import { appLog } from "../src/shared/appLog";
 
 type CatalogView = CatalogDevBrowseDomainId | "pipeline" | "diagnostics";
 
-const OTHER_VIEWS: { id: CatalogView; label: string }[] = [
-  { id: "diagnostics", label: "診斷" },
-  { id: "pipeline", label: "資料管理" },
-];
-
 export default function App() {
+  const { t, i18n } = useTranslation();
   const [selectedView, setSelectedView] = useState<CatalogView>("areas");
-  const [locale, setLocale] = useState<CatalogLocaleId>("zh-TW");
+  // Unified locale: drives both UI chrome (react-i18next) and catalog browse.
+  const [locale, setLocale] = useState<CatalogLocaleId>(() =>
+    resolveUiLocale(i18n.language) as CatalogLocaleId,
+  );
+
+  const handleLocaleChange = useCallback(
+    async (next: CatalogLocaleId) => {
+      if (next === locale) {
+        return;
+      }
+      setLocale(next);
+      try {
+        await setI18nLanguage(i18n, "catalog-dev", next);
+        await saveCatalogDevSettings({ language: next });
+      } catch (error) {
+        appLog.warn("catalog-dev-ui-i18n", "save.failed", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+    [i18n, locale],
+  );
 
   const browseDomain = BROWSE_DOMAINS.some((view) => view.id === selectedView)
     ? (selectedView as CatalogDevBrowseDomainId)
     : null;
 
+  const otherViews: { id: CatalogView; label: string }[] = [
+    { id: "diagnostics", label: t("views.diagnostics") },
+    { id: "pipeline", label: t("views.pipeline") },
+  ];
+
   return (
     <div className="catalog-dev-app">
       <header className="catalog-dev-header">
         <div>
-          <h1>PoE2 Catalog Dev</h1>
-          <p>Pipeline catalog.db browser (new schema)</p>
+          <h1>{t("app.title")}</h1>
+          <p>{t("app.subtitle")}</p>
         </div>
         <div className="catalog-dev-header-actions">
           <label className="catalog-dev-locale-picker">
-            Locale
+            {t("language.label", { ns: "shared" })}
             <select
               value={locale}
-              onChange={(event) => setLocale(event.target.value as CatalogLocaleId)}
+              onChange={(event) =>
+                void handleLocaleChange(event.target.value as CatalogLocaleId)
+              }
             >
-              {BROWSE_LOCALES.map((option) => (
-                <option key={option} value={option}>
-                  {option}
+              {UI_LOCALES.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.nativeLabel}
                 </option>
               ))}
             </select>
@@ -49,7 +80,7 @@ export default function App() {
             : "catalog-dev-main"
         }
       >
-        <nav className="catalog-dev-rail" aria-label="Catalog resources">
+        <nav className="catalog-dev-rail" aria-label={t("app.railLabel")}>
           {BROWSE_DOMAINS.map((view) => (
             <button
               className={
@@ -61,10 +92,10 @@ export default function App() {
               onClick={() => setSelectedView(view.id)}
               type="button"
             >
-              {view.label}
+              {t(`browse.domain.${view.id}`)}
             </button>
           ))}
-          {OTHER_VIEWS.map((view) => (
+          {otherViews.map((view) => (
             <button
               className={
                 selectedView === view.id
@@ -86,23 +117,19 @@ export default function App() {
           </section>
         ) : selectedView === "diagnostics" ? (
           <section className="catalog-dev-detail-pane">
-            <h2>診斷</h2>
+            <h2>{t("diagnostics.heading")}</h2>
             <dl className="catalog-dev-field-list">
               <div>
-                <dt>Locale</dt>
+                <dt>{t("diagnostics.locale")}</dt>
                 <dd>{locale}</dd>
               </div>
               <div>
-                <dt>Pending area ids</dt>
-                <dd>Use the area browser for pending id markers.</dd>
+                <dt>{t("diagnostics.pendingAreaIds")}</dt>
+                <dd>{t("diagnostics.pendingAreaIdsHint")}</dd>
               </div>
               <div>
-                <dt>Data source</dt>
-                <dd>
-                  areas: <code>areasInfo_{locale}.json</code> + optional normalized
-                  map-records; skills/bases/modifiers: <code>catalog.db</code> +
-                  catalog_localized_text
-                </dd>
+                <dt>{t("diagnostics.dataSource")}</dt>
+                <dd>{t("diagnostics.dataSourceHint", { locale })}</dd>
               </div>
             </dl>
           </section>

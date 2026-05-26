@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type {
   CatalogDiffChange,
   CatalogDiffReport,
@@ -33,14 +34,19 @@ function formatRecordValue(value: unknown): string | undefined {
   return String(value);
 }
 
-function formatDiffComparison(change: CatalogDiffChange): Pick<PipelineDetailItem, "before" | "after" | "detail"> {
+function formatDiffComparison(
+  change: CatalogDiffChange,
+  t: TFunction,
+): Pick<PipelineDetailItem, "before" | "after" | "detail"> {
   const details = change.details ?? {};
   if (details.before !== undefined || details.after !== undefined) {
     return {
       before: formatRecordValue(details.before),
       after: formatRecordValue(details.after),
       detail: details.missingLocales
-        ? `缺少語系: ${(details.missingLocales as string[]).join(", ")}`
+        ? t("diff.missingLocales", {
+            list: (details.missingLocales as string[]).join(", "),
+          })
         : undefined,
     };
   }
@@ -57,7 +63,9 @@ function formatDiffComparison(change: CatalogDiffChange): Pick<PipelineDetailIte
       before: formatRecordValue(details.baselineDisplayNames),
       after: formatRecordValue(details.candidateDisplayNames),
       detail: details.missingLocales
-        ? `缺少語系: ${(details.missingLocales as string[]).join(", ")}`
+        ? t("diff.missingLocales", {
+            list: (details.missingLocales as string[]).join(", "),
+          })
         : undefined,
     };
   }
@@ -182,9 +190,12 @@ export function validationDetailItems(
   }));
 }
 
-export function diffDetailItems(changes: CatalogDiffChange[] | undefined): PipelineDetailItem[] {
+export function diffDetailItems(
+  changes: CatalogDiffChange[] | undefined,
+  t: TFunction,
+): PipelineDetailItem[] {
   return (changes ?? []).map((change) => {
-    const comparison = formatDiffComparison(change);
+    const comparison = formatDiffComparison(change, t);
     return {
       id: `${change.severity}-${change.domain}-${change.kind}-${change.code}-${change.recordId ?? ""}-${change.message}`,
       level: change.severity,

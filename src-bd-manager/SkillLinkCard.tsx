@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { BuildSkillLinkEntry } from "../src/types";
 import type { GemIndex } from "../src/utils/gemIndex";
 import type { WeaponSetChoice } from "./characterOptions";
@@ -35,6 +36,7 @@ export function SkillLinkEditForm({
   onMainSkillsChange,
   onDraftChange,
 }: SkillLinkEditFormProps) {
+  const { t } = useTranslation();
   const parts = partsFromEntry(entry);
   const weaponSet = weaponSetFromEntry(entry);
   const activeSkill = parts[0] ?? "";
@@ -93,7 +95,7 @@ export function SkillLinkEditForm({
     <div className="bd-skill-link-edit">
       {activeSkill && (
         <div className="bd-skill-link-meta-row">
-          <label className="bd-upgrade-check" title="列入 mainSkills 升級優先">
+          <label className="bd-upgrade-check" title={t("skills.upgradeCheckTitle")}>
             <input
               type="checkbox"
               checked={mainSkills.includes(activeSkill)}
@@ -103,10 +105,10 @@ export function SkillLinkEditForm({
                 )
               }
             />
-            <span>升級</span>
+            <span>{t("skills.upgradeLabel")}</span>
           </label>
           <label className="bd-inline-field">
-            <span>套裝</span>
+            <span>{t("skills.weaponSetField")}</span>
             <select
               value={weaponSet}
               onChange={(event) =>
@@ -117,7 +119,7 @@ export function SkillLinkEditForm({
             >
               {WEAPON_SET_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(`characterOptions.weaponSet.${option.value}`, option.label)}
                 </option>
               ))}
             </select>
@@ -127,7 +129,7 @@ export function SkillLinkEditForm({
       {!activeSkill && (
         <div className="bd-skill-link-meta-row">
           <label className="bd-inline-field">
-            <span>套裝</span>
+            <span>{t("skills.weaponSetField")}</span>
             <select
               value={weaponSet}
               onChange={(event) =>
@@ -138,7 +140,7 @@ export function SkillLinkEditForm({
             >
               {WEAPON_SET_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(`characterOptions.weaponSet.${option.value}`, option.label)}
                 </option>
               ))}
             </select>
@@ -160,7 +162,7 @@ export function SkillLinkEditForm({
               <button
                 type="button"
                 className="bd-gem-chip-body"
-                title={`${part}（點擊更換）`}
+                title={`${part}${t("skills.replacePromptTitle")}`}
                 onClick={() => setReplaceIndex(partIndex)}
               >
                 {gemDisplayForEnglishName(gemIndex, part)}
@@ -169,8 +171,8 @@ export function SkillLinkEditForm({
               <button
                 type="button"
                 className="bd-gem-chip-remove"
-                title="移除寶石"
-                aria-label="移除寶石"
+                title={t("skills.removeGem")}
+                aria-label={t("skills.removeGem")}
                 onClick={(event) => {
                   event.stopPropagation();
                   removeGem(partIndex);
@@ -189,8 +191,8 @@ export function SkillLinkEditForm({
               className="bd-gem-chip bd-gem-chip--add bd-btn-add"
               onClick={() => setPickingGem(true)}
             >
-              <span>添加</span>
-              <span className="bd-gem-chip-sub">catalog</span>
+              <span>{t("skills.addLinkLabel")}</span>
+              <span className="bd-gem-chip-sub">{t("skills.catalogHint")}</span>
             </button>
           </>
         )}
@@ -206,7 +208,7 @@ export function SkillLinkEditForm({
       {replaceIndex !== null && parts[replaceIndex] !== undefined && (
         <EditModal
           open
-          title="更換寶石"
+          title={t("skills.replaceTitle")}
           showFooter={false}
           onClose={() => setReplaceIndex(null)}
           onConfirm={() => setReplaceIndex(null)}
@@ -222,7 +224,7 @@ export function SkillLinkEditForm({
         </EditModal>
       )}
       {parts.length >= MAX_SKILL_LINK_GEMS && (
-        <p className="bd-skill-link-limit">已達 6 連上限（1 主動 + 5 輔助）</p>
+        <p className="bd-skill-link-limit">{t("skills.chainLimit")}</p>
       )}
     </div>
   );
@@ -247,6 +249,7 @@ export function SkillLinkCard({
   onMainSkillsChange,
   onRemove,
 }: SkillLinkCardProps) {
+  const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [draftEntry, setDraftEntry] = useState(entry);
   const [draftMainSkills, setDraftMainSkills] = useState(mainSkills);
@@ -278,19 +281,19 @@ export function SkillLinkCard({
     <>
       <article className="bd-skill-link-card bd-skill-link-card--browse">
         <div className="bd-skill-link-card-header">
-          <strong>連結 {index + 1}</strong>
+          <strong>{t("skills.cardLink", { index: index + 1 })}</strong>
           <div className="bd-card-actions-col">
             <button type="button" className="bd-btn-delete" onClick={onRemove}>
-              刪除
+              {t("skills.cardDelete")}
             </button>
             <button type="button" className="bd-btn-edit" onClick={openEdit}>
-              編輯
+              {t("skills.cardEdit")}
             </button>
           </div>
         </div>
         <div className="bd-gem-chain">
           {parts.length === 0 ? (
-            <span className="bd-skill-link-empty">（尚未設定寶石）</span>
+            <span className="bd-skill-link-empty">{t("skills.chainEmpty")}</span>
           ) : (
             parts.map((part, partIndex) => (
               <div key={`${part}-${partIndex}`} className="bd-gem-chain-item">
@@ -313,12 +316,14 @@ export function SkillLinkCard({
           <div className="bd-skill-link-meta-row bd-skill-link-meta-row--browse">
             {activeSkill && (
               <span className="bd-skill-link-meta-item">
-                升級：{mainSkills.includes(activeSkill) ? "是" : "否"}
+                {mainSkills.includes(activeSkill)
+                  ? t("skills.cardUpgradeYes")
+                  : t("skills.cardUpgradeNo")}
               </span>
             )}
             {weaponSet !== "none" && (
               <span className="bd-skill-link-meta-item">
-                套裝：{weaponSetLabel(weaponSet)}
+                {t("skills.cardWeaponSet", { label: weaponSetLabel(weaponSet, t) })}
               </span>
             )}
           </div>
@@ -328,7 +333,7 @@ export function SkillLinkCard({
       {editing && (
         <EditModal
           open={editing}
-          title={`編輯連結 ${index + 1}`}
+          title={t("skills.cardEditTitle", { index: index + 1 })}
           onClose={() => setEditing(false)}
           onConfirm={confirmEdit}
           confirmDisabled={partsFromEntry(draftEntry).length === 0}

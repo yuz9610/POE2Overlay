@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import type { ClientLogEvent, ProcessStats, WatcherStatus } from "../types";
 
 interface DevPanelProps {
@@ -28,36 +29,40 @@ export function DevPanel({
   processStats,
   watcherStatus,
 }: DevPanelProps) {
+  const { t } = useTranslation();
   const clientLogRef = useTailScroll(clientLines);
   const overlayLogRef = useTailScroll(overlayLogLines);
 
   return (
     <section className="dev-panel overlay-card">
       <div className="dev-panel__header">
-        <span>Dev</span>
+        <span>{t("dev.title")}</span>
         <span className="dev-panel__meta">
           {processStats
-            ? `CPU ${processStats.cpuPercent.toFixed(1)}% / ${processStats.memoryMb.toFixed(1)} MB`
-            : "-"}
+            ? t("dev.metaCpuMem", {
+                cpu: processStats.cpuPercent.toFixed(1),
+                memMb: processStats.memoryMb.toFixed(1),
+              })
+            : t("dev.metaPlaceholder")}
           {" / "}
           {watcherStatus.message}
         </span>
       </div>
       <div className="dev-panel__logs">
         <div className="dev-panel__log-pane">
-          <div className="dev-panel__log-title">Client.txt</div>
+          <div className="dev-panel__log-title">{t("dev.clientLogTitle")}</div>
           <pre className="dev-panel__log" ref={clientLogRef}>
             {clientLines.length
               ? clientLines.map((entry) => entry.line).join("\n")
-              : "尚未讀取到新的 Client.txt 內容。切換區域或等待日誌更新後會顯示在這裡。"}
+              : t("dev.clientLogEmpty")}
           </pre>
         </div>
         <div className="dev-panel__log-pane">
-          <div className="dev-panel__log-title">Overlay</div>
+          <div className="dev-panel__log-title">{t("dev.overlayLogTitle")}</div>
           <pre className="dev-panel__log" ref={overlayLogRef}>
             {overlayLogLines.length
               ? overlayLogLines.join("\n")
-              : "Overlay 診斷訊息會顯示在這裡（浮球、還原、換區 hint 等）。"}
+              : t("dev.overlayLogEmpty")}
           </pre>
         </div>
       </div>

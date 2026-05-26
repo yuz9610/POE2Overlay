@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { BuildGearPlan, BuildInfo } from "../src/types";
 import type { GearCatalogSummary } from "../src/types";
 import { GearPlanEditForm } from "./GearPlanEditForm";
@@ -37,6 +38,7 @@ function applyStageGear(
 function createDefaultGearPlan(
   catalogIndex: ReturnType<typeof indexGearCatalog>,
   existingCount: number,
+  fallbackLabel: string,
 ): BuildGearPlan {
   const defaultOption =
     catalogIndex.slotOptions.find((option) => option.slot === "weapon") ??
@@ -44,7 +46,7 @@ function createDefaultGearPlan(
   return {
     id: `gear-${existingCount + 1}`,
     slot: defaultOption?.slot ?? "weapon",
-    label: defaultOption?.label ?? "武器",
+    label: defaultOption?.label ?? fallbackLabel,
     group: defaultOption?.group ?? "",
     category: defaultOption?.category ?? "",
     basePool: [],
@@ -58,6 +60,7 @@ export function StageGearPanel({
   gearCatalog,
   onChange,
 }: StageGearPanelProps) {
+  const { t } = useTranslation();
   const stage = build.stages[stageIndex];
   const catalogIndex = gearCatalog ? indexGearCatalog(gearCatalog) : null;
   const resolvedGear = resolveStageGear(build, stageIndex);
@@ -110,7 +113,11 @@ export function StageGearPanel({
     onChange(
       applyStageGear(build, stageIndex, [
         ...resolvedGear,
-        createDefaultGearPlan(catalogIndex, resolvedGear.length),
+        createDefaultGearPlan(
+          catalogIndex,
+          resolvedGear.length,
+          t("gear.fallbackLabel"),
+        ),
       ]),
     );
     setSelectedGearIndex(nextIndex);
@@ -122,7 +129,7 @@ export function StageGearPanel({
   return (
     <section className="bd-stage-module bd-stage-module--gear">
       <div className="bd-stage-module-header">
-        <h3 className="bd-stage-module-title">裝備</h3>
+        <h3 className="bd-stage-module-title">{t("gear.moduleTitle")}</h3>
         <div className="bd-stage-gear-meta">
           {stageIndex > 0 && (
             <span
@@ -132,7 +139,9 @@ export function StageGearPanel({
                   : "bd-stage-gear-badge bd-stage-gear-badge--diff"
               }
             >
-              {sameAsPrevious ? "與上一階段相同" : "與上一階段不同"}
+              {sameAsPrevious
+                ? t("gear.sameAsPrevious")
+                : t("gear.diffFromPrevious")}
             </span>
           )}
           {stageIndex > 0 && (
@@ -150,14 +159,14 @@ export function StageGearPanel({
                   )
                 }
               />
-              <span>沿用上一階段</span>
+              <span>{t("gear.inheritPrevious")}</span>
             </label>
           )}
         </div>
       </div>
 
       {!catalogIndex ? (
-        <p className="bd-catalog-warning">裝備 catalog 載入中…</p>
+        <p className="bd-catalog-warning">{t("gear.catalogLoading")}</p>
       ) : (
         <>
           <div className="bd-skill-link-selector">
@@ -177,7 +186,7 @@ export function StageGearPanel({
                   }
                   onClick={() => setSelectedGearIndex(gearIndex)}
                 >
-                  {gearPlanSummaryLabel(plan)}
+                  {gearPlanSummaryLabel(plan, t)}
                 </button>
               );
             })}
@@ -186,7 +195,7 @@ export function StageGearPanel({
               className="bd-skill-link-tab bd-btn-add"
               onClick={addGear}
             >
-              添加新裝備槽位
+              {t("gear.addSlot")}
             </button>
           </div>
 
@@ -204,12 +213,12 @@ export function StageGearPanel({
                   className="bd-btn-delete"
                   onClick={() => removeGear(selectedGearIndex)}
                 >
-                  刪除此槽位
+                  {t("gear.deleteSlot")}
                 </button>
               </div>
             </div>
           ) : (
-            <p className="bd-stage-module-empty">尚未設定裝備。</p>
+            <p className="bd-stage-module-empty">{t("gear.emptyHint")}</p>
           )}
         </>
       )}

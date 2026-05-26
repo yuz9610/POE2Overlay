@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { AppSettings, OverlayHotkeyStatus } from "../types";
 import {
   formatShortcutDisplay,
@@ -22,6 +23,7 @@ export function OverlayHotkeySection({
   hotkeyStatus,
   onSaveHotkey,
 }: Props) {
+  const { t } = useTranslation();
   const [capturePhase, setCapturePhase] = useState<CapturePhase>("idle");
   const [pendingShortcut, setPendingShortcut] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,12 +44,18 @@ export function OverlayHotkeySection({
         if (isOverlayHotkeyConflict(status)) {
           setFeedback(
             status.error ??
-              `${formatShortcutDisplay(status.shortcut)} 無法註冊，熱鍵已停用。`,
+              t("hotkey.saveConflict", {
+                shortcut: formatShortcutDisplay(status.shortcut),
+              }),
           );
         } else if (patch.overlayHotkeyEnabled === false) {
-          setFeedback("全局熱鍵已關閉。");
+          setFeedback(t("hotkey.saveDisabled"));
         } else {
-          setFeedback(`已啟用：${formatShortcutDisplay(status.shortcut)}`);
+          setFeedback(
+            t("hotkey.saveOk", {
+              shortcut: formatShortcutDisplay(status.shortcut),
+            }),
+          );
         }
         return status;
       } catch (e) {
@@ -57,7 +65,7 @@ export function OverlayHotkeySection({
         setBusy(false);
       }
     },
-    [onSaveHotkey],
+    [onSaveHotkey, t],
   );
 
   useEffect(() => {
@@ -119,7 +127,7 @@ export function OverlayHotkeySection({
 
   return (
     <section className="hotkey-section">
-      <h3 className="settings-section-title">Overlay 熱鍵</h3>
+      <h3 className="settings-section-title">{t("hotkey.sectionTitle")}</h3>
 
       <label className="check">
         <input
@@ -128,20 +136,22 @@ export function OverlayHotkeySection({
           disabled={busy || capturePhase === "capturing"}
           onChange={(e) => handleEnableChange(e.target.checked)}
         />
-        啟用全局熱鍵（遊戲中也可切換顯示／隱藏）
+        {t("hotkey.enable")}
       </label>
 
       <div className="hotkey-section__current">
-        <span className="hotkey-section__label">目前快捷鍵</span>
+        <span className="hotkey-section__label">{t("hotkey.currentLabel")}</span>
         <strong className="hotkey-section__value">
-          {settings.overlayHotkeyEnabled ? displayShortcut : "（已關閉）"}
+          {settings.overlayHotkeyEnabled ? displayShortcut : t("hotkey.disabledLabel")}
         </strong>
         {settings.overlayHotkeyEnabled && hotkeyStatus?.registered ? (
-          <span className="hotkey-section__badge hotkey-section__badge--ok">已註冊</span>
+          <span className="hotkey-section__badge hotkey-section__badge--ok">
+            {t("hotkey.badgeRegistered")}
+          </span>
         ) : null}
         {conflict ? (
           <span className="hotkey-section__badge hotkey-section__badge--error">
-            未生效
+            {t("hotkey.badgeConflict")}
           </span>
         ) : null}
       </div>
@@ -155,7 +165,7 @@ export function OverlayHotkeySection({
             setCapturePhase("capturing");
           }}
         >
-          修改…
+          {t("hotkey.edit")}
         </button>
         <button
           type="button"
@@ -163,24 +173,25 @@ export function OverlayHotkeySection({
           disabled={busy || capturePhase !== "idle"}
           onClick={handleReset}
         >
-          重設為 {DEFAULT_OVERLAY_HOTKEY}
+          {t("hotkey.resetTo", { shortcut: DEFAULT_OVERLAY_HOTKEY })}
         </button>
       </div>
 
       {capturePhase === "capturing" ? (
         <div className="hotkey-section__capture" role="status">
-          <p>請按下新的快捷鍵（Esc 取消）</p>
+          <p>{t("hotkey.capturePrompt")}</p>
         </div>
       ) : null}
 
       {capturePhase === "confirm" && pendingShortcut ? (
         <div className="hotkey-section__confirm">
           <p>
-            偵測到：<strong>{formatShortcutDisplay(pendingShortcut)}</strong>
+            {t("hotkey.confirmDetected")}
+            <strong>{formatShortcutDisplay(pendingShortcut)}</strong>
           </p>
           <div className="confirm-dialog__actions">
             <button type="button" disabled={busy} onClick={handleConfirmCapture}>
-              確認並儲存
+              {t("hotkey.confirmSave")}
             </button>
             <button
               type="button"
@@ -188,7 +199,7 @@ export function OverlayHotkeySection({
               disabled={busy}
               onClick={handleCancelCapture}
             >
-              取消
+              {t("hotkey.confirmCancel")}
             </button>
           </div>
         </div>
@@ -197,15 +208,13 @@ export function OverlayHotkeySection({
       {conflict ? (
         <p className="error">
           {hotkeyStatus?.error ??
-            `${displayShortcut} 無法註冊，可能被其他程式占用；全局熱鍵目前已停用。`}
+            t("hotkey.conflict", { shortcut: displayShortcut })}
         </p>
       ) : null}
 
       {feedback ? <p className={conflict ? "hint" : "msg"}>{feedback}</p> : null}
 
-      <p className="hint">
-        修改或重設會<strong>立即儲存</strong>，無需關閉設定。預設 F6：隱藏前是什麼模式（完整視窗或浮球），再按會在<strong>同一位置、同一模式</strong>顯示。
-      </p>
+      <p className="hint">{t("hotkey.bottomHint")}</p>
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   loadBuildInfo,
   onBuildFilesChanged,
@@ -59,6 +60,7 @@ function serializeDraft(draft: BuildInfo | null): string {
 }
 
 export function useBuildEditor(fileName: string | null): BuildEditorState {
+  const { t } = useTranslation();
   const [phase, setPhase] = useState<BuildEditorPhase>("idle");
   const [draft, setDraftState] = useState<BuildInfo | null>(null);
   const [baseline, setBaseline] = useState("");
@@ -94,7 +96,7 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
         setPhase("loadFailed");
         setDraftState(null);
         setBaseline("");
-        setLoadError("找不到 build 內容");
+        setLoadError(t("state.notFoundBuildContent"));
         return;
       }
       const normalized = normalizeBuildInfo(info);
@@ -111,7 +113,7 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
       setBaseline("");
       setLoadError(message);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!fileName) {

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { currentStage, nextStage } from "../../utils/buildStage";
 import {
   computeBuildTransition,
@@ -25,6 +26,7 @@ export function BuildTransitionCard({
   onToggleExpand,
   onCollapse,
 }: BuildCardProps & { gemReminders: GemReminderConfig[] }) {
+  const { t } = useTranslation();
   const gemIndexState = useGemIndex();
   const gemIndex = gemIndexState.status === "ready" ? gemIndexState.index : null;
   const fromStage = currentStage(build, character?.level);
@@ -39,7 +41,7 @@ export function BuildTransitionCard({
 
   const header = (
     <BuildCardHeader
-      label="Transition"
+      label={t("cards.transition.label")}
       center={summary?.toStageLabel ?? toStage?.label}
       expandOn={expandOn}
       onToggleExpand={onToggleExpand}
@@ -66,15 +68,15 @@ export function BuildTransitionCard({
     <section className="build-card build-card--transition">
       {header}
       {gemIndexState.status === "loading" ? (
-        <p className="build-card__overview">Loading gem data…</p>
+        <p className="build-card__overview">{t("cards.transition.gemLoading")}</p>
       ) : gemIndexState.status === "error" ? (
         <p className="build-card__overview build-card__overview--error">
-          Gem data failed: {gemIndexState.message}
+          {t("cards.transition.gemFailed", { error: gemIndexState.message })}
         </p>
       ) : !toStage ? (
-        <p className="build-card__overview">No upcoming stage.</p>
+        <p className="build-card__overview">{t("cards.transition.noUpcoming")}</p>
       ) : !hasContent ? (
-        <p className="build-card__overview">No transition changes.</p>
+        <p className="build-card__overview">{t("cards.transition.noChanges")}</p>
       ) : (
         <div className="build-card__transition-body">
           {summary.attributes && (() => {
@@ -82,7 +84,9 @@ export function BuildTransitionCard({
             const toTotals = parseAttributeTotalsString(summary.attributes.to);
             return (
               <p className="build-card__transition-line build-card__skill-link">
-                <span className="build-card__transition-line-label">輔助屬性</span>
+                <span className="build-card__transition-line-label">
+                  {t("cards.transition.attributesLine")}
+                </span>
                 <span className="build-card__transition-line-content">
                   {fromTotals ? (
                     <BuildStageAttributesSummary
@@ -112,12 +116,21 @@ export function BuildTransitionCard({
           })()}
           {hasGemChanges ? (
             <>
-              <TransitionGemLines prefix="輔助寶石" lines={summary.supports} />
-              <TransitionGemLines prefix="技能寶石" lines={summary.skills} />
-              <TransitionGemLines prefix="精魂寶石" lines={summary.spirits} />
+              <TransitionGemLines
+                prefix={t("cards.transition.supportsPrefix")}
+                lines={summary.supports}
+              />
+              <TransitionGemLines
+                prefix={t("cards.transition.skillsPrefix")}
+                lines={summary.skills}
+              />
+              <TransitionGemLines
+                prefix={t("cards.transition.spiritsPrefix")}
+                lines={summary.spirits}
+              />
             </>
           ) : (
-            <p className="build-card__overview">No transition changes.</p>
+            <p className="build-card__overview">{t("cards.transition.noChanges")}</p>
           )}
         </div>
       )}

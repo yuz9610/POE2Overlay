@@ -10,7 +10,7 @@ I030 的多語言目標不是把所有文字塞進同一套翻譯框架，而是
 | 層 | 範圍 | Resolver |
 |----|------|----------|
 | Domain data localization | areas、catalog、skills、item bases、modifiers、build 中的 catalog references | Shared locale resolver（Rust / TS 對齊語意） |
-| UI chrome i18n | 按鈕、設定、錯誤訊息、固定標題、空狀態文案 | 未來 I030-08 可引入 `i18next` / `react-i18next` |
+| UI chrome i18n | 按鈕、設定、錯誤訊息、固定標題、空狀態文案 | I030-08 已實作 `react-i18next`（每 binary 獨立 i18next instance；resource 在 `src/i18n/`；fallback `<選擇> → zh-TW → en → key`） |
 
 兩層共享 locale setting 與 fallback policy，但 **catalog/build domain data 不 migrate 到 i18n resource files**。
 
@@ -126,7 +126,7 @@ Rules:
 | BD Manager | Reads and writes build JSON. Build domain display is resolved from catalog references where possible. | Does not write catalog data. |
 | Catalog Dev | Reads catalog data. | Primary maintenance UI for areas/catalog multilingual data. |
 | Rust shared loader | Builds lookup indexes, resolves area identity, exposes typed localized data contracts. | Does not make React UI presentation decisions. |
-| UI i18n layer | Future I030-08 handles fixed UI labels. | Does not own catalog/build domain data. |
+| UI i18n layer | I030-08 handles fixed UI labels via `react-i18next` (per-binary `language` setting in `config/`). | Does not own catalog/build domain data. |
 
 ## Catalog data boundaries
 
@@ -168,7 +168,7 @@ Runtime fallback must never block gameplay UI.
 | I030-02 | Define catalog multilingual schema for areas, Client.txt aliases, rewards, skills, bases, modifiers and source metadata. |
 | I030-04 | Migrate existing data and update Overlay / BD Manager / Catalog Dev read/display paths. |
 | I030-07 | Define Build JSON catalog-reference schema; build domain multilingual display comes from catalog, not UI i18n resources. |
-| I030-08 | Future UI chrome i18n may use `i18next`, sharing locale settings but not owning domain data. |
+| I030-08 | UI chrome i18n via `react-i18next`; per-binary independent `language` setting in `config/{overlay,bd-manager,catalog-dev}-settings.json`; decoupled from catalog data locale (I030-04). |
 
 ## Non-goals
 
@@ -176,4 +176,4 @@ Runtime fallback must never block gameplay UI.
 - No runtime code changes in I030-01.
 - No passive schema.
 - No poe2db pipeline.
-- No UI i18n framework adoption in I030-01.
+- UI i18n framework (delivered in I030-08) is decoupled from this document; this SOT covers domain data only.

@@ -171,7 +171,7 @@ Task ownership：
 | I030-02 | [CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)：areas、Client.txt aliases、rewards、skills、bases、modifiers 等 catalog 多語 schema |
 | I030-04 | Catalog locale 讀取與顯示（Overlay / BD Manager / Catalog Dev）+ Settings UI locale 下拉（zh-TW / zh-CN / en）+ locale 切換 reload（save_settings 偵測 + pply_locale_change 重建 loader / eload_area_hints / emit locale-changed）。BD Manager load_gear_catalog / load_modifier_families legacy JSON path 仍為 zh-TW，留給後續 task 切換至 catalog.db |
 | I030-07 | Build JSON catalog-reference schema（[BUILD_JSON.md § 1.0 Schema](./BUILD_JSON.md#build-json-10-schema)） |
-| I030-08 | UI chrome i18n framework / resource 結構 |
+| I030-08 | UI chrome i18n（react-i18next；三 binary 各自獨立 i18next instance；Overlay 與 Catalog Dev 將 `locale`（catalog data）與 UI i18n 合併為單一 dropdown，label 依語系顯示為「語言／语言／Language」；BD Manager 只控 UI；resources 在 `src/i18n/{shared,overlay,bd-manager,catalog-dev}/{zh-TW,zh-CN,en}.ts`） |
 | I030-09 | Build JSON 1.0 runtime 讀取 + v2 → 1.0 migration（從 I030-07 schema contract 實作） |
 
 ### Rust 模組對照
@@ -208,6 +208,7 @@ Task ownership：
 | `CompactAreaToastView.tsx` | 浮球換區 hint 內容（hint → extraHint → rewards；顯示與 offscreen 量測共用）；rewards 復用 `rewardDisplay.ts` |
 | `src/shared/appLog.ts` | **统一前端 file log**：`appLog.*(target, event, payload?)` → IPC `trace_app_log`；`traceOverlayWindowSnapshot` → Rust window snapshot |
 | `overlayDevLog.ts` | Dev 面板 Overlay 分欄的 tail 緩衝 |
+| `src/i18n/` | UI chrome i18n（`react-i18next`）；`createI18nInstance(binary, lng, resources)` 為每 binary 建立隔離 `i18next` instance（避免跨 app 污染）；`setI18nLanguage(i18n, lng)` 切換並寫 `appLog.info("i18n.language.changed", …)`；`missingKey` handler 寫 `appLog.warn("i18n.missingKey", …)`；fallback 鏈 `<選擇> → zh-TW → en → key`；Overlay 與 Catalog Dev 的 UI dropdown 同時驅動 catalog data locale（合併為單一設定）；resources 由 `src/i18n/{shared,overlay,bd-manager,catalog-dev}/{zh-TW,zh-CN,en}.ts` 提供，dropdown label key `language.label` 依語系顯示為「語言／语言／Language」 |
 | `ClientTxtHealthIndicator.tsx` | Overlay header 狀態燈；紅燈可點擊開啟設定 |
 | `WatcherStatusSection.tsx` | 設定頁 Client.txt 連線狀態診斷（healthy 極簡、problem 顯示可行動原因） |
 | `useCollectionTaskSync` | 將收集任務完成狀態同步到 `lastArea.rewards` |
@@ -263,7 +264,9 @@ flowchart LR
 |------|------|
 | `quit_application` | 頂欄 **×** 退出進程（保存視窗狀態後 `app.exit`） |
 | `settings_file_exists` | 是否已有 `data/settings.json`（**首次** walkthrough 觸發；不含 Dev 模式每次啟動） |
-| `load_settings` / `save_settings` | 讀寫 `data/settings.json`（含 `overlayHotkeyEnabled`、`overlayHotkey`、浮球換區 hint 設定） |
+| `load_settings` / `save_settings` | 讀寫 **`config/overlay-settings.json`**（首次啟動由 Rust 從舊 `data/settings.json` 自動 migrate；含 `overlayHotkeyEnabled`、`overlayHotkey`、浮球換區 hint 設定、統一 `locale`（同時驅動 catalog data 與 UI i18n）） |
+| `load_bd_manager_settings` / `save_bd_manager_settings` | 讀寫 `config/bd-manager-settings.json`（目前僅 UI `language`） |
+| `load_catalog_dev_settings` / `save_catalog_dev_settings` | 讀寫 `config/catalog-dev-settings.json`（目前僅 UI `language`） |
 | `set_walkthrough_session_active` | 引導進行中為 true 時，Rust 略過 resize debounce 寫入 `window_state` / `compact_ball_state` |
 | `cancel_pending_window_state_saves` | 作廢尚未執行的 debounced 視窗 geometry 寫入（引導結束 restore 後避免舊 seq 覆蓋） |
 | `persist_overlay_window_state` | 依目前模式將視窗 frame 寫入 settings |
@@ -346,7 +349,9 @@ flowchart LR
 | `data/stage/catalog.db.backup` | —（publish backup） | — 非 runtime；發布時由舊 `data/catalog.db` 移動而來 |
 | `data/build/*.json` | `build_data.rs`、`area_hints.rs`（覆寫） | — 非 Catalog |
 | `data/settings.example.json` | 文件／範例 | — |
-| `data/settings.json` | `settings.rs` | —（gitignore） |
+| `config/overlay-settings.json` | `settings.rs`（`load_settings` / `save_settings`） | —（gitignore；首次啟動 Rust 從舊 `data/settings.json` 自動 migrate） |
+| `config/bd-manager-settings.json` | `settings.rs`（`load_bd_manager_settings` / `save_bd_manager_settings`） | —（gitignore；UI `language`） |
+| `config/catalog-dev-settings.json` | `settings.rs`（`load_catalog_dev_settings` / `save_catalog_dev_settings`） | —（gitignore；UI `language`） |
 | `data/profile/*.json` | `profiles.rs` | 每角色 `buildFile`（`""` = 不用 BD）；舊 `settings.buildFile` 由 Rust 啟動 migration 移入 active profile 後清除 |
 
 `paths.rs` 解析順序：**exe 同級 `data/`**（portable；與 CWD 無關）→ **相對目前工作目錄** 的 `data`、`../data`、…（`cargo tauri dev` 從 repo 根執行時命中 `./data`）。啟動時若皆未找到，**`eprintln` 提示並 `exit(1)`**，不自動建立空目錄。應用 log 為 **`data/` 父目錄下的 `logs/`**（`overlay.log`、`bd_manager.log`）。

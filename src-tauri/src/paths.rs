@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
+static CONFIG_DIR: OnceLock<PathBuf> = OnceLock::new();
 
 /// Paths relative to the process current working directory (for `cargo tauri dev` from repo root).
 fn cwd_data_candidates() -> [PathBuf; 4] {
@@ -78,8 +79,98 @@ pub fn data_file(file_name: &str) -> Option<PathBuf> {
     })
 }
 
-pub fn settings_file() -> PathBuf {
+/// Legacy combined settings file under `data/`. Kept for one-time migration to
+/// `config/overlay-settings.json`; new code must use the per-binary helpers
+/// below (`overlay_settings_file()` / `bd_manager_settings_file()` / `catalog_dev_settings_file()`).
+pub fn legacy_settings_file() -> PathBuf {
     data_dir().join("settings.json")
+}
+
+/// Candidate config dirs to search relative to CWD (dev: from repo root or src-tauri).
+fn cwd_config_candidates() -> [PathBuf; 4] {
+    [
+        PathBuf::from("config"),
+        PathBuf::from("../config"),
+        PathBuf::from("../../config"),
+        PathBuf::from("../../../config"),
+    ]
+}
+
+fn exe_adjacent_config_dir() -> Option<PathBuf> {
+    exe_dir().map(|dir| dir.join("config"))
+}
+
+/// Resolve `config/` directory: prefer exe-adjacent (release) → CWD candidates
+/// (dev). Falls back to creating one next to the resolved `data/` directory so
+/// settings always land in a stable, project-local location.
+fn resolve_config_dir() -> PathBuf {
+    if let Some(path) = exe_adjacent_config_dir() {
+        if path.is_dir() {
+            return path;
+        }
+    }
+
+    if let Some(path) = cwd_config_candidates()
+        .into_iter()
+        .find(|path| path.is_dir())
+    {
+        return path;
+    }
+
+    if let Some(data) = existing_data_dir() {
+        if let Some(parent) = data.parent() {
+            return parent.join("config");
+        }
+        return data.join("..").join("config");
+    }
+
+    if let Some(exe) = exe_adjacent_config_dir() {
+        return exe;
+    }
+
+    PathBuf::from("config")
+}
+
+/// Initialise (and create on disk if missing) the `config/` directory. Safe to
+/// call repeatedly; first successful call is cached.
+pub fn init_config_dir() -> Result<(), String> {
+    if CONFIG_DIR.get().is_some() {
+        return Ok(());
+    }
+    let dir = resolve_config_dir();
+    fs::create_dir_all(&dir).map_err(|error| {
+        format!(
+            "config directory {} could not be created: {error}",
+            dir.display()
+        )
+    })?;
+    let _ = CONFIG_DIR.set(dir);
+    Ok(())
+}
+
+pub fn config_dir() -> PathBuf {
+    if let Some(dir) = CONFIG_DIR.get() {
+        return dir.clone();
+    }
+    let dir = resolve_config_dir();
+    let _ = fs::create_dir_all(&dir);
+    let _ = CONFIG_DIR.set(dir.clone());
+    dir
+}
+
+/// Overlay app settings file (post-I030-08); migrated from `data/settings.json`.
+pub fn overlay_settings_file() -> PathBuf {
+    config_dir().join("overlay-settings.json")
+}
+
+/// BD Manager binary settings file (UI locale only for now).
+pub fn bd_manager_settings_file() -> PathBuf {
+    config_dir().join("bd-manager-settings.json")
+}
+
+/// Catalog Dev binary settings file (UI locale only for now).
+pub fn catalog_dev_settings_file() -> PathBuf {
+    config_dir().join("catalog-dev-settings.json")
 }
 
 pub fn profile_dir() -> PathBuf {

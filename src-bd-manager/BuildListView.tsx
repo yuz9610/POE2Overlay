@@ -1,7 +1,7 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { pickAndImportBuildJson } from "../src/api/tauri";
 import type { BuildListItem, BuildListSelection } from "./useBuildList";
-import { BUILD_STATE_LABELS } from "./buildStateLabels";
 import { appLog } from "../src/shared/appLog";
 
 interface BuildListViewProps {
@@ -84,6 +84,7 @@ export default function BuildListView({
   onSelect,
   onImported,
 }: BuildListViewProps) {
+  const { t } = useTranslation();
   const [importError, setImportError] = useState<string | null>(null);
   const [importSuccess, setImportSuccess] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -106,8 +107,8 @@ export default function BuildListView({
       });
       setImportSuccess(
         result.kind === "draft"
-          ? `已匯入 draft，儲存至 ${result.savedPath}`
-          : `已匯入 published build，儲存至 ${result.savedPath}`,
+          ? t("list.importSuccessDraft", { path: result.savedPath })
+          : t("list.importSuccessPublished", { path: result.savedPath }),
       );
       onReload();
       onImported?.({ fileName: result.fileName, kind: result.kind });
@@ -125,12 +126,12 @@ export default function BuildListView({
       <div className="bd-build-list-toolbar">
         <p className="bd-build-list-summary">
           {loading
-            ? "正在載入 build 列表…"
+            ? t("list.loading")
             : listError
-              ? "無法讀取 build 目錄"
+              ? t("list.listLoadFailed")
               : showEmpty
-                ? BUILD_STATE_LABELS.noBuildsInData
-                : `共 ${items.length} 個 build`}
+                ? t("state.noBuildsInData")
+                : t("list.summaryCount", { count: items.length })}
         </p>
         <div className="bd-build-list-actions">
           <button
@@ -139,7 +140,7 @@ export default function BuildListView({
             disabled={loading || importing}
             onClick={() => void handleImport()}
           >
-            {importing ? "匯入中…" : "Import"}
+            {importing ? t("list.importing") : t("list.importLabel")}
           </button>
           <button
             type="button"
@@ -147,7 +148,7 @@ export default function BuildListView({
             onClick={onReload}
             disabled={loading || importing}
           >
-            重新整理
+            {t("list.reload")}
           </button>
         </div>
       </div>
@@ -161,9 +162,9 @@ export default function BuildListView({
       {showEmpty && (
         <div className="bd-build-empty">
           <p>
-            <strong>{BUILD_STATE_LABELS.noBuildsInData}</strong>
+            <strong>{t("state.noBuildsInData")}</strong>
           </p>
-          <p>點 Import 匯入 AI 產出的 draft JSON，或將 published build 放入目錄後重新整理。</p>
+          <p>{t("list.emptyHint")}</p>
         </div>
       )}
 
@@ -172,14 +173,14 @@ export default function BuildListView({
           <table className="bd-build-list">
             <thead>
               <tr>
-                <th>類型</th>
-                <th>名稱</th>
-                <th>檔名</th>
-                <th>職業</th>
-                <th>標籤</th>
-                <th>來源</th>
-                <th>語言／版本</th>
-                <th>狀態</th>
+                <th>{t("list.columns.type")}</th>
+                <th>{t("list.columns.name")}</th>
+                <th>{t("list.columns.file")}</th>
+                <th>{t("list.columns.character")}</th>
+                <th>{t("list.columns.tags")}</th>
+                <th>{t("list.columns.source")}</th>
+                <th>{t("list.columns.meta")}</th>
+                <th>{t("list.columns.status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -212,7 +213,9 @@ export default function BuildListView({
                           : "bd-build-badge bd-build-badge--ok"
                       }
                     >
-                      {item.kind === "draft" ? "Draft" : "Published"}
+                      {item.kind === "draft"
+                        ? t("list.badge.draft")
+                        : t("list.badge.published")}
                     </span>
                   </td>
                   <td className="bd-build-cell-name">{displayName(item)}</td>
@@ -238,18 +241,20 @@ export default function BuildListView({
                   <td>
                     {item.status === "loading" && (
                       <span className="bd-build-badge bd-build-badge--loading">
-                        載入中…
+                        {t("list.badge.loading")}
                       </span>
                     )}
                     {item.status === "ok" && (
-                      <span className="bd-build-badge bd-build-badge--ok">正常</span>
+                      <span className="bd-build-badge bd-build-badge--ok">
+                        {t("list.badge.ok")}
+                      </span>
                     )}
                     {item.status === "error" && (
                       <span
                         className="bd-build-badge bd-build-badge--error"
                         title={item.errorMessage}
                       >
-                        {BUILD_STATE_LABELS.listItemLoadFailed}
+                        {t("state.listItemLoadFailed")}
                       </span>
                     )}
                   </td>

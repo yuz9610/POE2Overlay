@@ -8,6 +8,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { useTranslation } from "react-i18next";
 import { onOverlayWindowResized } from "../api/tauri";
 import { isCompactModeActive } from "../app/compactWindowMode";
 import { scheduleOverlayLayout } from "../app/overlayWindowLayout/schedule";
@@ -71,6 +72,7 @@ export function useCardStack({
   syncAreaCompletions,
   devPanelProps,
 }: UseCardStackOptions) {
+  const { t } = useTranslation();
   const [collapsedPanels, setCollapsedPanels] = useState<CardPanelKey[]>(() =>
     walkthroughMode ? [] : loadCollapsedPanels(),
   );
@@ -459,7 +461,7 @@ export function useCardStack({
         onMouseDown={(event) => startPanelResize(upperPanel, lowerPanel, event)}
         role="separator"
         aria-orientation="horizontal"
-        title="拖動調整上下卡片大小"
+        title={t("cards.panelResizerTitle")}
       />
     ) : null;
 

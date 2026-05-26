@@ -84,7 +84,7 @@ use item_mod_data::EquipmentRecommendation;
 use overlay_hotkey::{OverlayHotkeyManager, OverlayHotkeyStatus};
 use process_stats::{ProcessStats, SharedProcessMonitor};
 use profiles::{DismissedReminders, ProfilesState, ProfilesStore};
-use settings::{AppSettings, WindowState};
+use settings::{AppSettings, BdManagerSettings, CatalogDevSettings, WindowState};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -274,6 +274,48 @@ fn apply_locale_change(
 #[tauri::command]
 fn get_overlay_hotkey_status(state: State<AppState>) -> Result<OverlayHotkeyStatus, String> {
     Ok(state.overlay_hotkey.status())
+}
+
+#[tauri::command]
+fn load_bd_manager_settings() -> Result<BdManagerSettings, String> {
+    settings::load_bd_manager_settings().map_err(|e| {
+        log::error!(target: "bd-manager-rust-settings", "load failed: {e}");
+        e.to_string()
+    })
+}
+
+#[tauri::command]
+fn save_bd_manager_settings(settings: BdManagerSettings) -> Result<(), String> {
+    log::info!(
+        target: "bd-manager-rust-settings",
+        "save_bd_manager_settings invoked language={:?}",
+        settings.language
+    );
+    settings::save_bd_manager_settings(&settings).map_err(|e| {
+        log::error!(target: "bd-manager-rust-settings", "save failed: {e}");
+        e.to_string()
+    })
+}
+
+#[tauri::command]
+fn load_catalog_dev_settings() -> Result<CatalogDevSettings, String> {
+    settings::load_catalog_dev_settings().map_err(|e| {
+        log::error!(target: "catalog-dev-rust-settings", "load failed: {e}");
+        e.to_string()
+    })
+}
+
+#[tauri::command]
+fn save_catalog_dev_settings(settings: CatalogDevSettings) -> Result<(), String> {
+    log::info!(
+        target: "catalog-dev-rust-settings",
+        "save_catalog_dev_settings invoked language={:?}",
+        settings.language
+    );
+    settings::save_catalog_dev_settings(&settings).map_err(|e| {
+        log::error!(target: "catalog-dev-rust-settings", "save failed: {e}");
+        e.to_string()
+    })
 }
 
 #[tauri::command]
@@ -960,6 +1002,10 @@ pub fn run_overlay() {
         eprintln!("{message}");
         std::process::exit(1);
     }
+    if let Err(message) = paths::init_config_dir() {
+        eprintln!("{message}");
+        std::process::exit(1);
+    }
 
     let dev_mode = settings::load()
         .map(|settings| settings.dev_mode)
@@ -1137,6 +1183,10 @@ pub fn run_bd_manager() {
         eprintln!("{message}");
         std::process::exit(1);
     }
+    if let Err(message) = paths::init_config_dir() {
+        eprintln!("{message}");
+        std::process::exit(1);
+    }
 
     if let Err(error) = app_log::init_for(app_log::AppLogKind::BdManager, false) {
         eprintln!("failed to initialize logging: {error}");
@@ -1175,6 +1225,8 @@ pub fn run_bd_manager() {
             load_gem_data,
             load_modifier_families,
             load_gear_catalog,
+            load_bd_manager_settings,
+            save_bd_manager_settings,
         ])
         .setup(|app| {
             let state = app.state::<BdManagerState>();
@@ -1191,6 +1243,10 @@ pub fn run_bd_manager() {
 
 pub fn run_catalog_dev() {
     if let Err(message) = paths::init_data_dir() {
+        eprintln!("{message}");
+        std::process::exit(1);
+    }
+    if let Err(message) = paths::init_config_dir() {
         eprintln!("{message}");
         std::process::exit(1);
     }
@@ -1236,6 +1292,8 @@ pub fn run_catalog_dev() {
             catalog_import_runner::get_catalog_import_report,
             catalog_import_runner::start_catalog_import,
             catalog_import_runner::clear_poe2db_import,
+            load_catalog_dev_settings,
+            save_catalog_dev_settings,
         ])
         .setup(|_app| {
             log::info!(target: "catalog-dev-rust-app", "setup complete");

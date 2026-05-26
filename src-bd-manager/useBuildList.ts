@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   listBuildDrafts,
   listBuildFiles,
@@ -37,7 +38,10 @@ function isListedBuildFile(fileName: string): boolean {
   return !EXCLUDED_BUILD_FILES.has(fileName);
 }
 
-async function loadPublishedItem(fileName: string): Promise<BuildListItem> {
+async function loadPublishedItem(
+  fileName: string,
+  notFoundMessage: string,
+): Promise<BuildListItem> {
   try {
     const info = await loadBuildInfo(fileName);
     if (!info) {
@@ -45,7 +49,7 @@ async function loadPublishedItem(fileName: string): Promise<BuildListItem> {
         fileName,
         kind: "published",
         status: "error",
-        errorMessage: "找不到 build 內容",
+        errorMessage: notFoundMessage,
       };
     }
     return {
@@ -86,6 +90,7 @@ async function loadDraftItem(fileName: string): Promise<BuildListItem> {
 }
 
 export function useBuildList(): BuildListState {
+  const { t } = useTranslation();
   const [items, setItems] = useState<BuildListItem[]>([]);
   const [listError, setListError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -156,9 +161,14 @@ export function useBuildList(): BuildListState {
         ];
         setItems(pendingItems);
 
+        const notFoundMessage = t("state.notFoundBuildContent");
         const [draftItems, publishedItems] = await Promise.all([
           Promise.all(draftFiles.map((fileName) => loadDraftItem(fileName))),
-          Promise.all(publishedNames.map((fileName) => loadPublishedItem(fileName))),
+          Promise.all(
+            publishedNames.map((fileName) =>
+              loadPublishedItem(fileName, notFoundMessage),
+            ),
+          ),
         ]);
 
         if (!cancelled) {
@@ -189,7 +199,7 @@ export function useBuildList(): BuildListState {
     return () => {
       cancelled = true;
     };
-  }, [reloadToken]);
+  }, [reloadToken, t]);
 
   const isEmpty = !loading && !listError && items.length === 0;
 

@@ -1,14 +1,10 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { BuildDraft, BuildDraftStage } from "../src/types";
 import { TabBar } from "./components/TabBar";
 import { WEAPON_SET_OPTIONS, type WeaponSetChoice } from "./characterOptions";
 
-const DRAFT_LANGUAGE_OPTIONS = [
-  { value: "zh-CN", label: "中文（简体）" },
-  { value: "zh-TW", label: "中文（繁體）" },
-  { value: "en", label: "English" },
-  { value: "mixed", label: "混合（mixed）" },
-] as const;
+const DRAFT_LANGUAGE_OPTIONS = ["zh-CN", "zh-TW", "en", "mixed"] as const;
 
 interface BuildDraftMetadataFormProps {
   draft: BuildDraft;
@@ -19,14 +15,15 @@ export function BuildDraftMetadataForm({
   draft,
   onChange,
 }: BuildDraftMetadataFormProps) {
+  const { t } = useTranslation();
   const character = draft.character ?? { classes: [], ascendancies: [] };
 
   return (
     <section className="bd-detail-section">
-      <h2 className="bd-detail-section-title">基本資訊</h2>
+      <h2 className="bd-detail-section-title">{t("metadata.sectionTitle")}</h2>
       <div className="bd-detail-grid">
         <label className="bd-field">
-          <span>名稱</span>
+          <span>{t("metadata.name")}</span>
           <input
             type="text"
             value={draft.name}
@@ -36,26 +33,26 @@ export function BuildDraftMetadataForm({
           />
         </label>
         <label className="bd-field">
-          <span>ID（唯讀）</span>
+          <span>{t("metadata.idReadonly")}</span>
           <input type="text" value={draft.id} readOnly />
         </label>
         <label className="bd-field">
-          <span>攻略語言</span>
+          <span>{t("metadata.languageDraft")}</span>
           <select
             value={draft.language}
             onChange={(event) =>
               onChange({ ...draft, language: event.target.value })
             }
           >
-            {DRAFT_LANGUAGE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
+            {DRAFT_LANGUAGE_OPTIONS.map((value) => (
+              <option key={value} value={value}>
+                {t(`language.options.${value}`)}
               </option>
             ))}
           </select>
         </label>
         <label className="bd-field">
-          <span>遊戲版本</span>
+          <span>{t("metadata.gameVersion")}</span>
           <input
             type="text"
             value={draft.gameVersion}
@@ -65,7 +62,7 @@ export function BuildDraftMetadataForm({
           />
         </label>
         <label className="bd-field bd-field--wide">
-          <span>標籤（逗號分隔）</span>
+          <span>{t("metadata.tags")}</span>
           <input
             type="text"
             value={draft.tags.join("，")}
@@ -81,7 +78,7 @@ export function BuildDraftMetadataForm({
           />
         </label>
         <label className="bd-field bd-field--wide">
-          <span>概述</span>
+          <span>{t("metadata.overview")}</span>
           <textarea
             rows={2}
             value={draft.overview}
@@ -91,7 +88,7 @@ export function BuildDraftMetadataForm({
           />
         </label>
         <label className="bd-field">
-          <span>來源網站</span>
+          <span>{t("metadata.sourceSite")}</span>
           <input
             type="text"
             value={draft.source.site}
@@ -104,7 +101,7 @@ export function BuildDraftMetadataForm({
           />
         </label>
         <label className="bd-field">
-          <span>作者</span>
+          <span>{t("metadata.sourceAuthor")}</span>
           <input
             type="text"
             value={draft.source.author}
@@ -117,7 +114,7 @@ export function BuildDraftMetadataForm({
           />
         </label>
         <label className="bd-field bd-field--wide">
-          <span>來源 URL</span>
+          <span>{t("metadata.sourceUrl")}</span>
           <input
             type="text"
             value={draft.source.url}
@@ -130,7 +127,7 @@ export function BuildDraftMetadataForm({
           />
         </label>
         <label className="bd-field">
-          <span>職業（逗號分隔）</span>
+          <span>{t("metadata.classesCsv")}</span>
           <input
             type="text"
             value={character.classes.join("，")}
@@ -149,7 +146,7 @@ export function BuildDraftMetadataForm({
           />
         </label>
         <label className="bd-field">
-          <span>Draft 狀態</span>
+          <span>{t("metadata.draftStatus")}</span>
           <input
             type="text"
             value={draft.draft.status}
@@ -175,6 +172,7 @@ export function BuildDraftStagesSection({
   draft,
   onChange,
 }: BuildDraftStagesSectionProps) {
+  const { t } = useTranslation();
   const [activeStageId, setActiveStageId] = useState(draft.stages[0]?.id ?? "");
   const activeStage =
     draft.stages.find((stage) => stage.id === activeStageId) ?? draft.stages[0];
@@ -194,7 +192,7 @@ export function BuildDraftStagesSection({
 
   return (
     <section className="bd-detail-section">
-      <h2 className="bd-detail-section-title">等級階段</h2>
+      <h2 className="bd-detail-section-title">{t("stages.draftSection")}</h2>
       <TabBar
         tabs={draft.stages.map((stage) => ({
           id: stage.id,
@@ -205,7 +203,7 @@ export function BuildDraftStagesSection({
       />
       <div className="bd-detail-grid">
         <label className="bd-field">
-          <span>階段標籤</span>
+          <span>{t("stages.stageLabel")}</span>
           <input
             type="text"
             value={activeStage.label}
@@ -218,7 +216,7 @@ export function BuildDraftStagesSection({
           />
         </label>
         <label className="bd-field">
-          <span>等級下限</span>
+          <span>{t("stages.levelMin")}</span>
           <input
             type="number"
             min={1}
@@ -235,7 +233,7 @@ export function BuildDraftStagesSection({
           />
         </label>
         <label className="bd-field">
-          <span>等級上限</span>
+          <span>{t("stages.levelMax")}</span>
           <input
             type="number"
             min={1}
@@ -252,7 +250,7 @@ export function BuildDraftStagesSection({
           />
         </label>
         <label className="bd-field bd-field--wide">
-          <span>主技能升級優先（逗號分隔）</span>
+          <span>{t("stages.mainSkillsCsv")}</span>
           <input
             type="text"
             value={activeStage.mainSkills.join("，")}
@@ -270,7 +268,7 @@ export function BuildDraftStagesSection({
       </div>
       <div className="bd-draft-skill-links">
         <div className="bd-detail-section-title-row">
-          <h3>技能連結</h3>
+          <h3>{t("stages.skillLinks")}</h3>
           <button
             type="button"
             className="bd-btn-secondary"
@@ -281,7 +279,7 @@ export function BuildDraftStagesSection({
               }))
             }
           >
-            新增連結
+            {t("stages.addLink")}
           </button>
         </div>
         {activeStage.skillLinks.map((link, index) => (
@@ -290,7 +288,7 @@ export function BuildDraftStagesSection({
               type="text"
               className="bd-draft-skill-link-text"
               value={link.text}
-              placeholder="主技能 - 輔助 - …"
+              placeholder={t("stages.skillLinkPlaceholder")}
               onChange={(event) =>
                 updateStage(activeStage.id, (stage) => ({
                   ...stage,
@@ -323,7 +321,7 @@ export function BuildDraftStagesSection({
             >
               {WEAPON_SET_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(`characterOptions.weaponSet.${option.value}`, option.label)}
                 </option>
               ))}
             </select>
@@ -339,7 +337,7 @@ export function BuildDraftStagesSection({
                 }))
               }
             >
-              移除
+              {t("stages.removeLink")}
             </button>
           </div>
         ))}

@@ -1,9 +1,9 @@
+import { useTranslation } from "react-i18next";
 import {
   BuildExtraHintsSection,
   BuildMetadataForm,
   BuildStagesSection,
 } from "./BuildDetailForms";
-import { BUILD_STATE_LABELS } from "./buildStateLabels";
 import {
   useAreasCatalog,
   useGearCatalog,
@@ -22,6 +22,7 @@ export default function BuildDetailView({
   onBack,
   onSaved,
 }: BuildDetailViewProps) {
+  const { t } = useTranslation();
   const editor = useBuildEditor(fileName);
   const areasCatalog = useAreasCatalog();
   const gearCatalog = useGearCatalog();
@@ -47,23 +48,23 @@ export default function BuildDetailView({
     <section className="bd-detail-view">
       <div className="bd-detail-toolbar">
         <button type="button" className="bd-btn-secondary" onClick={onBack}>
-          ← 返回列表
+          {t("detail.backToList")}
         </button>
         <div className="bd-detail-toolbar-meta">
           <code>{fileName}</code>
           {editor.phase === "loading" && (
             <span className="bd-build-badge bd-build-badge--loading">
-              {BUILD_STATE_LABELS.detailLoading}
+              {t("state.detailLoading")}
             </span>
           )}
           {editor.phase === "saving" && (
             <span className="bd-build-badge bd-build-badge--loading">
-              {BUILD_STATE_LABELS.saveInProgress}
+              {t("state.saveInProgress")}
             </span>
           )}
           {editor.isDirty && editor.phase === "ready" && (
             <span className="bd-build-badge bd-build-badge--loading">
-              {BUILD_STATE_LABELS.unsavedChanges}
+              {t("state.unsavedChanges")}
             </span>
           )}
         </div>
@@ -78,15 +79,15 @@ export default function BuildDetailView({
           }
           onClick={() => void handleSave()}
         >
-          儲存
+          {t("detail.saveButton")}
         </button>
       </div>
 
       {editor.diskUpdated && (
         <div className="bd-disk-updated" role="status">
           <p>
-            <strong>{BUILD_STATE_LABELS.diskUpdated}</strong>
-            ：此檔案在磁碟上已有新版本。若重新載入，未儲存的編輯將會遺失。
+            <strong>{t("state.diskUpdated")}</strong>
+            {t("detail.diskUpdatedDetail")}
           </p>
           <div className="bd-disk-updated-actions">
             <button
@@ -94,14 +95,14 @@ export default function BuildDetailView({
               className="bd-btn-primary"
               onClick={() => void editor.reloadFromDisk()}
             >
-              重新載入
+              {t("detail.reload")}
             </button>
             <button
               type="button"
               className="bd-btn-secondary"
               onClick={editor.dismissDiskUpdated}
             >
-              保留編輯
+              {t("detail.keepEdits")}
             </button>
           </div>
         </div>
@@ -109,29 +110,27 @@ export default function BuildDetailView({
 
       {editor.phase === "loadFailed" && (
         <div className="bd-detail-load-failed">
-          <h2>{BUILD_STATE_LABELS.detailLoadFailed}</h2>
+          <h2>{t("state.detailLoadFailed")}</h2>
           <p className="bd-manager-error">
-            {editor.loadError ?? "無法讀取 build JSON。"}
+            {editor.loadError ?? t("detail.loadFailed")}
           </p>
           <p className="bd-detail-load-failed-hint">
-            請確認 <code>{fileName}</code> 是否為有效的 build JSON，或返回列表查看其他
-            build。
+            {t("detail.loadFailedHint", { file: fileName })}
           </p>
           <button type="button" className="bd-btn-secondary" onClick={onBack}>
-            ← 返回列表
+            {t("detail.backToList")}
           </button>
         </div>
       )}
 
       {editor.phase === "loading" && (
         <div className="bd-detail-loading" role="status">
-          <p>{BUILD_STATE_LABELS.detailLoading}</p>
+          <p>{t("state.detailLoading")}</p>
           {(areasCatalog.status === "loading" ||
             gearCatalog.status === "loading" ||
             gemCatalog.status === "loading") && (
             <p className="bd-detail-loading-hint">
-              首次啟動或 catalog.db 重建時，載入技能／裝備 catalog 可能需要約 30–60
-              秒，請稍候…
+              {t("detail.catalogLoadingHint")}
             </p>
           )}
         </div>
@@ -140,7 +139,10 @@ export default function BuildDetailView({
       {editor.saveError && (
         <div className="bd-save-failed">
           <p className="bd-manager-error">
-            {BUILD_STATE_LABELS.saveFailed}：{editor.saveError}
+            {t("detail.saveFailedDetail", {
+              label: t("state.saveFailed"),
+              error: editor.saveError,
+            })}
           </p>
           <button
             type="button"
@@ -148,20 +150,20 @@ export default function BuildDetailView({
             onClick={() => void handleSave()}
             disabled={editor.phase === "saving"}
           >
-            重試
+            {t("detail.retry")}
           </button>
         </div>
       )}
 
       {editor.saveSuccess && (
-        <p className="bd-save-success">{BUILD_STATE_LABELS.saveSuccess}</p>
+        <p className="bd-save-success">{t("state.saveSuccess")}</p>
       )}
 
       {(areasCatalog.status === "error" ||
         gearCatalog.status === "error" ||
         gemCatalog.status === "error") && (
         <p className="bd-catalog-warning">
-          部分 catalog 資料載入失敗，自動完成與校驗功能可能受限。
+          {t("detail.catalogPartialFailure")}
         </p>
       )}
 

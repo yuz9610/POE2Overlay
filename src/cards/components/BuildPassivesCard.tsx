@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { PassivePointsSummary } from "../../utils/buildDisplay";
 import { currentStage } from "../../utils/buildStage";
 import { BuildCardHeader, CollapsedBuildCard, type BuildCardProps } from "./BuildCardShared";
@@ -11,11 +12,12 @@ export function BuildPassivesCard({
   onToggleExpand,
   onCollapse,
 }: BuildCardProps) {
+  const { t } = useTranslation();
   const stage = currentStage(build, character?.level);
 
   const header = (
     <BuildCardHeader
-      label="Passives"
+      label={t("cards.passives.label")}
       center={stage?.label}
       headerMeta={<PassivePointsSummary points={stage?.passivePoints} />}
       expandOn={expandOn}
@@ -49,7 +51,9 @@ export function BuildPassivesCard({
           ))}
         </ul>
       ) : (
-        <p className="build-card__overview">No passive plan configured.</p>
+        <p className="build-card__overview">
+          {t("onboarding.legend.passivesNoPlanText")}
+        </p>
       )}
     </section>
   );

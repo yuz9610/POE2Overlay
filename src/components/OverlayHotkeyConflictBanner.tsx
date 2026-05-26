@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { formatShortcutDisplay } from "../utils/hotkeyFormat";
 import type { OverlayHotkeyStatus } from "../types";
 
@@ -12,6 +13,7 @@ export function OverlayHotkeyConflictBanner({
   onOpenSettings,
   onDismiss,
 }: Props) {
+  const { t } = useTranslation();
   const display = formatShortcutDisplay(status.shortcut);
 
   return (
@@ -21,23 +23,23 @@ export function OverlayHotkeyConflictBanner({
       aria-live="polite"
     >
       <div className="reminder-banner__content">
-        <span className="reminder-banner__label">熱鍵衝突</span>
+        <span className="reminder-banner__label">{t("hotkey.banner.label")}</span>
         <span className="reminder-banner__sep" aria-hidden="true">
           ·
         </span>
         <span className="reminder-banner__detail">
-          全局熱鍵 <strong>{display}</strong> 無法註冊，熱鍵已停用。請在設定中修改或重設。
+          {t("hotkey.banner.detail", { shortcut: display })}
         </span>
       </div>
       <button type="button" className="reminder-banner__action" onClick={onOpenSettings}>
-        設定
+        {t("hotkey.banner.openSettings")}
       </button>
       <button
         type="button"
         className="reminder-banner__dismiss"
         onClick={onDismiss}
-        title="關閉提醒"
-        aria-label="關閉提醒"
+        title={t("hotkey.banner.dismiss")}
+        aria-label={t("hotkey.banner.dismiss")}
       >
         ×
       </button>

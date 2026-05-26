@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 interface Props {
   expandOn?: boolean;
@@ -17,6 +18,10 @@ export function PanelChromeActions({
   collapseLabel = "×",
   children,
 }: Props) {
+  const { t } = useTranslation();
+  const expandTitle = expandOn
+    ? t("cards.panelChrome.expandActiveTitle")
+    : t("cards.panelChrome.expandTitle");
   return (
     <>
       {children}
@@ -29,16 +34,8 @@ export function PanelChromeActions({
               : "chrome-btn chrome-btn--subtle chrome-btn--expand-toggle"
           }
           onClick={onToggleExpand}
-          title={
-            expandOn
-              ? "已啟用：自動調整時優先展開"
-              : "自動調整時優先展開"
-          }
-          aria-label={
-            expandOn
-              ? "已啟用：自動調整時優先展開"
-              : "自動調整時優先展開"
-          }
+          title={expandTitle}
+          aria-label={expandTitle}
           aria-pressed={expandOn}
         >
           ⇵
