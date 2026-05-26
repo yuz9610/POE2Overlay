@@ -10,39 +10,13 @@
 
 | Area | Status |
 |------|--------|
-| Current Sprint | [Sprint 7](#current-sprint) |
-| Last completed sprint | [Sprint 6](#sprint-6) — [summary](./sprints/Sprint%206/SUMMARY.md) |
+| Current Sprint | — — 下一輪請走 Step 3 sprint planning，候選見 [Planning Pool](#planning-pool) |
+| Last completed sprint | [Sprint 7](#sprint-7) — [summary](./sprints/Sprint%207/SUMMARY.md) |
 | In-progress tasks | — |
 | Deferred / waiting | ad-hoc-005、I030-05、I030-08、I032-03 |
 | Active parent items | I027（Started）、I030（Started）、I032（Started） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
 | Task / summary format | [sprints/README.md](./sprints/README.md) |
-
-## Current Sprint
-
-#### Sprint 7
-
-Sprint 7 目標：完成 **I030 多語言 foundation**：定義全鏈路 locale 架構、catalog 多語資料 schema、build JSON catalog reference schema，使 Overlay、BD Manager、Catalog Dev 能以新 schema 讀取與顯示現有資料。Catalog Dev 新版資料構造流程命名為 **抓取 → 清理 → 生成候選 `catalog.db` → DB 對比 → 編輯 → 發布**；所有中間產物放在 `data/stage/`，生成不 replace runtime DB，發布才自動備份並 replace `data/catalog.db`。
-
-並行方式：I030-01 先定 locale 架構；I030-02 與 I030-07 依賴 I030-01，分別定 catalog 多語 schema 與 build JSON catalog reference schema；I030-04 依賴 I030-02 / I030-07，負責三 app 多語讀取與顯示。I027-04 承接已完成的 I029 pipeline foundation 與 I027-03 瀏覽能力，優化 Catalog Dev 資料流程。I029-01 → I029-04 已 Done。
-
-| ID | Item | Progress | Notes |
-|----|------|----------|-------|
-| I027-03 | Catalog Dev 全 domain 瀏覽（新 schema） | Done | **Conditional Accept 2026-05-24**（areas/zh-TW 端到端 Pass；其他 3 domain × 3 locale 後續觸發再驗）。Breaking；areasInfo + catalog.db。Task doc: [I027-03](./sprints/Sprint%207/I027-03-catalog-dev-full-domain-browse.md) |
-| I027-04 | Catalog Dev 資料流程優化 | Done | **Accept 2026-05-25**。六段式流程（抓取→清理→生成候選 DB→DB 對比→編輯→發布）端到端 Pass；candidate DB `data/stage/catalog.db`，發布才備份並 replace runtime DB。Task doc: [I027-04](./sprints/Sprint%207/I027-04-catalog-dev-pipeline-workflow.md) |
-| ad-hoc-012 | 強制導入 fallback + db-reimport resume + 清理清空按鈕 | Done | **Conditional Accept 2026-05-24**（CLI force fallback Pass；UI 端三路徑後續觸發再驗）。Task doc: [ad-hoc-012](./sprints/Sprint%207/ad-hoc-012-force-import-and-resume.md) |
-| I030-04 | 三 app 多語讀取與顯示 | Done | **Accept 2026-05-25**。三 app 串接 catalog 多語讀取 + Settings UI locale 下拉 + `save_settings` 偵測 + `apply_locale_change` chain（loader rebuild / `replace_with_build` / emit `locale-changed`），4 輪 runtime 切換 smoke 通過、無需重啟。BD Manager `load_gear_catalog` / `load_modifier_families` legacy JSON path 留給後續 task 切換 catalog.db。Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
-| I030-07 | Build JSON 多語 schema | Done | **Accept 2026-05-25**。Schema 1.0 breaking change：`gemRefs`、`baseRefs`、`areaRef`、`mainSkillRefs`；v2 標記 Legacy；draft-1 獨立類別不變；migration contract 交 I030-04 實作。Task doc: [I030-07](./sprints/Sprint%207/I030-07-build-json-locale-schema.md) |
-| ad-hoc-011 | catalog import 全語系 | Done | staging schemaVersion 3 + blocking 三語；`catalog_localized_text`。**2026-05-24**。Task doc: [ad-hoc-011](./sprints/Sprint%207/ad-hoc-011-import-all-locales.md) |
-| ad-hoc-010 | areas.json v2 schema（catalog id） | Done | AREAS_JSON v2 + `data/schemas/areasInfo.schema.json`、示例 `data/areasInfo_zh-TW.json`。**2026-05-24**。Task doc: [ad-hoc-010](./sprints/Sprint%207/ad-hoc-010-areas-json-v2-schema.md) |
-| I029-04 | 生成／發布 catalog.db | Done | **Accept 2026-05-24**。舊流程：Staging JSON → catalog.db；新版命名改為生成候選 DB + 發布。Task doc: [I029-04](./sprints/Sprint%207/I029-04-import-catalog-db.md) |
-| I029-03 | Catalog DB 對比報告 | Done | **Accept 2026-05-24**。新版對比範圍只比較 candidate `catalog.db` 與 runtime `data/catalog.db`；Catalog Dev Diff Tab。Task doc: [I029-03](./sprints/Sprint%207/I029-03-catalog-schema-diff-report.md) |
-| I029-01 | poe2db 抓取 orchestration | Done | **Accept 2026-05-24**。Task doc: [I029-01](./sprints/Sprint%207/I029-01-poe2db-fetch-orchestration.md) |
-| I029-02 | Catalog JSON 清理 | Done | **Accept 2026-05-22**。Tab 管線 UI、範圍／語系局部抓取與清理、摘要含語系數；新版流程中清理 report 不作 gate。Task doc: [I029-02](./sprints/Sprint%207/I029-02-catalog-json-clean-validate.md) |
-| I030-01 | 全鏈路 locale 架構 | Done | **Accept 2026-05-24**。Task doc: [I030-01](./sprints/Sprint%207/I030-01-locale-architecture.md) |
-| I030-02 | Catalog 多語 schema | Done | **Accept 2026-05-24**。Task doc: [I030-02](./sprints/Sprint%207/I030-02-multilingual-data-schema.md) |
-
-本 sprint 刻意不包含：I027-02（runtime Catalog Dev DB 編輯 polish；I027-04 只處理 candidate DB workflow 所需編輯入口）；I004（passives）；I032-03（發布 gate）；I011 大批量補資料；ad-hoc-005（Deferred）。
 
 ## Planning Pool
 
@@ -88,12 +62,12 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I027 | Catalog 開發維護 UI | 第三 exe **`poe2-catalog-dev`**：瀏覽／編輯 **`catalog.db`**；dev `--target` 可單啟 overlay／bd-manager／catalog-dev 或全部；release build 統一打包三個 exe。 | Started | P0 |
 | I030 | 全鏈路多語言 | UI、build、catalog、areas 多語言；執行期 locale 與 Client.txt 遊戲語言一致。 | Started | P1 |
 | I032 | AI build 入庫工作流 | 外部 AI + prompt 產 draft JSON → BD Manager 檢視／編輯 → 發布至 `data/build/`；草稿 `data/build/.drafts/`。 | Started | P1 |
-| I029 | poe2db Catalog 更新流水線 | 抓取 poe2db → 清理 → 生成候選 `catalog.db`（不 replace）→ DB 對比 → Catalog Dev 編輯 → 發布（備份後 replace `data/catalog.db`）；所有產物歸於 `data/stage/`。**承接原 I013 catalog 驗證 scope**。 | Done | P0 |
 | I004 | 天賦支持 | 在 build 中描述 leveling 天賦；第一版只做文字步驟、關鍵節點或等級段，不做完整互動天賦樹。 | Unscheduled | P1 |
 | I031 | Act／地圖通關計時 | 每張 map 累計停留；Act1 完成 = 首次進 Act2 map；重訪 town 累計時間。 | Unscheduled | P2 |
 | I011 | 區域資料 | Long-running item：逐步補全 areas catalog（DB），包含 ACT 後續、終局、Boss／關鍵戰機制一句提示、城鎮與野外 hint；每批資料需可獨立驗收。 | Unscheduled | P1 |
 | I012 | 更多 BD | Long-running item：在 `data/build/` 持續增加更多可選 build JSON；每份 build 單獨追蹤、驗證與驗收。 | Unscheduled | P1 |
 | I013 | 資料驗證 | 原全 `data/` 驗證；**catalog 範圍已併入 I029**；I013-01 維持 Deferred 不 reopen。 | Deferred | P0 |
+| I029 | poe2db Catalog 更新流水線 | 抓取 poe2db → 清理 → 生成候選 `catalog.db`（不 replace）→ DB 對比 → Catalog Dev 編輯 → 發布（備份後 replace `data/catalog.db`）；所有產物歸於 `data/stage/`。**承接原 I013 catalog 驗證 scope**。 | Done | P0 |
 | I002 | BD 管理 | 獨立 **PoE2 BD Manager**（第二 exe）：瀏覽、詳情、編輯 `data/build/*.json`；編輯時可查看區域 catalog 輔助填 `extraHints`；Overlay 對 build 只讀。 | Done | P0 |
 | I026 | 首次啟動引導 | 第一次啟動的分步引導：開遊戲寫入日誌、偵測或填 `Client.txt`、可選 BD、透明度與浮球說明等。 | Done | P1 |
 | I001 | Client.txt 連線健康狀態 | 首次啟動與日常使用時，用主畫面紅／黃／綠狀態點讓使用者一眼知道 `Client.txt` 是否正常；有問題時點擊進設定頁，只顯示未設定、路徑無效或需重啟／重新儲存等可行動原因，技術性的 watcher 狀態留給 log / Dev。 | Done | P0 |
@@ -113,22 +87,14 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I027-02 | I027 | Catalog Dev DB 編輯 | Unscheduled | Unscheduled | I027-03 | 在第三 exe 內寫入 `catalog.db`；不寫 JSON staging |
 | I030-01 | I030 | 全鏈路 locale 架構 | Sprint 7 | Done | 無 | 定義 locale source、fallback、Client.txt 多語 alias identity、資料讀寫責任與 Overlay / BD Manager / Catalog Dev 契約。**Accept 2026-05-24**。Task doc: [I030-01](./sprints/Sprint%207/I030-01-locale-architecture.md) |
 | I030-02 | I030 | Catalog 多語 schema | Sprint 7 | Done | I030-01 | 定義 areas / sections / maps / towns / rewards / hints / Client.txt aliases，以及 skills / bases / modifiers 等 catalog domain 多語 schema。**Accept 2026-05-24**。Task doc: [I030-02](./sprints/Sprint%207/I030-02-multilingual-data-schema.md) |
-| I029-01 | I029 | poe2db 抓取 orchestration | Sprint 7 | Done | 無 | PS1 orchestration；新版產物歸到 `data/stage/fetch/`；Catalog Dev 資料管線（选域 / Resume / discover 进度）。**Accept 2026-05-24**。Task doc: [I029-01](./sprints/Sprint%207/I029-01-poe2db-fetch-orchestration.md) |
-| I029-02 | I029 | Catalog JSON 清理 | Sprint 7 | Done | I029-01 | 清理 staging → cleaned records + validation summary；Pipeline Tab UI、範圍／語系局部 process、摘要含語系數；新版流程清理不作 gate。**Accept 2026-05-22**。Task doc: [I029-02](./sprints/Sprint%207/I029-02-catalog-json-clean-validate.md) |
 | I030-04 | I030 | 三 app 多語讀取與顯示 | Sprint 7 | Done | I030-02 | **Accept 2026-05-25**。Catalog locale 讀取與顯示（Overlay / BD Manager / Catalog Dev）+ Settings UI locale 下拉 + locale 切換 reload；不含 Build JSON 1.0 runtime / migration（→ I030-09）。Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
-| ad-hoc-011 | — | catalog import 全語系 | Sprint 7 | Done | I029-04 | 舊 import 全語系；新版納入「生成候選 DB / 發布」語意，保留 schemaVersion 3 與 `catalog_localized_text`。**2026-05-24**。Task doc: [ad-hoc-011](./sprints/Sprint%207/ad-hoc-011-import-all-locales.md) |
-| ad-hoc-012 | — | 強制導入 fallback + db-reimport resume + 清理清空按鈕 | Sprint 7 | Done | ad-hoc-011, I029-04 | force 模式以 `sourceLocale → zh-TW → 任一` fallback 補缺 locale；`awaiting-db-reimport` 階段；orphan running auto-resume；清理 tab 清空按鈕；`catalog_json_reimport` CLI 加 `--staging-dir/--catalog-db`。**Conditional Accept 2026-05-24**。Task doc: [ad-hoc-012](./sprints/Sprint%207/ad-hoc-012-force-import-and-resume.md) |
-| ad-hoc-010 | — | areas.json v2 schema（catalog id） | Sprint 7 | Done | I030-02 | `schemaVersion: 2` + poe2db catalog id；`areasInfo_{locale}.json` + `data/schemas/areasInfo.schema.json`。**2026-05-24**。Task doc: [ad-hoc-010](./sprints/Sprint%207/ad-hoc-010-areas-json-v2-schema.md) |
-| I030-07 | I030 | Build JSON 多語 schema | Sprint 7 | Done | I030-01 | Schema 1.0（`gemRefs`、`baseRefs`、`areaRef`、`mainSkillRefs`）；v2 Legacy；draft-1 獨立類別；migration contract 交 I030-04 實作。Task doc: [I030-07](./sprints/Sprint%207/I030-07-build-json-locale-schema.md) |
-| I029-04 | I029 | 生成／發布 catalog.db | Sprint 7 | Done | I029-03 | **Accept 2026-05-24**。舊流程：Staging JSON → catalog.db；新版命名改為生成候選 DB + 發布，發布前自動備份。Task doc: [I029-04](./sprints/Sprint%207/I029-04-import-catalog-db.md) |
-| I029-03 | I029 | Catalog DB 對比報告 | Sprint 7 | Done | I029-02 | **Accept 2026-05-24**。新版對比範圍只比較 candidate `catalog.db` 與 runtime `data/catalog.db`；Catalog Dev Diff Tab。Task doc: [I029-03](./sprints/Sprint%207/I029-03-catalog-schema-diff-report.md) |
+| I030-07 | I030 | Build JSON 多語 schema | Sprint 7 | Done | I030-01 | Schema 1.0（`gemRefs`、`baseRefs`、`areaRef`、`mainSkillRefs`）；v2 Legacy；draft-1 獨立類別；migration contract 交 I030-09 實作。**Accept 2026-05-25**。Task doc: [I030-07](./sprints/Sprint%207/I030-07-build-json-locale-schema.md) |
 | I030-05 | I030 | Build 顯示多語 | Deferred | Deferred | I030-04, I030-09 | Sprint 7 不建立 task doc；catalog 顯示由 I030-04 處理、Build JSON 1.0 runtime 由 I030-09 處理，後續如需 polish 再 review。 |
 | I030-08 | I030 | UI chrome i18n | Unscheduled | Unscheduled | I030-01 | 為 app 固定 UI 文案建立 i18n framework / resource 結構；不承載 catalog/build domain data，本地化資料仍由 shared locale resolver 處理。 |
-| I030-09 | I030 | Build JSON 1.0 runtime + migration | Unscheduled | Unscheduled | I030-07 | 從 I030-07 schema contract 實作：Rust `BuildInfo` / TS Build 型別支援 `gemRefs` / `baseRefs` / `areaRef` / `mainSkillRefs`；`extraHints[].areaRef` 解析；v2 → 1.0 migration（讀檔時 lazy migrate 或 BD Manager 顯式按鈕，二擇一定於 task doc）。Task doc: [I030-09](./sprints/Sprint%207/I030-09-build-json-1-0-runtime.md) |
-| I032-03 | I032 | 發布 gate（draft → published） | Sprint 5 | Deferred | I032-02, I030 | draft→v3 發布；Sprint 5 不交付。Task doc: [I032-03](./sprints/Sprint%205/I032-03-publish-gate.md) |
+| I030-09 | I030 | Build JSON 1.0 runtime + migration | Unscheduled | Unscheduled | I030-07 | 從 I030-07 schema contract 實作：Rust `BuildInfo` / TS Build 型別支援 `gemRefs` / `baseRefs` / `areaRef` / `mainSkillRefs`；`extraHints[].areaRef` 解析；v2 → 1.0 migration（讀檔時 lazy migrate 或 BD Manager 顯式按鏈，二擇一定於 task doc）。Task doc: [I030-09](./sprints/Sprint%207/I030-09-build-json-1-0-runtime.md) |
 | I032-01 | I032 | AI build prompt pack | Sprint 5 | Done | 無 | draft-1 + 三語 prompt + `check:build-draft-schema`。**Accept 2026-05-23**。Task doc: [I032-01](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
 | I032-02 | I032 | Draft 檢視與編輯（`.drafts/`） | Sprint 5 | Done | I032-01 | BD Manager **Import** + Draft 列表／編輯。**Accept 2026-05-23**。Task doc: [I032-02](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
-| ad-hoc-009 | — | Overlay dev 区域卡 hint／rewards 内联编辑 | Sprint 6 | Done | 無 | devMode 区域卡 header 编辑 toggle（session）；map 改 hint/rewards；town 改上一张 map 的 townHint + town 标签 rewards；无 config 时在 `areas.json` 创建 entry；自动保存。**Accept 2026-05-23**。Task doc: [ad-hoc-009](./sprints/Sprint%206/ad-hoc-009-overlay-dev-area-edit.md) |
+| I032-03 | I032 | 發布 gate（draft → published） | Sprint 5 | Deferred | I032-02, I030 | draft→v3 發布；Sprint 5 不交付。Task doc: [I032-03](./sprints/Sprint%205/I032-03-publish-gate.md) |
 | I004-01 | I004 | `passives[]` v1 schema 決策 | Unscheduled | Unscheduled | 無 | 定義第一版語意並同步 `BUILD_JSON.md`，必要時同步 `CREATE_BUILD.md` |
 | I004-02 | I004 | Passives 型別與 build parsing | Unscheduled | Unscheduled | I004-01 | 更新 Rust / TS 型別與讀取路徑，保持與 build JSON schema 對齊 |
 | I004-03 | I004 | Passives 卡片渲染 | Unscheduled | Unscheduled | I004-02 | 在現有 Passives 卡顯示文字步驟、關鍵節點或等級段 |
@@ -137,11 +103,6 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I031-01 | I031 | 計時語意與儲存 schema | Unscheduled | Unscheduled | 無 | Task doc：BRAINSTORM I031 定案；Act 完成／map 累計／profile session |
 | I031-02 | I031 | 計時後端（watcher + 持久化） | Unscheduled | Unscheduled | I031-01 | `Client.txt` 換區 + areas section |
 | I031-03 | I031 | 計時 UI | Unscheduled | Unscheduled | I031-02 | 設定頁或專區顯示 Act／map 累計 |
-| ad-hoc-005 | — | 遊戲前台無法 Alt 互動／拖拽 | Sprint 5 | Deferred | 無 | **Deferred 2026-05-22** — 開發机無法復現；待 feedback 分類 F6／換鍵／Alt 失敗模式後再 Step 4。Task doc: [ad-hoc-005](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) |
-| ad-hoc-008 | — | Overlay Client.txt 原生文件選擇 | Sprint 5 | Done | 無 | 設定 **瀏覽…**（`rfd`）。**Accept 2026-05-23**。Task doc: [ad-hoc-008](./sprints/Sprint%205/ad-hoc-008-client-txt-file-picker.md) |
-| ad-hoc-004 | — | Overlay UI 分辨率／DPI 顯示不全 | Sprint 5 | Done | 無 | 統一 `overlayWindowLayout/`（DPI logical↔physical、work area 25%×90% max）；智能 resize 門控；手動 resize 關閉智能；卡片預設折疊持久化。Task doc: [ad-hoc-004](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
-| ad-hoc-006 | — | 浮球展開 overlay 位置反直覺 | Sprint 5 | Done | 無 | 最小化浮球 ─ 锚点 + work area clamp；compact 真缩球 + nudge；layout trace log。**Accept 2026-05-22**。Task doc: [ad-hoc-006](./sprints/Sprint%205/ad-hoc-006-floating-ball-restore-placement.md) |
-| ad-hoc-007 | — | 全项目 logging 模组与验收追溯 | Sprint 5 | Done | 無 | 三段式 target；`trace_app_log`；`src/shared/appLog.ts`；BD Manager 独立 log；workflow 手動验收 + agent 读 log。**Accept 2026-05-22**。Task doc: [ad-hoc-007](./sprints/Sprint%205/ad-hoc-007-project-logging-module.md) |
 | I011-01 | I011 | 區域資料補全範圍切分 | Unscheduled | Unscheduled | 無 | 決定按 Act、終局或資料類型分批；catalog 驗收看 I029-02 |
 | I011-02 | I011 | ACT 後續區域補全 | Unscheduled | Unscheduled | I011-01 | 補 `areas.json` ACT 後續區域、城鎮與野外 hint |
 | I011-03a | I011 | ACT Boss／關鍵戰機制提示 | Unscheduled | Unscheduled | I011-02 | 為 ACT 重要 Boss 或關鍵戰加入一句提示，不另開新模組 |
@@ -151,12 +112,19 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I012-02 | I012 | 新增單份 build JSON | Unscheduled | Unscheduled | I012-01 | 模板列；需通過 `check:build-schema`；可搭配 I032-03 發布 |
 | I012-03 | I012 | Build 生成流程回饋 | Unscheduled | Unscheduled | I012-02 | 將新增 build 過程中發現的 schema / prompt 問題回寫 `BUILD_JSON.md` 或 `CREATE_BUILD.md` |
 | I013-01 | I013 | 資料驗證腳本與命令整合 | Sprint 4 | Deferred | 無 | Task doc: [I013-01](./sprints/Sprint%204/I013-01-data-validation-script.md)。Deferred 2026-05-22；**catalog scope 併入 I029**；build 用 `check:build-schema` |
+| I029-01 | I029 | poe2db 抓取 orchestration | Sprint 7 | Done | 無 | PS1 orchestration；新版產物歸到 `data/stage/fetch/`；Catalog Dev 資料管線（選域 / Resume / discover 進度）。**Accept 2026-05-24**。Task doc: [I029-01](./sprints/Sprint%207/I029-01-poe2db-fetch-orchestration.md) |
+| I029-02 | I029 | Catalog JSON 清理 | Sprint 7 | Done | I029-01 | 清理 staging → cleaned records + validation summary；Pipeline Tab UI、範圍／語系局部 process、摘要含語系數；新版流程清理不作 gate。**Accept 2026-05-22**。Task doc: [I029-02](./sprints/Sprint%207/I029-02-catalog-json-clean-validate.md) |
+| I029-03 | I029 | Catalog DB 對比報告 | Sprint 7 | Done | I029-02 | **Accept 2026-05-24**。新版對比範圍只比較 candidate `catalog.db` 與 runtime `data/catalog.db`；Catalog Dev Diff Tab。Task doc: [I029-03](./sprints/Sprint%207/I029-03-catalog-schema-diff-report.md) |
+| I029-04 | I029 | 生成／發布 catalog.db | Sprint 7 | Done | I029-03 | **Accept 2026-05-24**。舊流程：Staging JSON → catalog.db；新版命名改為生成候選 DB + 發布，發布前自動備份。Task doc: [I029-04](./sprints/Sprint%207/I029-04-import-catalog-db.md) |
+| ad-hoc-010 | — (I029 pipeline) | areas.json v2 schema（catalog id） | Sprint 7 | Done | I030-02 | `schemaVersion: 2` + poe2db catalog id；`areasInfo_{locale}.json` + `data/schemas/areasInfo.schema.json`。**2026-05-24**（併入 `c753e76`）。Task doc: [ad-hoc-010](./sprints/Sprint%207/ad-hoc-010-areas-json-v2-schema.md) |
+| ad-hoc-011 | — (I029 pipeline) | catalog import 全語系 | Sprint 7 | Done | I029-04 | 舊 import 全語系；新版納入「生成候選 DB / 發布」語意，保留 schemaVersion 3 與 `catalog_localized_text`。**2026-05-24**（併入 `c753e76`）。Task doc: [ad-hoc-011](./sprints/Sprint%207/ad-hoc-011-import-all-locales.md) |
+| ad-hoc-012 | — (I029 pipeline) | 強制導入 fallback + db-reimport resume + 清理清空按鏈 | Sprint 7 | Done | ad-hoc-011, I029-04 | force 模式以 `sourceLocale → zh-TW → 任一` fallback 補缺 locale；`awaiting-db-reimport` 階段；orphan running auto-resume；清理 tab 清空按鏈；`catalog_json_reimport` CLI 加 `--staging-dir/--catalog-db`。**Conditional Accept 2026-05-24**（併入 `c753e76`）。Task doc: [ad-hoc-012](./sprints/Sprint%207/ad-hoc-012-force-import-and-resume.md) |
 | I002-01 | I002 | BD 管理資訊架構 | Sprint 1 | Done | 無 | Task doc: [I002-01 BD management IA](./sprints/Sprint%201/I002-01-bd-management-ia.md) |
 | I002-02 | I002 | BD Manager 雙 binary 與 dev 同啟 | Sprint 2 | Done | I002-01 | Task doc: [I002-02 BD Manager dual binary and dev startup](./sprints/Sprint%202/I002-02-bd-manager-dual-binary-dev.md)。第二 exe（如 `poe2-bd-manager`）、一般視窗配置、Vite 入口；`npm run tauri -- dev` 同時啟動 overlay + manager |
 | I002-03 | I002 | BD 列表界面 | Sprint 3 | Done | I002-02 | Task doc: [I002-03 BD list view](./sprints/Sprint%203/I002-03-bd-list-view.md)。瀏覽所有 build 縮略；不含 active build 選擇 |
 | I002-04 | I002 | BD 詳情與就地編輯 | Sprint 4 | Done | I002-03 | Task doc: [I002-04 BD detail and structured edit](./sprints/Sprint%204/I002-04-bd-detail-edit.md)。結構化表單；catalog 聯動；`save_build_info` IPC |
 | I002-05 | I002 | BD 載入與儲存錯誤狀態 | Sprint 4 | Done | I002-04 | Task doc: [I002-05 BD load and save error states](./sprints/Sprint%204/I002-05-bd-error-states.md)。I002-01 build 狀態 taxonomy |
-| I026-01 | I026 | 首次啟動引導 | Sprint 3 | Done | I001-03, I008-02 | Task doc: [I026-01 Onboarding wizard](./sprints/Sprint%203/I026-01-onboarding-wizard.md)。首次 walkthrough、13 步旁注、設定重播、× 退出／─ 浮球；Step 6 移除 Dev 每次 walkthrough 殘留。 |
+| I026-01 | I026 | 首次啟動引導 | Sprint 3 | Done | I001-03, I008-02 | Task doc: [I026-01 Onboarding wizard](./sprints/Sprint%203/I026-01-onboarding-wizard.md)。首次 walkthrough、13 步旁註、設定重播、× 退出／─ 浮球；Step 6 移除 Dev 每次 walkthrough 殘留。 |
 | I001-01 | I001 | Watcher 狀態與錯誤 taxonomy | Sprint 1 | Done | 無 | Task doc: [I001-01 Watcher status taxonomy](./sprints/Sprint%201/I001-01-watcher-status-taxonomy.md) |
 | I001-02 | I001 | 設定頁監聽狀態顯示 | Sprint 1 | Done | I001-01 | Task doc: [I001-02 Settings watcher status](./sprints/Sprint%201/I001-02-settings-watcher-status.md)。已完成第一版；依最新產品方向重新評估後，不 rollback，但後續需簡化 UI 與文案。 |
 | I001-03 | I001 | Client.txt 健康狀態指示器與診斷簡化 | Sprint 2 | Done | I001-01, I001-02 | Task doc: [I001-03 Client.txt health indicator](./sprints/Sprint%202/I001-03-client-txt-health-indicator.md)。單一後續 task：Overlay header 左上角紅／黃／綠 indicator；紅色點擊開啟設定頁診斷；設定頁正常狀態極簡、有問題時只顯示可行動原因；最近事件降噪；同步 `USER_GUIDE.md` 與必要的 `ARCHITECTURE.md`。 |
@@ -167,12 +135,42 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | ad-hoc-001 | — | 裝備卡槽展開狀態持久化 | Sprint 3 | Done | 無 | Task doc: [ad-hoc-001](./sprints/Sprint%203/ad-hoc-001-gear-slot-visibility-persist.md)。localStorage 按 profile 名分桶。 |
 | ad-hoc-002 | — | 裝備詞條 `/` 邊界換行 | Sprint 3 | Done | 無 | Task doc: [ad-hoc-002](./sprints/Sprint%203/ad-hoc-002-gear-affix-line-wrap.md)。詞綴只在 `/` 分隔處換行。 |
 | ad-hoc-003 | — | 浮球換區提示含區域獎勵 | Sprint 3 | Done | 無 | Task doc: [ad-hoc-003](./sprints/Sprint%203/ad-hoc-003-compact-toast-rewards.md)。浮球 toast 含 rewards，對齊 overlay 區域卡。 |
+| ad-hoc-004 | — | Overlay UI 分辨率／DPI 顯示不全 | Sprint 5 | Done | 無 | 統一 `overlayWindowLayout/`（DPI logical↔physical、work area 25%×90% max）；智能 resize 門控；手動 resize 關閉智能；卡片預設折疊持久化。Task doc: [ad-hoc-004](./sprints/Sprint%205/ad-hoc-004-overlay-dpi-layout.md) |
+| ad-hoc-005 | — | 遊戲前台無法 Alt 互動／拖拽 | Sprint 5 | Deferred | 無 | **Deferred 2026-05-22** — 開發机無法復現；待 feedback 分類 F6／換鍵／Alt 失敗模式後再 Step 4。Task doc: [ad-hoc-005](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md) |
+| ad-hoc-006 | — | 浮球展開 overlay 位置反直覺 | Sprint 5 | Done | 無 | 最小化浮球 ─ 錨点 + work area clamp；compact 真縮球 + nudge；layout trace log。**Accept 2026-05-22**。Task doc: [ad-hoc-006](./sprints/Sprint%205/ad-hoc-006-floating-ball-restore-placement.md) |
+| ad-hoc-007 | — | 全項目 logging 模組與驗收追溯 | Sprint 5 | Done | 無 | 三段式 target；`trace_app_log`；`src/shared/appLog.ts`；BD Manager 獨立 log；workflow 手動驗收 + agent 讀 log。**Accept 2026-05-22**。Task doc: [ad-hoc-007](./sprints/Sprint%205/ad-hoc-007-project-logging-module.md) |
+| ad-hoc-008 | — | Overlay Client.txt 原生文件選擇 | Sprint 5 | Done | 無 | 設定 **瀏覽…**（`rfd`）。**Accept 2026-05-23**。Task doc: [ad-hoc-008](./sprints/Sprint%205/ad-hoc-008-client-txt-file-picker.md) |
+| ad-hoc-009 | — | Overlay dev 區域卡 hint／rewards 內聯編輯 | Sprint 6 | Done | 無 | devMode 區域卡 header 編輯 toggle（session）；map 改 hint/rewards；town 改上一張 map 的 townHint + town 標簽 rewards；無 config 時在 `areas.json` 創建 entry；自動儲存。**Accept 2026-05-23**。Task doc: [ad-hoc-009](./sprints/Sprint%206/ad-hoc-009-overlay-dev-area-edit.md) |
 
 ## Sprint History
 
 本區只保留已收尾 sprint。**不使用 `Next Sprint`**；Step 3 sprint planning 確認後，新 plan 直接寫入上方 [Current Sprint](#current-sprint)。
 
 從 [Task List](#task-list) 挑選可並行、可完成的一組 task 排入 sprint；sprint 區塊與 summary 模板見 [sprints/README.md](./sprints/README.md)。若排新 sprint 時 Current 仍有未完成 task，須先 Step 6 收尾、延後移出，或明確寫入「刻意不包含」與後續狀態，不可靜默覆蓋。
+
+#### Sprint 7
+
+Sprint 7 目標：完成 **I030 多語言 foundation**：定義全鏈路 locale 架構、catalog 多語資料 schema、build JSON catalog reference schema，使 Overlay、BD Manager、Catalog Dev 能以新 schema 讀取與顯示現有資料。Catalog Dev 新版資料構造流程命名為 **抓取 → 清理 → 生成候選 catalog.db → DB 對比 → 編輯 → 發布**；所有中間產物放在 data/stage/，生成不 replace runtime DB，發布才自動備份並 replace data/catalog.db。
+
+| ID | Item | Progress | Notes |
+|----|------|----------|-------|
+| I030-01 | 全鏈路 locale 架構 | Done | **Accept 2026-05-24**。[Task doc](./sprints/Sprint%207/I030-01-locale-architecture.md) |
+| I030-02 | Catalog 多語 schema | Done | **Accept 2026-05-24**。[Task doc](./sprints/Sprint%207/I030-02-multilingual-data-schema.md) |
+| I030-04 | 三 app 多語讀取與顯示 | Done | **Accept 2026-05-25**。[Task doc](./sprints/Sprint%207/I030-04-app-locale-display.md) |
+| I030-07 | Build JSON 多語 schema | Done | **Accept 2026-05-25**。[Task doc](./sprints/Sprint%207/I030-07-build-json-locale-schema.md) |
+| I027-03 | Catalog Dev 全 domain 瀏覽（新 schema） | Done | **Conditional Accept 2026-05-24**。[Task doc](./sprints/Sprint%207/I027-03-catalog-dev-full-domain-browse.md) |
+| I027-04 | Catalog Dev 資料流程優化 | Done | **Accept 2026-05-25**。[Task doc](./sprints/Sprint%207/I027-04-catalog-dev-pipeline-workflow.md) |
+| I029-01 | poe2db 抓取 orchestration | Done | **Accept 2026-05-24**。[Task doc](./sprints/Sprint%207/I029-01-poe2db-fetch-orchestration.md) |
+| I029-02 | Catalog JSON 清理 | Done | **Accept 2026-05-22**。[Task doc](./sprints/Sprint%207/I029-02-catalog-json-clean-validate.md) |
+| I029-03 | Catalog DB 對比報告 | Done | **Accept 2026-05-24**。[Task doc](./sprints/Sprint%207/I029-03-catalog-schema-diff-report.md) |
+| I029-04 | 生成／發布 catalog.db | Done | **Accept 2026-05-24**。[Task doc](./sprints/Sprint%207/I029-04-import-catalog-db.md) |
+| ad-hoc-010 | areas.json v2 schema（catalog id） | Done | 2026-05-24。[Task doc](./sprints/Sprint%207/ad-hoc-010-areas-json-v2-schema.md) |
+| ad-hoc-011 | catalog import 全語系 | Done | 2026-05-24。[Task doc](./sprints/Sprint%207/ad-hoc-011-import-all-locales.md) |
+| ad-hoc-012 | 強制導入 fallback + db-reimport resume + 清理清空按鏈 | Done | **Conditional Accept 2026-05-24**。[Task doc](./sprints/Sprint%207/ad-hoc-012-force-import-and-resume.md) |
+
+本 sprint 刻意不包含：I027-02（runtime Catalog Dev DB 編輯 polish）；I004（passives）；I032-03（發布 gate）；I011 大批量補資料；ad-hoc-005（Deferred）。Build JSON 1.0 runtime + migration 在 sprint 進行中 split 為 I030-09。
+
+驗收報告：[Sprint 7 SUMMARY.md](./sprints/Sprint%207/SUMMARY.md)
 
 #### Sprint 6
 
