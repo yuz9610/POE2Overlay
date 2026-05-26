@@ -33,6 +33,13 @@ function weaponSetDisplay(
   return null;
 }
 
+function fallbackAffixLabel(
+  modFamily: string,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
+  return t(`gear.affixLabel.${modFamily}`, modFamily);
+}
+
 export function GearPlanCard({
   plan,
   slotOptions,
@@ -67,7 +74,7 @@ export function GearPlanCard({
       const label = affixCatalog.find(
         (option) => option.modFamily === affix.modFamily,
       )?.label;
-      return label ?? affix.modFamily;
+      return label ?? fallbackAffixLabel(affix.modFamily, t);
     })
     .join("，");
 

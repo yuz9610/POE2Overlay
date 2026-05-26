@@ -18,18 +18,15 @@
 ## 檔案與執行期管線
 
 ```text
-data/areas.json ─► read_areas_catalog() ─► catalog.db areas 表 ─► area_hints.rs ─► 區域卡 / 收集卡
-                         ▲
-                         │
-              JSON 較新時 re-import（見 CATALOG_SQLITE.md）
+data/areasInfo_zh-TW.json ─► Catalog Dev 生成候選 catalog.db ─► 發布 data/catalog.db ─► area_hints.rs ─► 區域卡 / 收集卡
 ```
 
-- **Git 維護的來源**：`data/areas.json`（唯一 areas catalog JSON）。
-- **執行期讀取**：經 SQLite `read_areas_catalog()`；勿假設 overlay 直接 parse JSON（dev 編輯工具除外）。
+- **Git 維護的來源**：`data/areasInfo_zh-TW.json` 是 areas 結構基準；其他語系使用 `data/areasInfo_{locale}.json`。
+- **執行期讀取**：Overlay 經 SQLite `read_areas_catalog()` 讀 `data/catalog.db`；勿假設 overlay 直接 parse JSON（dev 編輯工具只寫 JSON sidecar，不重建 runtime DB）。
 - **區域名**：`town.name`、每個 `maps[].name` 須與 `Client.txt` `[SCENE] Set Source [區域名]` **UTF-8 位元組一致**（[ENCODING.md](./ENCODING.md)）。與 poe2db catalog 對齊時，以 Catalog Dev 資料管理 pipeline 產生的 stable area id 與 zh-TW displayName 為準；舊批量 normalize 腳本已移除。
 - **忽略區域**：日誌中的 `(null)`、`(unknown)` 不觸發提示。
 
-**Runtime 現行**：**areas catalog v1**（下方「v1 頂層結構」）；**無** `schemaVersion` 頂層欄位。I030-04 migration 前，Overlay / `catalog.db` 仍讀 v1。
+**Runtime 現行**：`data/catalog.db` schema 1.0 areas tables；`areasInfo_zh-TW.json` 是生成／發布 DB 的結構基準，不是 Overlay runtime 直接讀取來源。
 
 **目標格式**：**areas info v2**（`schemaVersion: 2`）— 以 **poe2db catalog id** 為 stable identity；**每語系一檔** `data/areasInfo_{locale}.json`（現有 [`data/areasInfo_zh-TW.json`](../data/areasInfo_zh-TW.json)）；hint / reward 為 **plain string**（語系由檔名表示，無 `sourceLocale` envelope）。機器 schema 見 [`data/schemas/areasInfo.schema.json`](../data/schemas/areasInfo.schema.json)。概念契約見 [CATALOG_LOCALE_SCHEMA.md § Areas info](./CATALOG_LOCALE_SCHEMA.md#areas-info-per-locale)。**ad-hoc-010** 定案 id 欄位；**I030-04** 負責 loader。
 
@@ -261,9 +258,9 @@ JSON **不含** `taskId`、`completed`；執行期由收集系統注入 `complet
 
 ---
 
-## 維護與 dev 寫入約定（v1）
+## 維護與 dev 寫入約定（areas info v2）
 
-以下供 **手動編輯** 與 **Overlay dev 區域卡編輯**（[ad-hoc-009](./sprints/Sprint%206/ad-hoc-009-overlay-dev-area-edit.md)）共用。
+以下供 **手動編輯** 與 **Overlay dev 區域卡編輯**（[ad-hoc-009](./sprints/Sprint%206/ad-hoc-009-overlay-dev-area-edit.md)、[ad-hoc-013](./sprints/Sprint%208/ad-hoc-013-component-feature-validation.md)）共用。Overlay dev edit 只在繁中 authoring path 寫 `data/areasInfo_zh-TW.json`；不重建、不發布 `data/catalog.db`，所以保存後不要求立即反映到 runtime 區域卡。
 
 ### 編輯目標對照
 
@@ -274,7 +271,7 @@ JSON **不含** `taskId`、`completed`；執行期由收集系統注入 `complet
 
 **Town 模式示例**（town = `皆伐營地`，上一張 map = `泥沼陋居`）：
 
-| 使用者在區域卡編輯 | 寫入 `areas.json` |
+| 使用者在區域卡編輯 | 寫入 `areasInfo_zh-TW.json` |
 |------------------|-------------------|
 | hint 改為「對話倫利…」 | `maps["泥沼陋居"].townHint` = 該字串 |
 | 新增 reward：label `NPC`、text `reward1` | `maps["泥沼陋居"].rewards` 新增 `{ "label": "皆伐營地-NPC", "text": "reward1", "priority": "…" }` |

@@ -86,37 +86,49 @@ pub struct GearAffixOption {
     pub generation_type: String,
 }
 
-const AFFIX_LABELS: &[(&str, &str)] = &[
-    ("PhysicalDamage", "物理點傷"),
-    ("ElementalDamage", "元素點傷"),
-    ("LocalPhysicalDamagePercent", "物理傷害提高"),
-    ("GemLevelProjectile", "投射物技能等級"),
-    ("LocalIncreasedAttackSpeed", "攻擊速度"),
-    ("IncreasedAttackSpeed", "攻擊速度"),
-    ("MovementVelocity", "移動速度"),
-    ("DamageWithWeaponTypeSkill", "弓技能傷害提高"),
-    ("LocalAddedLightningDamage", "閃電點傷"),
-    ("LocalAddedColdDamage", "冰冷點傷"),
-    ("LocalAddedFireDamage", "火焰點傷"),
-    ("IncreasedLife", "最大生命"),
-    ("FireResistance", "火焰抗性"),
-    ("ColdResistance", "冰冷抗性"),
-    ("LightningResistance", "閃電抗性"),
-    ("ChaosResistance", "混沌抗性"),
-    ("IncreasedEvasion", "閃避值"),
-    ("IncreasedArmour", "護甲值"),
-    ("IncreasedEnergyShield", "能量護盾"),
-];
+fn slots_for_group_category(group: &str, category: &str, category_slug: &str) -> Vec<&'static str> {
+    const TWO_HAND_WEAPON_CATEGORIES: &[&str] = &[
+        "Bows",
+        "Crossbows",
+        "Quarterstaves",
+        "Staves",
+        "Two_Hand_Axes",
+        "Two_Hand_Maces",
+        "Two_Hand_Swords",
+    ];
+    const ONE_HAND_WEAPON_CATEGORIES: &[&str] = &[
+        "Claws",
+        "Daggers",
+        "Flails",
+        "One_Hand_Axes",
+        "One_Hand_Maces",
+        "One_Hand_Swords",
+        "Sceptres",
+        "Spears",
+        "Wands",
+    ];
+    const OFFHAND_CATEGORIES: &[&str] = &["Bucklers", "Foci", "Shields"];
 
-fn affix_label_for(mod_family: &str) -> String {
-    AFFIX_LABELS
-        .iter()
-        .find(|(family, _)| *family == mod_family)
-        .map(|(_, label)| (*label).to_string())
-        .unwrap_or_else(|| mod_family.to_string())
-}
+    if TWO_HAND_WEAPON_CATEGORIES.contains(&category_slug) {
+        return vec!["weapon"];
+    }
+    if ONE_HAND_WEAPON_CATEGORIES.contains(&category_slug) {
+        return vec!["weapon", "offhand"];
+    }
+    if OFFHAND_CATEGORIES.contains(&category_slug) {
+        return vec!["offhand"];
+    }
 
-fn slots_for_group_category(group: &str, category: &str) -> Vec<&'static str> {
+    match category_slug {
+        "Quivers" => return vec!["quiver"],
+        "Boots" => return vec!["boots"],
+        "Gloves" => return vec!["gloves"],
+        "Rings" => return vec!["ring"],
+        "Amulets" => return vec!["amulet"],
+        "Belts" => return vec!["belt"],
+        _ => {}
+    }
+
     match group {
         "雙手武器" => vec!["weapon"],
         "單手武器" => vec!["weapon", "offhand"],
@@ -141,10 +153,14 @@ fn slot_options_from_bases(bases: &[Value]) -> Vec<GearSlotOption> {
             .get("category")
             .and_then(Value::as_str)
             .unwrap_or_default();
+        let category_slug = entry
+            .get("category_slug")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         if category.is_empty() {
             continue;
         }
-        for slot in slots_for_group_category(group, category) {
+        for slot in slots_for_group_category(group, category, category_slug) {
             let key = format!("{slot}\0{group}\0{category}");
             if seen.insert(key) {
                 options.push(GearSlotOption {
@@ -157,13 +173,14 @@ fn slot_options_from_bases(bases: &[Value]) -> Vec<GearSlotOption> {
         }
     }
 
-    for (slot, label) in [("ring", "戒指"), ("amulet", "項鍊")] {
-        options.push(GearSlotOption {
-            slot: slot.to_string(),
-            label: label.to_string(),
-            group: "飾品".to_string(),
-            category: label.to_string(),
-        });
+    let has_accessory_data = options
+        .iter()
+        .any(|option| matches!(option.slot.as_str(), "ring" | "amulet" | "belt"));
+    if !has_accessory_data {
+        log::warn!(
+            target: "shared-rust-catalog",
+            "item_bases catalog has no accessory categories; ring/amulet/belt base picker will be empty"
+        );
     }
 
     options.sort_by(|left, right| {
@@ -240,7 +257,7 @@ fn affix_options_by_category(modifiers: &[Value]) -> HashMap<String, Vec<GearAff
             .or_default()
             .entry(key)
             .or_insert_with(|| GearAffixOption {
-                label: affix_label_for(mod_family),
+                label: modifier_label_from_entry(entry, mod_family),
                 mod_family: mod_family.to_string(),
                 generation_type,
             });

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import type { BuildGearAffix, BuildGearPlan } from "../src/types";
-import type { GearAffixOption, GearSlotOption } from "../src/types";
+import type { BuildGearPlan } from "../src/types";
+import type { GearSlotOption } from "../src/types";
 import {
   GEAR_SLOT_OPTIONS,
   WEAPON_SET_OPTIONS,
@@ -47,6 +47,13 @@ function isWeaponLikeSlot(slot: string): boolean {
   return slot === "weapon" || slot === "offhand";
 }
 
+function fallbackAffixLabel(
+  modFamily: string,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
+  return t(`gear.affixLabel.${modFamily}`, modFamily);
+}
+
 export function GearPlanEditForm({
   plan,
   slotOptions,
@@ -57,6 +64,19 @@ export function GearPlanEditForm({
   const labelOptions = slotLabelOptions(slotOptions, plan.slot);
   const { label, category } = derivedGearMeta(catalog, plan);
   const affixOptions = affixOptionsForCategory(catalog.categoryByName, category);
+  const affixOptionsWithSelected = [
+    ...affixOptions,
+    ...plan.affixes
+      .filter(
+        (affix) =>
+          !affixOptions.some((option) => option.modFamily === affix.modFamily),
+      )
+      .map((affix) => ({
+        modFamily: affix.modFamily,
+        generationType: affix.generationType,
+        label: fallbackAffixLabel(affix.modFamily, t),
+      })),
+  ];
   const baseOptions = baseEntriesForCategory(catalog.categoryByName, category);
 
   const applySlot = (slot: string) => {
@@ -97,19 +117,6 @@ export function GearPlanEditForm({
       baseRefs: plan.baseRefs.filter((slug) => allowedSlugs.has(slug)),
       affixes: [],
     });
-  };
-
-  const setAffixesFromLabels = (labels: string[]) => {
-    const affixes: BuildGearAffix[] = labels
-      .map((entryLabel) =>
-        affixOptions.find((entry) => entry.label === entryLabel),
-      )
-      .filter((entry): entry is GearAffixOption => !!entry)
-      .map((option) => ({
-        modFamily: option.modFamily,
-        generationType: option.generationType,
-      }));
-    onChange({ ...plan, affixes });
   };
 
   return (
@@ -185,19 +192,25 @@ export function GearPlanEditForm({
         <EditableMultiSelectField
           label={t("gear.fieldAffixLabel")}
           selected={plan.affixes.map((affix) => affix.modFamily)}
-          options={affixOptions.map((option) => ({
+          options={affixOptionsWithSelected.map((option) => ({
             value: option.modFamily,
             label: option.label,
           }))}
           onChange={(values) => {
-            const labels = values
-              .map(
-                (value) =>
-                  affixOptions.find((option) => option.modFamily === value)
-                    ?.label,
-              )
-              .filter((value): value is string => !!value);
-            setAffixesFromLabels(labels);
+            const affixes = values.map((value) => {
+              const option = affixOptionsWithSelected.find(
+                (entry) => entry.modFamily === value,
+              );
+              const existing = plan.affixes.find(
+                (entry) => entry.modFamily === value,
+              );
+              return {
+                modFamily: value,
+                generationType:
+                  option?.generationType ?? existing?.generationType ?? "prefix",
+              };
+            });
+            onChange({ ...plan, affixes });
           }}
           placeholder={t("gear.fieldAffixPlaceholder")}
           emptyLabel={t("gear.fieldAffixEmpty")}

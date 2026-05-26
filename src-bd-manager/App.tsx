@@ -50,8 +50,8 @@ export default function App() {
       }
       setLanguage(next);
       try {
-        await setI18nLanguage(i18n, "bd-manager", next);
         await saveBdManagerSettings({ language: next });
+        await setI18nLanguage(i18n, "bd-manager", next);
       } catch (error) {
         appLog.warn("bd-manager-ui-i18n", "save.failed", {
           error: error instanceof Error ? error.message : String(error),

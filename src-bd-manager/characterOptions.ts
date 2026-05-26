@@ -38,6 +38,7 @@ export const GEAR_SLOT_OPTIONS = [
   { value: "gloves", label: "手套（gloves）" },
   { value: "ring", label: "戒指（ring）" },
   { value: "amulet", label: "項鍊（amulet）" },
+  { value: "belt", label: "腰帶（belt）" },
 ] as const;
 
 export type WeaponSetChoice = "none" | "set1" | "set2";

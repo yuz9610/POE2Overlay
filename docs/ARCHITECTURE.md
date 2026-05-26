@@ -287,7 +287,7 @@ flowchart LR
 | `load_flask_reminders` / `load_gem_reminders` / `load_gem_data` | 靜態提醒與寶石資料 |
 | `get_equipment_recommendation` | 裝備底材／詞綴建議 |
 | `reload_area_hints` | 依 build 檔重載 area hints |
-| `save_area_catalog_dev_edit` | Legacy inline `areas.json` edit 已停用；schema 1.0 資料改在 Catalog Dev 資料管理中編輯候選 DB 後發布 |
+| `save_area_catalog_dev_edit` | Overlay dev mode + `zh-TW` authoring helper：區域卡可寫回 `data/areasInfo_zh-TW.json`（map hint/rewards；town 寫上一張 map 的 `townHint` / town rewards），**不重建或發布 `data/catalog.db`**；runtime 區域卡仍只讀 catalog.db，因此保存後不要求立即反映到當前 DB |
 | `start_watcher` / `stop_watcher` | Client.txt 監聽（`path`, `devMode`） |
 | `start_build_watcher` / `stop_build_watcher` / `set_active_build_watch` | build 目錄監聽 |
 | `list_collection_tasks` / `set_collection_task_completed` | 收集任務（Must） |

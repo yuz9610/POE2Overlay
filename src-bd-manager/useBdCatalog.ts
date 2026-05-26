@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { logInvokeFailure } from "../src/api/invokeTimeout";
 import {
   loadAreasCatalogSummary,
@@ -10,7 +11,11 @@ import type {
   GearCatalogSummary,
   ModifierFamilyEntry,
 } from "../src/types";
-import { loadGemIndex, type GemIndex } from "../src/utils/gemIndex";
+import {
+  clearGemIndexCache,
+  loadGemIndex,
+  type GemIndex,
+} from "../src/utils/gemIndex";
 import { appLog } from "../src/shared/appLog";
 
 export type CatalogLoadState<T> =
@@ -31,6 +36,7 @@ export interface AreasCatalogIndex {
 }
 
 export function useAreasCatalog() {
+  const { i18n } = useTranslation();
   const [state, setState] = useState<CatalogLoadState<AreasCatalogIndex>>({
     status: "loading",
   });
@@ -68,12 +74,13 @@ export function useAreasCatalog() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [i18n.language]);
 
   return state;
 }
 
 export function useModifierFamilies() {
+  const { i18n } = useTranslation();
   const [state, setState] = useState<
     CatalogLoadState<ModifierFamilyEntry[]>
   >({ status: "loading" });
@@ -97,18 +104,20 @@ export function useModifierFamilies() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [i18n.language]);
 
   return state;
 }
 
 export function useGemCatalog() {
+  const { i18n } = useTranslation();
   const [state, setState] = useState<CatalogLoadState<GemIndex>>({
     status: "loading",
   });
 
   useEffect(() => {
     let cancelled = false;
+    clearGemIndexCache();
     void loadGemIndex()
       .then((index) => {
         if (!cancelled) {
@@ -130,12 +139,13 @@ export function useGemCatalog() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [i18n.language]);
 
   return state;
 }
 
 export function useGearCatalog() {
+  const { i18n } = useTranslation();
   const [state, setState] = useState<CatalogLoadState<GearCatalogSummary>>({
     status: "loading",
   });
@@ -163,7 +173,7 @@ export function useGearCatalog() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [i18n.language]);
 
   return state;
 }

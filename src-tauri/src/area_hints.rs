@@ -5,9 +5,7 @@ use std::time::SystemTime;
 
 use crate::build_data::BuildExtraHint;
 use crate::paths;
-use crate::storage::{
-    areas_catalog_modified, read_areas_catalog, AreaBook, AreaMapReward,
-};
+use crate::storage::{areas_catalog_modified, read_areas_catalog, AreaBook, AreaMapReward};
 use crate::sync_util::{rw_read, rw_write};
 use serde::Deserialize;
 use serde::Serialize;

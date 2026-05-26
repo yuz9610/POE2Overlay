@@ -149,6 +149,7 @@ export default {
       gloves: "Gloves",
       ring: "Ring",
       amulet: "Amulet",
+      belt: "Belt",
     },
     weaponSet: {
       none: "None (defaults to Set 1)",
@@ -233,6 +234,13 @@ export default {
     fieldAffixEmptyMessageWithCategory: "No catalog affixes for this category",
     labelOptionFallback: "(No catalog options)",
     fallbackLabel: "Weapon",
+    affixLabel: {
+      PhysicalDamage: "Added physical damage",
+      ElementalDamage: "Added elemental damage",
+      LocalIncreasedAttackSpeed: "Attack speed",
+      LocalPhysicalDamagePercent: "Increased physical damage",
+      GemLevelProjectile: "Projectile skill level",
+    },
   },
   passives: {
     moduleTitle: "Passives",

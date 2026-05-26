@@ -278,10 +278,17 @@ fn get_overlay_hotkey_status(state: State<AppState>) -> Result<OverlayHotkeyStat
 
 #[tauri::command]
 fn load_bd_manager_settings() -> Result<BdManagerSettings, String> {
-    settings::load_bd_manager_settings().map_err(|e| {
+    let settings = settings::load_bd_manager_settings().map_err(|e| {
         log::error!(target: "bd-manager-rust-settings", "load failed: {e}");
         e.to_string()
-    })
+    })?;
+    let locale = settings.language.as_deref().unwrap_or("zh-TW");
+    storage::set_areas_loader_locale(locale);
+    log::debug!(
+        target: "bd-manager-rust-settings",
+        "load_bd_manager_settings applied catalog locale={locale}"
+    );
+    Ok(settings)
 }
 
 #[tauri::command]
@@ -291,6 +298,8 @@ fn save_bd_manager_settings(settings: BdManagerSettings) -> Result<(), String> {
         "save_bd_manager_settings invoked language={:?}",
         settings.language
     );
+    let locale = settings.language.as_deref().unwrap_or("zh-TW");
+    storage::set_areas_loader_locale(locale);
     settings::save_bd_manager_settings(&settings).map_err(|e| {
         log::error!(target: "bd-manager-rust-settings", "save failed: {e}");
         e.to_string()
@@ -1196,6 +1205,15 @@ pub fn run_bd_manager() {
         log::warn!(
             target: "bd-rust-app",
             "ensure_build_drafts_dir failed: {error}"
+        );
+    }
+
+    if let Ok(settings) = settings::load_bd_manager_settings() {
+        let locale = settings.language.as_deref().unwrap_or("zh-TW");
+        storage::set_areas_loader_locale(locale);
+        log::info!(
+            target: "bd-rust-app",
+            "startup catalog locale={locale}"
         );
     }
 

@@ -145,6 +145,7 @@ export default {
       gloves: "手套（gloves）",
       ring: "戒指（ring）",
       amulet: "項鍊（amulet）",
+      belt: "腰帶（belt）",
     },
     weaponSet: {
       none: "無（預設 Set1）",
@@ -228,6 +229,13 @@ export default {
     fieldAffixEmptyMessageWithCategory: "此分類尚無 catalog 詞綴",
     labelOptionFallback: "（無 catalog 選項）",
     fallbackLabel: "武器",
+    affixLabel: {
+      PhysicalDamage: "物理點傷",
+      ElementalDamage: "元素點傷",
+      LocalIncreasedAttackSpeed: "攻擊速度",
+      LocalPhysicalDamagePercent: "物理傷害提高",
+      GemLevelProjectile: "投射物技能等級",
+    },
   },
   passives: {
     moduleTitle: "天賦",
