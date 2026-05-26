@@ -61,6 +61,7 @@ $env:POE2OVERLAY_LOG='debug'   # 需要更细 log 时
 | [AGENTS.md](../AGENTS.md) | Codex、其他支援 `AGENTS.md` 的工具 | 自動載入的 agent 精簡入口 |
 | [CLAUDE.md](../CLAUDE.md) | Claude / Claude Code | 自動載入的 agent 精簡入口（co-author: `ClaudeAgent`） |
 | [.cursor/rules/](../.cursor/rules/) | Cursor | Cursor 自動注入規則 |
+| [.kiro/steering/](../.kiro/steering/) | Kiro | Kiro 自動注入規則（steering；co-author: `KiroAgent`） |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | 人類開發者、AI agent | 技術單一真相來源：架構、IPC、資料流、常見修改入口 |
 | [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) | 人類維護者、AI agent | idea、task、sprint、commit 與驗收流程 |
 | [AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md) | 人類維護者、AI 使用者 | 六步 workflow 的 prompt 模板 |
@@ -78,13 +79,24 @@ $env:POE2OVERLAY_LOG='debug'   # 需要更细 log 时
 | `docs-sync.mdc` | 新功能、行為變更、介面變更時的文檔同步 checklist |
 | `encoding.mdc` | UTF-8 無 BOM、LF、PowerShell 7+、中文 JSON 編碼規則 |
 
+### Kiro steering
+
+`.kiro/steering/` 目前有四份 `inclusion: always` 規則（與 Cursor rules 對應）：
+
+| 檔案 | 內容 |
+|------|------|
+| `workflow.md` | **Workflow 強制 gate**：proposal 後才寫回；Step 4 兩階段；Step 4 不 commit |
+| `architecture.md` | 專案架構摘要、常見路徑、IPC 與狀態慣例 |
+| `docs-sync.md` | 新功能、行為變更、介面變更時的文檔同步 checklist |
+| `encoding.md` | UTF-8 無 BOM、LF、PowerShell 7+、中文 JSON 編碼規則 |
+
 ---
 
 ## 維護原則
 
 本專案採用「**workflow 規則以 PROJECT_WORKFLOW 為單一真相；入口只放 ≤5 條硬規則與連結**」。
 
-1. **Workflow gate、狀態轉移、commit** — 先改 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)，再同步 [AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md) 開頭、[AGENTS.md](../AGENTS.md)、[CLAUDE.md](../CLAUDE.md)、[workflow.mdc](../.cursor/rules/workflow.mdc)、本檔「人類速查」。
+1. **Workflow gate、狀態轉移、commit** — 先改 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)，再同步 [AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md) 開頭、[AGENTS.md](../AGENTS.md)、[CLAUDE.md](../CLAUDE.md)、[workflow.mdc](../.cursor/rules/workflow.mdc)、[.kiro/steering/workflow.md](../.kiro/steering/workflow.md)、本檔「人類速查」。
 2. **架構、IPC、編碼** — 以 [ARCHITECTURE.md](./ARCHITECTURE.md) / [ENCODING.md](./ENCODING.md) 為準；`AGENTS.md` 與 `.mdc` 只摘要。
 3. 勿在 `AGENTS.md` 或 `.mdc` 單獨新增與 PROJECT_WORKFLOW 矛盾的長篇規則。
 4. Sprint 收尾 handoff 只引用 [SPRINTS.md](./SPRINTS.md) Task List 中存在的 task ID；見 [sprints/README.md § Handoff](./sprints/README.md#handoff與-task-list)。
@@ -97,9 +109,9 @@ $env:POE2OVERLAY_LOG='debug'   # 需要更细 log 时
 
 本專案的六步流程見 [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md)，可複製 prompt 見 [AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md)。
 
-### 在 Codex / Cursor 中
+### 在 Codex / Cursor / Kiro 中
 
-Codex 會讀取 `AGENTS.md`，Cursor 會讀取 `.cursor/rules/`。這些入口已指向 `PROJECT_WORKFLOW.md` 與 `AI_AGENT_PROMPTS.md`，所以你通常可以直接使用短命令，不必手動複製整段 prompt。
+Codex 會讀取 `AGENTS.md`，Cursor 會讀取 `.cursor/rules/`，Kiro 會讀取 `.kiro/steering/`。這些入口已指向 `PROJECT_WORKFLOW.md` 與 `AI_AGENT_PROMPTS.md`，所以你通常可以直接使用短命令，不必手動複製整段 prompt。
 
 推薦短命令：
 
@@ -116,7 +128,7 @@ Codex 會讀取 `AGENTS.md`，Cursor 會讀取 `.cursor/rules/`。這些入口�
 
 1. `docs/PROJECT_WORKFLOW.md`（§ Agent 強制規則）
 2. `docs/AI_AGENT_PROMPTS.md`
-3. `.cursor/rules/workflow.mdc`（Cursor）
+3. `.cursor/rules/workflow.mdc`（Cursor）/ `.kiro/steering/workflow.md`（Kiro）
 4. 該 step 要求的輸入文件
 
 跳過確認與 session 恢復模板見上方 **[人類速查](#人類速查workflow-短命令)**。
@@ -165,7 +177,7 @@ Sprint summary：
 
 判斷方式：
 
-- 在 Codex / Cursor 這類 repo-aware 工具中：通常可用短命令。
+- 在 Codex / Cursor / Kiro 這類 repo-aware 工具中：通常可用短命令。
 - 在普通網頁聊天、外部 LLM、或沒有掛載 repo 文件的工具中：請手動貼 prompt。
 - 如果 agent 回覆時沒有提到 `PROJECT_WORKFLOW.md` 或 `AI_AGENT_PROMPTS.md`，你可以要求它「先讀 workflow 和 prompt 模板後重來」。
 
@@ -182,6 +194,7 @@ Sprint summary：
 | Codex / 通用 agent 啟動時必須知道的短規則 | `AGENTS.md` |
 | Claude / Claude Code 啟動時必須知道的短規則 | `CLAUDE.md` |
 | Cursor 專用提示或 Cursor 自動規則 | `.cursor/rules/*.mdc` |
+| Kiro 自動注入規則 | `.kiro/steering/*.md` |
 | 新增人類閱讀的 docs 文件 | 新增 `docs/*.md`，並更新 `docs/README.md` 索引 |
 | 新增 AI prompt、資料生成流程 | 對應流程文件，例如 `CREATE_BUILD.md`；必要時在 `AGENTS.md` 或 Cursor rules 加摘要 |
 
@@ -245,8 +258,8 @@ npm.cmd run check:encoding
 
 ## 避免的做法
 
-- 不要只改 `AGENTS.md`，卻讓 `CLAUDE.md` 或 Cursor rules 保留舊規則。
-- 不要只改 `.cursor/rules/`，卻讓 Codex / Claude 看不到同樣重要的硬規則。
+- 不要只改 `AGENTS.md`，卻讓 `CLAUDE.md`、Cursor rules 或 Kiro steering 保留舊規則。
+- 不要只改 `.cursor/rules/`，卻讓 Codex / Claude / Kiro 看不到同樣重要的硬規則。
 - 不要把長篇架構說明複製到多個 agent 入口；請放在 docs，再用摘要連結。
 - 不要新增 docs 後忘記更新 `docs/README.md`。
 - 不要讓 IPC、資料 schema、使用者操作說明只存在於 agent 規則裡。

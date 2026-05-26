@@ -26,6 +26,7 @@
 | Idea 狀態 | **[BRAINSTORM.md](./BRAINSTORM.md)** | 只保存想法與 review 理由，不做 sprint 排期 |
 | Sprint 狀態 | **[SPRINTS.md](./SPRINTS.md)** | 只保存 item/task/sprint 狀態，不重寫 workflow 規則 |
 | Task / sprint 歷史 | **[sprints/](./sprints/)** | 保存每個 task 的需求、決策、驗收與 summary，不作為最新架構 SOT |
+| Kiro spec 工作流產生的文件 | **[sprints/](./sprints/)** 同位置（`docs/sprints/Sprint X/Ixxx-yy-task-name.md`） | Spec 工作流（requirements → design → tasks）對應 Step 4 execute + Step 5 accept；spec 文件遵循 [sprints/README.md § Task doc 章節](./sprints/README.md#task-doc-章節) 格式，與一般 task doc 放在同一目錄 |
 | 可複製到下一個專案的 SOP | **[AI_ASSISTED_PROJECT_SOP.md](./AI_ASSISTED_PROJECT_SOP.md)** | 參考材料；本 repo 的實際規則仍以 PROJECT_WORKFLOW / ARCHITECTURE 為準 |
 
 ### 重複控制原則
@@ -133,7 +134,7 @@
 | [AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md) | 維護者、AI 使用者 | 六步 workflow 的 AI agent prompt 模板 |
 | [BRAINSTORM.md](./BRAINSTORM.md) | 維護者 | 初步 idea、review 結果、above/below the line 理由 |
 | [SPRINTS.md](./SPRINTS.md) | 維護者 | Above the line items、sprint planning、progress |
-| [sprints/](./sprints/) | 維護者、開發者 | Task template、各 sprint task 的詳細需求、設計、決策、summary 與成果 |
+| [sprints/](./sprints/) | 維護者、開發者 | Task template、各 sprint task 的詳細需求、設計、決策、summary 與成果；Kiro spec 工作流產生的文件亦放於此 |
 | [USER_GUIDE.md](./USER_GUIDE.md) | 玩家 | 界面、快捷鍵、卡片含義 |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | **開發者** | 技術棧、架構、IPC、工作流 |
 | [AREAS_JSON.md](./AREAS_JSON.md) | 開發者、資料維護 | **`areas.json` schema、顯示語意、dev 寫入約定** |
@@ -149,6 +150,7 @@
 | [../README.md](../README.md) | 所有人 | 安裝、執行、打包、areas 示例 |
 | [../AGENTS.md](../AGENTS.md) | Codex 等 AI 工具 | Agent 精簡入口（人類可略讀） |
 | [../CLAUDE.md](../CLAUDE.md) | Claude / Claude Code | Claude 專用 agent 精簡入口（co-author: `ClaudeAgent`） |
+| [../.kiro/steering/](../.kiro/steering/) | Kiro | Kiro 自動注入規則（steering；co-author: `KiroAgent`） |
 
 ---
 
@@ -158,6 +160,7 @@
 
 - **人類**：從本頁或 README 的「文檔導航」進入，按角色選章節
 - **Cursor**：`.cursor/rules/architecture.mdc` 自動注入摘要
+- **Kiro**：`.kiro/steering/architecture.md` 自動注入摘要
 - **Codex**：根目錄 `AGENTS.md` 自動載入後指向 ARCHITECTURE
 - **Claude / Claude Code**：根目錄 `CLAUDE.md` 自動載入後指向 ARCHITECTURE
 

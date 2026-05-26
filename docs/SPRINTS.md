@@ -6,6 +6,17 @@
 > 本文件追蹤已通過 brainstorm review 的 **Above the line** items，並規劃它們是否進入 sprint。  
 > 初步 idea、review 理由與 rejected / below the line 決策見 [BRAINSTORM.md](./BRAINSTORM.md)。
 
+## 格式速查
+
+| 需要 | 參考 |
+|------|------|
+| Sprint 區塊格式（目標、並行方式、進度表、刻意不包含） | [sprints/README.md § Sprint 區塊格式](./sprints/README.md#sprint-區塊格式sprintsmd) |
+| Task doc 章節（Metadata → 需求 → Scope → 驗證方式 → …） | [sprints/README.md § Task doc 章節](./sprints/README.md#task-doc-章節) |
+| SUMMARY.md 模板 | [sprints/README.md § SUMMARY.md 模板](./sprints/README.md#summarymd-模板-step-6) |
+| Task / sprint 狀態轉移規則 | [PROJECT_WORKFLOW.md § 狀態轉移](./PROJECT_WORKFLOW.md#狀態轉移) |
+| Dependency 欄只放硬依賴 task ID 或 `無` | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
+| Step 4 不 commit；Step 5 Accept 後才 commit | [PROJECT_WORKFLOW.md § Commit Message](./PROJECT_WORKFLOW.md#commit-message) |
+
 ## Current Snapshot
 
 | Area | Status |

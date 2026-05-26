@@ -62,7 +62,7 @@
 
 ## Agent 強制規則
 
-以下規則對 **所有 AI agent**（Codex、Cursor 等）強制適用。Cursor 另見 [`.cursor/rules/workflow.mdc`](../.cursor/rules/workflow.mdc)。
+以下規則對 **所有 AI agent**（Codex、Cursor、Kiro 等）強制適用。Cursor 另見 [`.cursor/rules/workflow.mdc`](../.cursor/rules/workflow.mdc)；Kiro 另見 [`.kiro/steering/workflow.md`](../.kiro/steering/workflow.md)。
 
 ### Workflow 文檔維護（單一真相）
 
@@ -72,6 +72,7 @@
 | Prompt 模板 | [AI_AGENT_PROMPTS.md](./AI_AGENT_PROMPTS.md) | 各 step 的可複製 prompt；開頭 5 條硬規則僅摘要，不擴寫獨有規則 |
 | Agent 自動載入 | 根目錄 [AGENTS.md](../AGENTS.md) | ≤5 條硬規則 + 連結；不複製長表 |
 | Cursor 自動注入 | [`.cursor/rules/workflow.mdc`](../.cursor/rules/workflow.mdc) | 同上；`alwaysApply` |
+| Kiro 自動注入 | [`.kiro/steering/workflow.md`](../.kiro/steering/workflow.md) | 同上；`inclusion: always` |
 | 人類速查、維護指南 | [AI_AGENT_SETUP.md](./AI_AGENT_SETUP.md) | 短命令對照、跳過確認用語、session 恢復模板 |
 
 **修改 workflow 規則時**：先更新本文件對應章節，再同步上述摘要入口。勿只在 `AGENTS.md` 或 `.mdc` 新增與本文件矛盾的條文。
@@ -435,7 +436,7 @@ Task doc 不應變成大型規格書。普通 implementation task 應短而清�
 
 | 變更類型 | 至少同步 |
 |----------|----------|
-| 開發流程、task/sprint 狀態規則、commit 規則 | **先**本文件；再 `AI_AGENT_PROMPTS.md` 開頭、`AGENTS.md`、`AI_AGENT_SETUP.md`、`workflow.mdc`；`SPRINTS.md`、`sprints/README.md` |
+| 開發流程、task/sprint 狀態規則、commit 規則 | **先**本文件；再 `AI_AGENT_PROMPTS.md` 開頭、`AGENTS.md`、`AI_AGENT_SETUP.md`、`workflow.mdc`、`.kiro/steering/workflow.md`；`SPRINTS.md`、`sprints/README.md` |
 | 新增 `docs/` 文件 | `docs/README.md` 索引 |
 | 新增或修改 AI agent 規則入口 | `AI_AGENT_SETUP.md`，必要時 `AGENTS.md` 與 `.cursor/rules/` |
 | sprint 完成或 scope 調整 | 對應 task doc、`SPRINTS.md`、必要時 `docs/sprints/Sprint X/SUMMARY.md` |
@@ -574,6 +575,18 @@ Co-authored-by: CodexAgent
 Co-authored-by: CursorAgent
 ```
 
+或：
+
+```text
+Co-authored-by: ClaudeAgent
+```
+
+或：
+
+```text
+Co-authored-by: KiroAgent
+```
+
 Initial commit 或純人工 commit 不需要 co-author trailer。
 
 此 trailer 只作為本專案內的協作標記，不期待 GitHub 自動 attribution。若要使用 GitHub attribution，請改用標準 `Co-authored-by: Name <email>` 格式。
@@ -584,7 +597,7 @@ Agent 建立 commit 前必須逐項確認：
 
 1. **第一行**符合上表 pattern（Step 5：`Ixxx Item Name Ixxx-yy Accept task`；Item 名稱取自 `SPRINTS.md` Above The Line Items）。
 2. **Body**含 workflow step、主要寫回文件、Step 5 驗收摘要（含 diagnostic log 是否已清理）。
-3. **最後一行**為 `Co-authored-by: CursorAgent`（Cursor）或 `Co-authored-by: CodexAgent`（Codex）；**不可省略**。
+3. **最後一行**為 `Co-authored-by: CursorAgent`（Cursor）、`Co-authored-by: CodexAgent`（Codex）、`Co-authored-by: ClaudeAgent`（Claude）或 `Co-authored-by: KiroAgent`（Kiro）；**不可省略**。
 4. 使用 **UTF-8 無 BOM** 的 message 檔或腳本，勿在 PowerShell 一行命令內嵌入含 `<` 的 GitHub 標準 trailer（Cursor Shell 自動注入會導致解析失敗）。
 
 Step 5 完整範例（對齊 repo 既有 Accept commit，如 `I008-02`）：

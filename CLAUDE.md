@@ -19,7 +19,7 @@
 2. **跳過確認** — 僅限同一則訊息明確說 `跳過確認` / `skip confirmation` / `直接执行` / `直接修改` 等；`快点做`、`In progress` **不算**。
 3. **`執行 task` = 兩階段** — 第一次只出 execution plan；確認後才實作；**Step 4 不 commit**。
 4. **`驗收 task` = 先 review** — 第一次只給 Accept / Needs changes / Blocked；自行讀 `logs/*.log` 對照 task doc；人類確認 Accept 後才標 Done、downgrade log、commit。
-5. **改 workflow 規則** — 先改 `PROJECT_WORKFLOW.md`，再同步 `AI_AGENT_PROMPTS.md`、`AI_AGENT_SETUP.md`、本檔（`CLAUDE.md`）、`AGENTS.md`、`.cursor/rules/workflow.mdc`。
+5. **改 workflow 規則** — 先改 `PROJECT_WORKFLOW.md`，再同步 `AI_AGENT_PROMPTS.md`、`AI_AGENT_SETUP.md`、本檔（`CLAUDE.md`）、`AGENTS.md`、`.cursor/rules/workflow.mdc`、`.kiro/steering/workflow.md`。
 
 | 短命令 | 第一次回覆 |
 |--------|------------|
