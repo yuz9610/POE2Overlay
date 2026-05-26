@@ -9,8 +9,8 @@
 |------|------|
 | Task | I030-09 Build JSON 1.0 runtime + migration |
 | Parent item | I030 全鏈路多語言 |
-| Sprint | Unscheduled |
-| Status | Unscheduled |
+| Sprint | Sprint 8 |
+| Status | Planned |
 | Dependencies | I030-07 |
 
 ## 需求

@@ -10,13 +10,29 @@
 
 | Area | Status |
 |------|--------|
-| Current Sprint | — — 下一輪請走 Step 3 sprint planning，候選見 [Planning Pool](#planning-pool) |
+| Current Sprint | [Sprint 8](#sprint-8) |
 | Last completed sprint | [Sprint 7](#sprint-7) — [summary](./sprints/Sprint%207/SUMMARY.md) |
 | In-progress tasks | — |
-| Deferred / waiting | ad-hoc-005、I030-05、I030-08、I032-03 |
+| Deferred / waiting | ad-hoc-005、I030-05、I032-03 |
 | Active parent items | I027（Started）、I030（Started）、I032（Started） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
 | Task / summary format | [sprints/README.md](./sprints/README.md) |
+
+## Current Sprint
+
+#### Sprint 8
+
+Sprint 8 目標：收尾 **I030 全鏈路多語言**——完成 Build JSON 1.0 runtime + migration（I030-09）與 UI chrome i18n 三 app 三 locale baseline（I030-08，**每 binary 獨立 UI locale dropdown**）；ad-hoc-013 對三 app 所有 component 做 feature regression sweep + 修復發現的所有 bug（無上限，剩餘 handoff Sprint 9）。I030 parent item 預計本 sprint Step 6 一次升 Done（I030-05 維持 Deferred；build 顯示 polish 若被 sweep 發現直接併入 ad-hoc-013 修）。e2e test infra 不含在本 sprint，留給 Sprint 9 依 ad-hoc-013 sweep 結果規劃覆蓋範圍。
+
+並行方式：I030-09 與 I030-08 互無依賴可並行；ad-hoc-013 軟依賴前兩者 Accept（可先掃 pre-I030 components）。
+
+| ID | Item | Progress | Notes |
+|----|------|----------|-------|
+| I030-09 | Build JSON 1.0 runtime + migration | Planned | 依 I030-07 schema 實作 Rust `BuildInfo` / TS Build 1.0 欄位、`extraHints[].areaRef` catalog 解析、v2→1.0 migration 入口（lazy vs explicit 由 Step 4 決）；至少一份範例 1.0 build；`BUILD_JSON.md` support status 更新。Task doc: [I030-09](./sprints/Sprint%208/I030-09-build-json-1-0-runtime.md) |
+| I030-08 | UI chrome i18n（三 app 三 locale baseline，每 binary 獨立 locale） | Planned | 選 i18n framework（推薦 `react-i18next`，Step 4 決）；三 app UI chrome strings → translation keys；zh-TW + en + zh-CN 三份 translation；**每 binary 獨立 UI locale dropdown / settings 鍵**，不與 I030-04 catalog locale 共用。Task doc: [I030-08](./sprints/Sprint%208/I030-08-ui-chrome-i18n.md) |
+| ad-hoc-013 | 三 app 全 component feature validation + 修復 | Planned | (a) 手動 sweep：列每 app × component × feature 矩陣並執行；(b) 修復所有發現 bug，無上限；sprint 容量內全修，剩餘 handoff Sprint 9。I030-05 build 顯示 polish 若被 sweep 發現直接在本 ad-hoc 修。e2e test infra 不在本 task（Q6=C 留給 Sprint 9）。**軟依賴**：建議 I030-09 + I030-08 Accept 後再 Step 4。Task doc: [ad-hoc-013](./sprints/Sprint%208/ad-hoc-013-component-feature-validation.md) |
+
+本 sprint 刻意不包含：I004-01 / I031-01（Sprint 9 候選；user 重導後優先 I030 收尾）；I030-05（維持 Deferred，相關 polish 併入 ad-hoc-013）；e2e test infra（Q6=C，Sprint 9）；I027-02（等 I027-03 全 domain × locale 觸發驗證）；I011-01 / I012-01（容量）；I013-01 / I032-03 / ad-hoc-005（Deferred）。
 
 ## Planning Pool
 
@@ -28,7 +44,6 @@
 |----|--------|------|---------------|
 | I004-01 | I004 | `passives[]` v1 schema 決策 | 無硬依賴，可作為天賦支持 foundation |
 | I031-01 | I031 | Act／地圖計時語意與儲存 schema | BRAINSTORM 已定案；可排 task doc |
-| I030-09 | I030 | Build JSON 1.0 runtime + migration | I030-07 schema 已定（Done 2026-05-25），可獨立排 sprint |
 
 ### Blocked Or Waiting
 
@@ -37,8 +52,7 @@
 | ad-hoc-005 | 玩家 feedback：F6 桌面／遊戲前台是否有效、換鍵是否有效、Alt 互動、管理員／環境；見 [task doc 問卷](./sprints/Sprint%205/ad-hoc-005-alt-click-foreground.md#feedback-問卷待收集) |
 | I004-02 / I004-03 / I004-04 / I004-05 | I004-01 |
 | I027-02 | I027-03（建議瀏覽穩定後再排） |
-| I030-05 | Deferred：原 Build 顯示多語；Sprint 7 由 I030-04 覆蓋 catalog 顯示、Build JSON 1.0 runtime 待 I030-09 |
-| I030-08 | I030-01；UI i18n framework 與 resource 結構待 I030-01 locale context 定義後再排 |
+| I030-05 | Deferred：catalog 顯示由 I030-04 覆蓋；Build JSON 1.0 runtime 由 I030-09（Sprint 8）；polish 並入 ad-hoc-013 sweep |
 | I011-02 / I011-03a / I011-03b / I011-04 | I011-01 或後續區域資料前置 |
 | I012-02 / I012-03 | I012-01；I012-02 另建議 I032-03 或 `check:build-schema` 就緒 |
 | I031-02 / I031-03 | I031-01 |
@@ -90,8 +104,8 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | I030-04 | I030 | 三 app 多語讀取與顯示 | Sprint 7 | Done | I030-02 | **Accept 2026-05-25**。Catalog locale 讀取與顯示（Overlay / BD Manager / Catalog Dev）+ Settings UI locale 下拉 + locale 切換 reload；不含 Build JSON 1.0 runtime / migration（→ I030-09）。Task doc: [I030-04](./sprints/Sprint%207/I030-04-app-locale-display.md) |
 | I030-07 | I030 | Build JSON 多語 schema | Sprint 7 | Done | I030-01 | Schema 1.0（`gemRefs`、`baseRefs`、`areaRef`、`mainSkillRefs`）；v2 Legacy；draft-1 獨立類別；migration contract 交 I030-09 實作。**Accept 2026-05-25**。Task doc: [I030-07](./sprints/Sprint%207/I030-07-build-json-locale-schema.md) |
 | I030-05 | I030 | Build 顯示多語 | Deferred | Deferred | I030-04, I030-09 | Sprint 7 不建立 task doc；catalog 顯示由 I030-04 處理、Build JSON 1.0 runtime 由 I030-09 處理，後續如需 polish 再 review。 |
-| I030-08 | I030 | UI chrome i18n | Unscheduled | Unscheduled | I030-01 | 為 app 固定 UI 文案建立 i18n framework / resource 結構；不承載 catalog/build domain data，本地化資料仍由 shared locale resolver 處理。 |
-| I030-09 | I030 | Build JSON 1.0 runtime + migration | Unscheduled | Unscheduled | I030-07 | 從 I030-07 schema contract 實作：Rust `BuildInfo` / TS Build 型別支援 `gemRefs` / `baseRefs` / `areaRef` / `mainSkillRefs`；`extraHints[].areaRef` 解析；v2 → 1.0 migration（讀檔時 lazy migrate 或 BD Manager 顯式按鏈，二擇一定於 task doc）。Task doc: [I030-09](./sprints/Sprint%207/I030-09-build-json-1-0-runtime.md) |
+| I030-08 | I030 | UI chrome i18n（三 app 三 locale baseline，每 binary 獨立 locale） | Sprint 8 | Planned | I030-01 | 為 app 固定 UI 文案建立 i18n framework / resource 結構；不承載 catalog/build domain data，本地化資料仍由 shared locale resolver 處理；**每 binary 獨立 UI locale dropdown**，不與 I030-04 catalog locale 共用。Task doc: [I030-08](./sprints/Sprint%208/I030-08-ui-chrome-i18n.md) |
+| I030-09 | I030 | Build JSON 1.0 runtime + migration | Sprint 8 | Planned | I030-07 | 從 I030-07 schema contract 實作：Rust `BuildInfo` / TS Build 型別支援 `gemRefs` / `baseRefs` / `areaRef` / `mainSkillRefs`；`extraHints[].areaRef` 解析；v2 → 1.0 migration（讀檔時 lazy migrate 或 BD Manager 顯式按鏈，二擇一定於 task doc）。Task doc: [I030-09](./sprints/Sprint%208/I030-09-build-json-1-0-runtime.md) |
 | I032-01 | I032 | AI build prompt pack | Sprint 5 | Done | 無 | draft-1 + 三語 prompt + `check:build-draft-schema`。**Accept 2026-05-23**。Task doc: [I032-01](./sprints/Sprint%205/I032-01-ai-build-prompt-pack.md) |
 | I032-02 | I032 | Draft 檢視與編輯（`.drafts/`） | Sprint 5 | Done | I032-01 | BD Manager **Import** + Draft 列表／編輯。**Accept 2026-05-23**。Task doc: [I032-02](./sprints/Sprint%205/I032-02-draft-view-edit.md) |
 | I032-03 | I032 | 發布 gate（draft → published） | Sprint 5 | Deferred | I032-02, I030 | draft→v3 發布；Sprint 5 不交付。Task doc: [I032-03](./sprints/Sprint%205/I032-03-publish-gate.md) |
@@ -141,6 +155,7 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | ad-hoc-007 | — | 全項目 logging 模組與驗收追溯 | Sprint 5 | Done | 無 | 三段式 target；`trace_app_log`；`src/shared/appLog.ts`；BD Manager 獨立 log；workflow 手動驗收 + agent 讀 log。**Accept 2026-05-22**。Task doc: [ad-hoc-007](./sprints/Sprint%205/ad-hoc-007-project-logging-module.md) |
 | ad-hoc-008 | — | Overlay Client.txt 原生文件選擇 | Sprint 5 | Done | 無 | 設定 **瀏覽…**（`rfd`）。**Accept 2026-05-23**。Task doc: [ad-hoc-008](./sprints/Sprint%205/ad-hoc-008-client-txt-file-picker.md) |
 | ad-hoc-009 | — | Overlay dev 區域卡 hint／rewards 內聯編輯 | Sprint 6 | Done | 無 | devMode 區域卡 header 編輯 toggle（session）；map 改 hint/rewards；town 改上一張 map 的 townHint + town 標簽 rewards；無 config 時在 `areas.json` 創建 entry；自動儲存。**Accept 2026-05-23**。Task doc: [ad-hoc-009](./sprints/Sprint%206/ad-hoc-009-overlay-dev-area-edit.md) |
+| ad-hoc-013 | — | 三 app 全 component feature validation + 修復 | Sprint 8 | Planned | I030-09, I030-08（軟依賴） | (a) 手動 sweep：列每 app × component × feature 矩陣並執行；(b) 修復所有發現 bug，無上限；sprint 容量內全修，剩餘 handoff Sprint 9（Conditional Accept + 剩餘 bug list）。I030-05 build 顯示 polish 若被 sweep 發現直接修。e2e test infra 不在本 task（Q6=C 留給 Sprint 9）。Task doc: [ad-hoc-013](./sprints/Sprint%208/ad-hoc-013-component-feature-validation.md) |
 
 ## Sprint History
 
