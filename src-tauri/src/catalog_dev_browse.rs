@@ -176,6 +176,47 @@ fn area_reward_record_key(area_id: &str, sort_order: i64, reward_id: &str) -> St
     format!("{area_id}|{sort_order}|{reward_id}")
 }
 
+fn section_label_for(
+    conn: &Connection,
+    cache: &mut HashMap<String, String>,
+    section_id: &str,
+    locale: &str,
+) -> String {
+    if let Some(existing) = cache.get(section_id) {
+        return existing.clone();
+    }
+    // Each section owns exactly one town entry; use its localized area name as
+    // the section label so that "act1" shows up as e.g. "克里墨"/"Clearfell"
+    // instead of the raw slug.
+    let town_id: Option<String> = conn
+        .query_row(
+            "SELECT area_id FROM catalog_area_entries
+             WHERE section_id = ?1 AND kind = 'town'
+             LIMIT 1",
+            params![section_id],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .unwrap_or(None);
+    let label = match town_id.as_deref() {
+        Some(id) => resolve_localized(conn, "areas", id, "name", locale, section_id)
+            .unwrap_or_else(|_| slug_display_fallback(section_id)),
+        None => slug_display_fallback(section_id),
+    };
+    // I030-04 Accept downgrade: per-section trace; raise when diagnosing
+    // missing town_id or wrong section_label.
+    log::trace!(
+        target: "catalog-dev-rust-browse",
+        "browse_areas section_id={} town_id={:?} locale={} label={}",
+        section_id,
+        town_id,
+        locale,
+        label
+    );
+    cache.insert(section_id.to_string(), label.clone());
+    label
+}
+
 fn browse_areas(locale: &str, conn: &Connection) -> Result<Vec<CatalogDevBrowseEntry>, String> {
     let mut stmt = conn
         .prepare(
@@ -197,10 +238,11 @@ fn browse_areas(locale: &str, conn: &Connection) -> Result<Vec<CatalogDevBrowseE
         })
         .map_err(|error| error.to_string())?;
 
+    let mut section_label_cache: HashMap<String, String> = HashMap::new();
     let mut entries = Vec::new();
     for row in rows {
         let (area_id, section_id, kind, order, pending) = row.map_err(|error| error.to_string())?;
-        let section_label = slug_display_fallback(&section_id);
+        let section_label = section_label_for(conn, &mut section_label_cache, &section_id, locale);
         let is_town = kind == "town";
         entries.push(CatalogDevBrowseEntry {
             id: area_id.clone(),

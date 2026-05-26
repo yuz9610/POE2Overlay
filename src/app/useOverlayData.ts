@@ -16,6 +16,7 @@ import {
   onClientLogLine,
   onClientTxtActivity,
   onCollectionTasksChanged,
+  onLocaleChanged,
   onOverlayHotkeyStatusChanged,
   onProfileChanged,
   onWatcherStatus,
@@ -349,6 +350,22 @@ export function useOverlayData() {
       void unlisten.then((fn) => fn());
     };
   }, [syncAreaCompletions]);
+
+  useEffect(() => {
+    const unlisten = onLocaleChanged((payload) => {
+      appLog.info("overlay-ui-app", "locale.changed", {
+        locale: payload.locale,
+        effectiveBuildFile: profileBuildContext.effectiveBuildFile,
+      });
+      // Force re-application even if effective build is unchanged so the
+      // area-hints + build-info reload re-fetches via the new locale.
+      lastAppliedBuildRef.current = null;
+      void applyEffectiveBuild(profileBuildContext.effectiveBuildFile);
+    });
+    return () => {
+      void unlisten.then((fn) => fn());
+    };
+  }, [applyEffectiveBuild, profileBuildContext.effectiveBuildFile]);
 
   useEffect(() => {
     const unlisten = onClientLogLine((line) => {

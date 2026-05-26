@@ -508,6 +508,18 @@ export function onCollectionTasksChanged(callback: () => void) {
   return listen("collection-tasks-changed", callback);
 }
 
+export interface LocaleChangedPayload {
+  locale: string;
+}
+
+/** AppSettings.locale changed and Rust loader was re-seeded; frontends should
+ * refresh any catalog-derived views (area card / build card / catalog summary). */
+export function onLocaleChanged(callback: (payload: LocaleChangedPayload) => void) {
+  return listen<LocaleChangedPayload>("locale-changed", (event) =>
+    callback(event.payload),
+  );
+}
+
 export interface OverlayHotkeyVisiblePayload {
   compact: boolean;
 }

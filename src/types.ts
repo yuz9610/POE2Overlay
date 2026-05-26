@@ -73,6 +73,8 @@ export interface AppSettings {
   compactMode?: boolean;
   compactBallState?: WindowState | null;
   compactOverlayAnchorOffset?: CompactOverlayAnchorOffset | null;
+  /** Catalog display locale; undefined means runtime default (zh-TW). */
+  locale?: CatalogLocaleId;
 }
 
 export interface CompactOverlayAnchorOffset {

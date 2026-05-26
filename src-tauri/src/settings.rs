@@ -34,6 +34,10 @@ pub struct AppSettings {
     pub compact_ball_state: Option<WindowState>,
     #[serde(default)]
     pub compact_overlay_anchor_offset: Option<CompactOverlayAnchorOffset>,
+    /// Catalog display locale (`zh-TW` / `zh-CN` / `en`). `None` means use the
+    /// runtime default (`zh-TW`). I030 v1 does not auto-detect OS locale.
+    #[serde(default)]
+    pub locale: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -84,8 +88,18 @@ impl Default for AppSettings {
             compact_mode: false,
             compact_ball_state: None,
             compact_overlay_anchor_offset: None,
+            locale: None,
         }
     }
+}
+
+/// Runtime catalog locale: settings value or `zh-TW` default.
+pub fn effective_locale(settings: &AppSettings) -> &str {
+    settings
+        .locale
+        .as_deref()
+        .filter(|value| !value.is_empty())
+        .unwrap_or("zh-TW")
 }
 
 fn settings_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
@@ -147,6 +161,11 @@ pub fn save_user_settings(mut settings: AppSettings) -> Result<(), Box<dyn std::
         settings.compact_mode = existing.compact_mode;
         settings.compact_ball_state = existing.compact_ball_state;
         settings.compact_overlay_anchor_offset = existing.compact_overlay_anchor_offset;
+        // locale comes from the incoming `settings` payload so SettingsPanel
+        // can update it; existing value is only used when payload has none.
+        if settings.locale.is_none() {
+            settings.locale = existing.locale;
+        }
     } else {
         log::debug!(target: "overlay-rust-window", "save_user_settings no existing settings file");
     }

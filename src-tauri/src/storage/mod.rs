@@ -29,6 +29,18 @@ fn sqlite_areas_loader() -> &'static SqliteAreasCatalogLoader {
     LOADER.get_or_init(|| SqliteAreasCatalogLoader::new(SqliteAreasCatalogLoader::default_path()))
 }
 
+/// Apply a runtime locale to the shared areas loader. Returns the previous
+/// locale value for diagnostic logging. Forces lazy init so the loader has
+/// the right locale before any `read_areas_catalog()` call.
+pub fn set_areas_loader_locale(locale: &str) -> String {
+    sqlite_areas_loader().set_locale(locale)
+}
+
+/// Read the current runtime locale held by the shared areas loader.
+pub fn areas_loader_locale() -> String {
+    sqlite_areas_loader().current_locale()
+}
+
 fn sqlite_catalog_store() -> &'static SqliteCatalogStore {
     static STORE: OnceLock<SqliteCatalogStore> = OnceLock::new();
     STORE.get_or_init(|| SqliteCatalogStore::new(SqliteAreasCatalogLoader::default_path()))

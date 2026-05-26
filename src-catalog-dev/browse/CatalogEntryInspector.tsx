@@ -25,7 +25,9 @@ function LocalizedBlock({
             {Object.entries(localized[field] ?? {}).map(([locale, value]) => (
               <div key={`${field}-${locale}`}>
                 <dt>{locale}</dt>
-                <dd>{value || "—"}</dd>
+                <dd className={value ? undefined : "catalog-dev-muted"}>
+                  {value || "—"}
+                </dd>
               </div>
             ))}
           </dl>

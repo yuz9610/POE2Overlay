@@ -3,7 +3,9 @@ use std::collections::{HashMap, HashSet};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::storage::{read_areas_catalog, read_catalog_json, CatalogResource};
+use crate::storage::{
+    areas_loader_locale, read_areas_catalog, read_catalog_json, CatalogResource,
+};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -231,7 +233,12 @@ fn affix_options_by_category(modifiers: &[Value]) -> HashMap<String, Vec<GearAff
 }
 
 pub fn load_areas_catalog_summary() -> Result<AreasCatalogSummary, String> {
-    log::debug!(target: "shared-rust-catalog", "load_areas_catalog_summary");
+    // I030-04 Accept downgrade: per-invocation trace.
+    log::trace!(
+        target: "shared-rust-catalog",
+        "load_areas_catalog_summary locale={}",
+        areas_loader_locale()
+    );
     let catalog = read_areas_catalog().map_err(|error| error.to_string())?;
     let mut areas = Vec::new();
 
@@ -293,7 +300,16 @@ fn modifier_label_from_entry(entry: &Value, mod_family: &str) -> String {
 }
 
 pub fn load_modifier_families() -> Result<Vec<ModifierFamilyEntry>, String> {
-    log::debug!(target: "shared-rust-catalog", "load_modifier_families");
+    // I030-04 v1: BD Manager gear/modifier views still read from legacy JSON
+    // catalogs that do not carry catalog_localized_text; labels are pre-baked
+    // zh-TW. Locale aware re-read for these is deferred (see I030-04 doc).
+    // Downgrade to trace post-accept; raise to debug if diagnosing locale
+    // wiring for the future SQLite-backed implementation.
+    log::trace!(
+        target: "shared-rust-catalog",
+        "load_modifier_families locale_runtime={} (note: legacy JSON path, not yet locale-aware)",
+        areas_loader_locale()
+    );
     let raw: Value =
         read_catalog_json(CatalogResource::Modifiers).map_err(|error| error.to_string())?;
     let Some(array) = raw.as_array() else {
@@ -339,7 +355,12 @@ pub fn load_modifier_families() -> Result<Vec<ModifierFamilyEntry>, String> {
 }
 
 pub fn load_gear_catalog() -> Result<GearCatalogSummary, String> {
-    log::debug!(target: "shared-rust-catalog", "load_gear_catalog");
+    // Same downgrade rationale as load_modifier_families (legacy JSON path).
+    log::trace!(
+        target: "shared-rust-catalog",
+        "load_gear_catalog locale_runtime={} (note: legacy JSON path, not yet locale-aware)",
+        areas_loader_locale()
+    );
     let bases_raw: Value =
         read_catalog_json(CatalogResource::ItemBases).map_err(|error| error.to_string())?;
     let modifiers_raw: Value =

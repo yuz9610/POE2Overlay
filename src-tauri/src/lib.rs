@@ -196,6 +196,10 @@ fn save_settings(
     settings: AppSettings,
 ) -> Result<(), String> {
     log::info!(target: "overlay-rust-settings", "save_settings invoked from frontend");
+    let previous_locale = settings::load()
+        .ok()
+        .map(|prev| settings::effective_locale(&prev).to_string());
+    let new_locale = settings::effective_locale(&settings).to_string();
     settings::save_user_settings(settings.clone()).map_err(|e| {
         log::error!(target: "overlay-rust-settings", "save failed: {e}");
         e.to_string()
@@ -207,6 +211,63 @@ fn save_settings(
         status.registered,
         status.shortcut
     );
+    let locale_changed = previous_locale
+        .as_deref()
+        .map(|prev| prev != new_locale.as_str())
+        .unwrap_or(true);
+    if locale_changed {
+        if let Err(error) = apply_locale_change(&app, &state, &new_locale) {
+            log::warn!(
+                target: "overlay-rust-settings",
+                "locale change reload partially failed: {error}"
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Apply a locale change: swap loader locale, invalidate area-hints cache via
+/// `replace_with_build`, rebuild collection tasks, and emit `locale-changed`
+/// so the three frontends can refresh their catalog-derived views.
+fn apply_locale_change(
+    app: &AppHandle,
+    state: &State<AppState>,
+    new_locale: &str,
+) -> Result<(), String> {
+    storage::set_areas_loader_locale(new_locale);
+    log::info!(
+        target: "overlay-rust-storage",
+        "clear_areas_catalog_cache invalidate reason=locale-change"
+    );
+    let build_file = {
+        let profiles = state.profiles.lock().map_err(|e| e.to_string())?;
+        profiles.active_build_file().to_string()
+    };
+    log::info!(
+        target: "overlay-rust-hints",
+        "reload_area_hints triggered by=locale-change build={build_file}"
+    );
+    let hints = state.hints.lock().map_err(|e| e.to_string())?.clone();
+    hints
+        .replace_with_build(&build_file)
+        .map_err(|e| e.to_string())?;
+    state
+        .collection_tasks
+        .lock()
+        .map_err(|e| e.to_string())?
+        .rebuild_definitions(&hints);
+    let payload = serde_json::json!({ "locale": new_locale });
+    if let Err(error) = app.emit("locale-changed", payload) {
+        log::warn!(
+            target: "overlay-rust-settings",
+            "failed to emit locale-changed event: {error}"
+        );
+    } else {
+        log::info!(
+            target: "overlay-rust-settings",
+            "locale-changed emitted locale={new_locale}"
+        );
+    }
     Ok(())
 }
 
@@ -996,6 +1057,12 @@ pub fn run_overlay() {
             });
             setup_tray(app.handle()).map_err(|error| error.to_string())?;
             if let Ok(settings) = settings::load() {
+                // Apply catalog display locale to the shared areas loader BEFORE
+                // anything reads `read_areas_catalog`, otherwise the OnceLock
+                // initialises with `zh-TW` and ignores the user's preference
+                // until the next save.
+                let locale = settings::effective_locale(&settings).to_string();
+                storage::set_areas_loader_locale(&locale);
                 let hotkey_status = app
                     .state::<AppState>()
                     .overlay_hotkey

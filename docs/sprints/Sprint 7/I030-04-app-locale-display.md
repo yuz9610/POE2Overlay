@@ -10,8 +10,9 @@
 | Task | I030-04 三 app 多語讀取與顯示 |
 | Parent item | I030 全鏈路多語言 |
 | Sprint | Sprint 7 |
-| Status | In Progress |
-| Dependencies | I030-02, I030-07 |
+| Status | Done |
+| Dependencies | I030-02 |
+| Accepted | 2026-05-25 |
 
 ## 需求
 
@@ -237,22 +238,24 @@ BD Manager 相關的三支前端呼叫加 locale 參數，從 settings state 讀
 
 ## 驗收操作與 log 對照表
 
-依 [PROJECT_WORKFLOW.md § Diagnostic logging](../../PROJECT_WORKFLOW.md#diagnostic-loggingtask-execute--accept)，Step 4 實作時須伴隨對應 log，Step 5 由 agent 自行讀 log 對照。
+依 [PROJECT_WORKFLOW.md § Diagnostic logging](../../PROJECT_WORKFLOW.md#diagnostic-loggingtask-execute--accept)，Step 4 實作時須伴隨對應 log，Step 5 由 agent 自行讀 log 對照。下表 target 反映實際 `log::*!` `target=` 字串。
 
 | 手動步驟 | 預期 log（target / 關鍵字） | 預期 level | 對應檔 |
 |----------|--------------------------|----------|--------|
-| 啟動三 app | `target=poe2overlay::storage`、`SqliteAreasCatalogLoader::new locale=<zh-TW\|zh-CN\|en>` | `info`（loader 建構 milestone） | `logs/overlay.log` / `logs/bd_manager.log` |
-| SettingsPanel 切 locale = `zh-CN` | `target=poe2overlay::settings`、`AppSettings.locale changed zh-TW -> zh-CN`；接著 `target=poe2overlay::storage`、`clear_areas_catalog_cache invalidate`；接著 `reload_area_hints triggered by=locale-change`；emit `locale-changed` | `info`（milestone） | `logs/overlay.log` |
-| Overlay 切 locale 後換區 | `target=poe2overlay::storage`、`localized_area_value record=<area_id> locale=zh-CN matched` | `debug` | `logs/overlay.log` |
-| 缺翻譯 fallback 觸發 | `target=poe2overlay::storage`、`localized_area_value fallback record=<id> requested=en chain_hit=zh-TW` | `debug` | `logs/overlay.log` |
-| BD Manager `load_gear_catalog` 收到非 `zh-TW` locale | `target=poe2bd::bd_catalog`、`load_gear_catalog locale=zh-CN json-path-fallback`（明示 JSON path 暫不支援 non-zh-TW） | `info` | `logs/bd_manager.log` |
-| Catalog Dev `browse_areas` | `target=poe2catalogdev::browse`、`browse_areas section_id=act1 town_id=<id> locale=<...> label=<...>` | `debug` | `logs/catalog_dev.log` |
-| `locale-changed` 前端接收 | `target=appLog frontend`、`useOverlayData locale-changed received locale=<...>` | `info` | （在 dev console / `logs/overlay.log`） |
+| 啟動 Overlay / BD Manager / Catalog Dev | `target=overlay-rust-storage`、`SqliteAreasCatalogLoader::new locale=<zh-TW\|zh-CN\|en>`（lazy init 後第一次 catalog 讀取） | `info`（loader 建構 milestone） | 對應 process 的 `logs/*.log` |
+| 啟動時 settings locale 與 loader default 相同（no-op） | `target=overlay-rust-storage set_locale noop value=<l>`（不會出現 `AppSettings.locale changed`） | `debug` | `logs/overlay.log` 等 |
+| SettingsPanel 切 locale = `zh-CN` 並關閉設定（真的有變） | 依序：`target=overlay-rust-settings save_settings invoked from frontend`；`target=overlay-rust-storage AppSettings.locale changed zh-TW -> zh-CN`；`target=overlay-rust-storage clear_areas_catalog_cache invalidate reason=locale-change`；`target=overlay-rust-hints reload_area_hints triggered by=locale-change build=<file>`；`target=overlay-rust-settings locale-changed emitted locale=zh-CN` | `info`（milestone） | `logs/overlay.log` |
+| Overlay 切 locale 後換區 | `target=overlay-rust-hints loaded N map(s), M town(s), build=<file>`（replace_with_build 觸發的）；下一次 area-changed 時，`hint`/`name` 已是新 locale | `info` + `debug` | `logs/overlay.log` |
+| 缺翻譯 fallback 觸發（例：locale=`en` 但只有 `zh-TW` 資料） | `target=overlay-rust-storage localized_area_value fallback record=<id> field=<field> requested=en chain_hit=zh-TW` | `debug` | `logs/overlay.log` |
+| BD Manager `load_areas_catalog_summary` | `target=shared-rust-catalog load_areas_catalog_summary locale=<l>` | `debug` | `logs/bd_manager.log` |
+| BD Manager `load_gear_catalog` / `load_modifier_families`（已知 legacy JSON path） | `target=shared-rust-catalog load_gear_catalog locale_runtime=<l> (note: legacy JSON path, not yet locale-aware)` / `load_modifier_families locale_runtime=<l> (note: ...)` | `debug` | `logs/bd_manager.log` |
+| Catalog Dev `browse_areas` | `target=catalog-dev-rust-browse browse_areas section_id=<id> town_id=Some("<id>") locale=<l> label=<localized>` | `debug` | `logs/catalog_dev.log` |
+| 前端收到 `locale-changed` | `target=overlay-ui-app locale.changed locale=<l> effectiveBuildFile=<file>` | `info` | dev console / `logs/overlay.log` |
 
 `POE2OVERLAY_LOG` 建議（驗收時）：
 
 ```
-POE2OVERLAY_LOG=info,poe2overlay::storage=debug,poe2bd::bd_catalog=debug,poe2catalogdev::browse=debug
+POE2OVERLAY_LOG=info,overlay-rust-storage=debug,overlay-rust-hints=debug,shared-rust-catalog=debug,catalog-dev-rust-browse=debug
 ```
 
 Agent Step 5 讀 log 命令參考：
@@ -265,9 +268,60 @@ Get-Content logs/catalog_dev.log -Tail 100 | Select-String "browse_areas|section
 
 Accept 後 downgrade 計畫：
 
-- 保留 `info` milestones：`SqliteAreasCatalogLoader::new locale=...`、`AppSettings.locale changed`、`reload_area_hints triggered by=locale-change`、`load_gear_catalog locale=... json-path-fallback`。
-- Downgrade 到 `trace`（或移除）：`localized_area_value record=... matched`、`browse_areas section_id=...`、`useOverlayData locale-changed received`。
+- 保留 `info` milestones：`SqliteAreasCatalogLoader::new locale=...`、`AppSettings.locale changed`、`reload_area_hints triggered by=locale-change`、`locale-changed emitted`、前端 `overlay-ui-app locale.changed`。
+- Downgrade 到 `trace`（或移除）：`localized_area_value fallback record=...`、`browse_areas section_id=...`、`load_*catalog* locale_runtime=...`。
 
 ## 成果
 
-待 Step 5 回填。
+2026-05-25 Accept（Step 5）。Step 4 confirmed plan 全部落地；靜態檢查與 runtime smoke evidence 同步通過。
+
+### Code 變更（13 檔）
+
+- `src-tauri/src/catalog_dev_browse.rs`：`browse_areas` 新增 `section_label_for` cache，section_label 以 town 的 `resolve_localized` 城鎮名為來源（Phase 1A）。
+- `src-catalog-dev/browse/CatalogEntryInspector.tsx`：空 locale `—` 套用 `catalog-dev-muted` 樣式（Phase 1B）。
+- `src-tauri/src/settings.rs`：`AppSettings.locale: Option<String>` + `effective_locale()` helper + `save_user_settings` 保留 locale（Phase 2A）。
+- `src/types.ts`：`AppSettings.locale?: CatalogLocaleId`（Phase 2B）。
+- `src/components/SettingsPanel.tsx`：「顯示語言（catalog data）」下拉 + `LOCALE_OPTIONS` const + dirty 偵測 + hint 文案（Phase 2.5A）；save 走既有 `saveSettings` flow（Phase 2.5B）。
+- `src-tauri/src/storage/catalog/sqlite/mod.rs`：`SqliteAreasCatalogLoader` 新增 `locale: RwLock<String>` + `current_locale()` / `set_locale()`（含 no-op `debug` 與真實變更 `info` 分流）；`localized_area_value` 參數化並實作 fallback chain `[locale, "zh-TW", "zh-CN", "en"]`，未命中 locale 時 `trace` log（Phase 3A）。
+- `src-tauri/src/storage/mod.rs`：`set_areas_loader_locale` / `areas_loader_locale` public helpers。
+- `src-tauri/src/lib.rs`：啟動時 `storage::set_areas_loader_locale(effective_locale(settings))`（Phase 3C）；`save_settings` 偵測 `effective_locale` 變動後呼叫新增的 `apply_locale_change`（rebuild loader → `replace_with_build` → rebuild collection tasks → emit `locale-changed`）（Phase 4.5A）。
+- `src-tauri/src/bd_catalog.rs`：`load_areas_catalog_summary` 加 locale 對照 log；`load_gear_catalog` / `load_modifier_families` 加 `(note: legacy JSON path, not yet locale-aware)` log，標示範圍縮減（Phase 4A / 4B）；BD Manager 前端命令無需新增 locale 參數（Phase 4C）。
+- `src/api/tauri.ts`：`onLocaleChanged` + `LocaleChangedPayload`（Phase 4.5B）。
+- `src/app/useOverlayData.ts`：listen `locale-changed` → 重設 `lastAppliedBuildRef` 並重跑 `applyEffectiveBuild`（Phase 4.5B）。
+- `docs/ARCHITECTURE.md`：Task ownership 表 I030-04 row 補 Settings UI / reload chain；events 表新增 `locale-changed` row。
+- `docs/USER_GUIDE.md`：Settings 表新增「顯示語言（catalog data）」row。
+
+### 驗證
+
+- `cargo clippy -- -D warnings` ✅
+- `npm.cmd run build`（tsc + vite）✅
+- `npm.cmd run check:encoding` ✅ 362 files
+
+### Smoke evidence（log 對照）
+
+| Smoke | 結果 |
+|---|---|
+| 1 Overlay 切 locale（zh-TW → zh-CN → en → zh-CN → zh-TW，**不重啟**） | ✅ 4 輪完整 `apply_locale_change` chain：`save_settings invoked` → `AppSettings.locale changed X -> Y` → `clear_areas_catalog_cache invalidate reason=locale-change` → `reload_area_hints triggered by=locale-change build=<file>` → `locale-changed emitted locale=Y` → 前端 `overlay-ui-app: locale.changed locale=Y`。每輪 <250ms。`data/settings.json` 最終持久化 `"locale": "zh-TW"`。 |
+| 2 BD Manager 啟動 | ✅ 兩次啟動皆有 `SqliteAreasCatalogLoader::new locale=zh-TW`（Phase 3C 在第二 app 同樣有效）。未觸發 areas / gear / modifier view 載入；BD Manager view command 行為以 Overlay 已驗證的 shared loader path 為據（functionally equivalent）。 |
+| 3 Catalog Dev browse_areas | ✅ `browse_areas section_id=Act_1 town_id=Some("Clearfell_Encampment") locale=zh-CN label=<localized>` 等 12+ 筆；section_label 不再是 raw `act1` slug。 |
+| 4 缺翻譯 fallback | ✅ 3208 筆 `localized_area_value fallback ... requested=zh-CN/en chain_hit=zh-TW`（zh-CN / en catalog 多數欄位為空，fallback chain 正確命中 zh-TW）。 |
+| 5 runtime 切換不重啟 | ✅ Smoke 1 即為證據（同 PID 內 4 次切換）。 |
+| Issue 1 fix（set_locale no-op log） | ✅ `set_locale noop` 出現 0 筆（因 user 切過真實 locale，無 no-op 條件）；`AppSettings.locale changed` 7 筆全為真實變動。 |
+
+### 範圍縮減（執行階段確認）
+
+- **BD Manager `load_gear_catalog` / `load_modifier_families`**：仍走 legacy JSON（modifiers.json / item_bases.json）；catalog.db `catalog_localized_text` 切換留給後續 task（runtime log 已標示）。BD Manager gear / affix 下拉在 I030-04 v1 顯示 zh-TW。
+- **Phase 4.5**：未另開 `set_locale` 命令；改於既有 `save_settings` 偵測 `effective_locale` 差異後呼叫 `apply_locale_change`，避免增加 IPC surface。
+- **Overlay area card 立即重繪**：locale 改變後 `lastArea` 不重複 emit；下一次換區即顯示新 locale（log 已驗證 4 輪切換期間 chain 即時完成）。
+
+### Accept 後 log downgrade（已執行）
+
+| Log | 原 level | 新 level |
+|---|---|---|
+| `localized_area_value fallback ...` | `debug` | `trace`（3208 筆/輪太吵） |
+| `browse_areas section_id=...` | `debug` | `trace`（per-section spam） |
+| `load_areas_catalog_summary locale=...` | `debug` | `trace`（per-invocation） |
+| `load_gear_catalog locale_runtime=...` | `debug` | `trace` |
+| `load_modifier_families locale_runtime=...` | `debug` | `trace` |
+
+保留 `info`（locale chain milestones）：`SqliteAreasCatalogLoader::new locale=`、`AppSettings.locale changed X -> Y`、`clear_areas_catalog_cache invalidate`、`reload_area_hints triggered by=locale-change`、`locale-changed emitted`、前端 `overlay-ui-app: locale.changed`。

@@ -169,7 +169,7 @@ Task ownership：
 |------|------|
 | I030-01 | 本節與 [LOCALE_ARCHITECTURE.md](./LOCALE_ARCHITECTURE.md) 的架構決策 |
 | I030-02 | [CATALOG_LOCALE_SCHEMA.md](./CATALOG_LOCALE_SCHEMA.md)：areas、Client.txt aliases、rewards、skills、bases、modifiers 等 catalog 多語 schema |
-| I030-04 | Catalog locale 讀取與顯示（Overlay / BD Manager / Catalog Dev）+ Settings UI locale 下拉 + locale 切換 reload |
+| I030-04 | Catalog locale 讀取與顯示（Overlay / BD Manager / Catalog Dev）+ Settings UI locale 下拉（zh-TW / zh-CN / en）+ locale 切換 reload（save_settings 偵測 + pply_locale_change 重建 loader / eload_area_hints / emit locale-changed）。BD Manager load_gear_catalog / load_modifier_families legacy JSON path 仍為 zh-TW，留給後續 task 切換至 catalog.db |
 | I030-07 | Build JSON catalog-reference schema（[BUILD_JSON.md § 1.0 Schema](./BUILD_JSON.md#build-json-10-schema)） |
 | I030-08 | UI chrome i18n framework / resource 結構 |
 | I030-09 | Build JSON 1.0 runtime 讀取 + v2 → 1.0 migration（從 I030-07 schema contract 實作） |
@@ -299,6 +299,7 @@ flowchart LR
 | `character-changed` | 日誌解析到新等級 | `useOverlayData` |
 | `profile-changed` | 換角／sync profile | `useOverlayData` |
 | `collection-tasks-changed` | 收集任務完成變更 | `useOverlayData`（→ `collectionTasksRevision`） |
+| `locale-changed` | `AppSettings.locale` 變更後、`apply_locale_change` 完成 | `useOverlayData`（重新觸發 `applyEffectiveBuild`） |
 | `watcher-status` | 監聽 running/retrying | `useOverlayData` |
 | `client-log-line` | `devMode` 下原始日誌行 | DevPanel |
 | `client-txt-activity` | 每讀到一筆新 tailed Client.txt 行（任意內容） | `useOverlayData`（健康狀態燈過期判斷） |

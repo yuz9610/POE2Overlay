@@ -5,7 +5,12 @@ import type {
   ClientTxtHealthViewModel,
   WatcherStatusViewModel,
 } from "../app/watcherStatusView";
-import type { AppSettings, OverlayHotkeyStatus, ProfilesState } from "../types";
+import type {
+  AppSettings,
+  CatalogLocaleId,
+  OverlayHotkeyStatus,
+  ProfilesState,
+} from "../types";
 import { OverlayHotkeySection } from "./OverlayHotkeySection";
 import { WatcherStatusSection } from "./WatcherStatusSection";
 
@@ -28,6 +33,16 @@ interface Props {
   onRestartWalkthrough?: () => void;
 }
 
+const LOCALE_OPTIONS: ReadonlyArray<{ value: CatalogLocaleId; label: string }> = [
+  { value: "zh-TW", label: "繁體中文 (zh-TW)" },
+  { value: "zh-CN", label: "简体中文 (zh-CN)" },
+  { value: "en", label: "English (en)" },
+];
+
+function effectiveLocale(value: AppSettings["locale"]): CatalogLocaleId {
+  return value && value.length > 0 ? value : "zh-TW";
+}
+
 function isSettingsDirty(draft: AppSettings, saved: AppSettings) {
   return (
     draft.clientTxtPath !== saved.clientTxtPath ||
@@ -36,7 +51,8 @@ function isSettingsDirty(draft: AppSettings, saved: AppSettings) {
     Math.round(draft.opacity * 100) !== Math.round(saved.opacity * 100) ||
     draft.compactAreaHintEnabled !== saved.compactAreaHintEnabled ||
     clampCompactAreaHintDurationMs(draft.compactAreaHintDurationMs) !==
-      clampCompactAreaHintDurationMs(saved.compactAreaHintDurationMs)
+      clampCompactAreaHintDurationMs(saved.compactAreaHintDurationMs) ||
+    effectiveLocale(draft.locale) !== effectiveLocale(saved.locale)
   );
 }
 
@@ -199,6 +215,29 @@ export function SettingsPanel({
         <p className="hint">
           每個角色都有獨立的 BD 綁定與收集任務進度。Client.txt
           偵測到其他角色時會自動切換 profile 並載入該角色的 BD；也可在此手動切換。
+        </p>
+
+        <label className="field">
+          <span>顯示語言（catalog data）</span>
+          <select
+            value={effectiveLocale(draft.locale)}
+            onChange={(e) =>
+              setDraft((d) => ({
+                ...d,
+                locale: e.target.value as CatalogLocaleId,
+              }))
+            }
+          >
+            {LOCALE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="hint">
+          切換後 catalog 顯示（區域 / 技能 / 底材 / 詞綴）會在儲存設定時重新載入；
+          UI 介面文字仍維持原本語言（屬 I030-08）。
         </p>
 
         <label className="field">
