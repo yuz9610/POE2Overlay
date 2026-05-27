@@ -23,8 +23,8 @@
 |------|--------|
 | Current Sprint | [Sprint 9](#sprint-9) |
 | Last completed sprint | [Sprint 8](#sprint-8) — [summary](./sprints/Sprint%208/SUMMARY.md) |
-| In-progress tasks | 無 |
-| Deferred / waiting | ad-hoc-005、I030-05、I032-03 |
+| In-progress tasks | — |
+| Deferred / waiting | ad-hoc-005、ad-hoc-015、I030-05、I032-03 |
 | Active parent items | I027（Started）、I032（Started） |
 | Planning rule source | [PROJECT_WORKFLOW.md § Sprint Planning](./PROJECT_WORKFLOW.md#sprint-planning) |
 | Task / summary format | [sprints/README.md](./sprints/README.md) |
@@ -40,10 +40,12 @@ Sprint 9 目標：把 Sprint 8 ad-hoc-013 拆出的剩餘問題收斂成可驗�
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
 | ad-hoc-014 | 飾品 item bases 抓取、清洗、生成 DB | Done | **Accept 2026-05-26**。補 rings / belts / amulets item-bases fetch、clean、candidate DB generation；新增 category blacklist；驗證 `catalog_localized_text` 三語。Task doc: [ad-hoc-014](./sprints/Sprint%209/ad-hoc-014-accessory-item-bases-catalog.md) |
-| ad-hoc-015 | BD Manager 顯示優化 | Planned | 三語顯示 polish、missing i18n key、raw slug fallback、slot / affix / empty-state 顯示掃描；與 ad-hoc-014 協同驗飾品 slot。Task doc: [ad-hoc-015](./sprints/Sprint%209/ad-hoc-015-bd-manager-display-polish.md) |
+| ad-hoc-015 | BD Manager 顯示優化 | Deferred | **Deferred 2026-05-27**。延後處理三語顯示 polish、missing i18n key、raw slug fallback、slot / affix / empty-state 顯示掃描。Task doc: [ad-hoc-015](./sprints/Sprint%209/ad-hoc-015-bd-manager-display-polish.md) |
 | I032-04 | draft-1 AI JSON import + catalog-assisted Build JSON 1.0 conversion | Done | **Accept 2026-05-26**。Import draft-1 後可用 catalog 生成 1.0 candidate，標記無法自動處理項，允許手動修改並保存為 1.0 schema；follow-up 支援詞綴模板、chip 排序、source-priority dedup、attribute tag 與 `upgradeByAffix`。Task doc: [I032-04](./sprints/Sprint%209/I032-04-draft-import-catalog-conversion.md) |
 | ad-hoc-017 | BD Manager 標籤切換保留詞綴 | Done | **Conditional Accept 2026-05-27**。切換 category 標籤時保留已選擇的 affix chip；新標籤不支援時改為「需要修改」樣式而非刪除。驗收補充：log 對照表與既有 i18n warning 清理轉交 ad-hoc-015。Task doc: [ad-hoc-017](./sprints/Sprint%209/ad-hoc-017-bd-manager-affix-retain-on-tag-switch.md) |
 | ad-hoc-016 | draft-1 prompt 優化 + conversion 強化 + UI 問題引導 | Done | **P1–P5 完成 2026-05-27**；**Accept 2026-05-27**（本地 UI 驗收）。draft schema + 三語 prompt（`promptVersion` 仍 `"1"`）+ conversion（category/source/upgrade/template）；Issue Summary + inline 標記 + template 確認。Task doc: [ad-hoc-016](./sprints/Sprint%209/ad-hoc-016-draft-prompt-optimization-conversion-ui.md) |
+| ad-hoc-018 | draft prompt 優化 + draft JSON schema 調整（Sprint 9 延伸） | Done | **Accept 2026-05-27**。三語 prompt／draft schema 收斂；`prepare_draft_document`；legacy 欄位剝離。Task doc: [ad-hoc-018](./sprints/Sprint%209/ad-hoc-018-draft-prompt-schema-refine.md) |
+| ad-hoc-019 | BD Manager transition UI + DnD + Mobalytics shorthand | Done | **Accept 2026-05-27**。階段 transition 面板與 bucket 排序；pointer 詞綴／transition 拖拽；`affix_shorthand` conversion；`bd-ui-dnd` log。Task doc: [ad-hoc-019](./sprints/Sprint%209/ad-hoc-019-bd-manager-transition-dnd-shorthand.md) |
 
 本 sprint 刻意不包含：I004-01 / I031-01（仍可排但本輪先處理 ad-hoc-013 handoff）；I030-05（維持 Deferred）；I032-03 舊發布 gate（由 I032-04 先處理 draft import / conversion）；e2e test infra；I027-02；I011 / I012 大批量資料擴充；ad-hoc-005（Deferred）。
 
@@ -171,8 +173,10 @@ Parent item 狀態應由其已定義 task 回推：全部 task 都 `Done` 時 it
 | ad-hoc-009 | — | Overlay dev 區域卡 hint／rewards 內聯編輯 | Sprint 6 | Done | 無 | devMode 區域卡 header 編輯 toggle（session）；map 改 hint/rewards；town 改上一張 map 的 townHint + town 標簽 rewards；無 config 時在 `areas.json` 創建 entry；自動儲存。**Accept 2026-05-23**。Task doc: [ad-hoc-009](./sprints/Sprint%206/ad-hoc-009-overlay-dev-area-edit.md) |
 | ad-hoc-013 | — | 三 app 全 component feature validation + 修復 | Sprint 8 | Done | I030-09, I030-08（軟依賴） | **Accept 2026-05-26 by scope cut**。已修 BD Manager 簡中 catalog 顯示、底材/詞綴 locale-aware 顯示與 Overlay areas dev edit contract；飾品抓取/清洗/DB、剩餘 BD Manager 顯示 polish、draft import 轉換 handoff Sprint 9。Task doc: [ad-hoc-013](./sprints/Sprint%208/ad-hoc-013-component-feature-validation.md) |
 | ad-hoc-014 | — (catalog pipeline) | 飾品 item bases 抓取、清洗、生成 DB | Sprint 9 | Done | I029-01, I029-02, I029-04, ad-hoc-013 | **Accept 2026-05-26**。補 rings / belts / amulets item-bases fetch、clean、candidate DB generation；新增 category blacklist；驗證三語 localized text。Task doc: [ad-hoc-014](./sprints/Sprint%209/ad-hoc-014-accessory-item-bases-catalog.md) |
-| ad-hoc-015 | — | BD Manager 顯示優化 | Sprint 9 | Planned | ad-hoc-013 | 三語顯示 polish、missing i18n key、raw slug fallback、slot / affix / empty-state 顯示掃描；與 ad-hoc-014 協同驗飾品 slot。Task doc: [ad-hoc-015](./sprints/Sprint%209/ad-hoc-015-bd-manager-display-polish.md) |
+| ad-hoc-015 | — | BD Manager 顯示優化 | Sprint 9 | Deferred | ad-hoc-013 | **Deferred 2026-05-27**。延後處理三語顯示 polish、missing i18n key、raw slug fallback、slot / affix / empty-state 顯示掃描。Task doc: [ad-hoc-015](./sprints/Sprint%209/ad-hoc-015-bd-manager-display-polish.md) |
 | ad-hoc-017 | I032 | BD Manager 標籤切換保留詞綴 | Sprint 9 | Done | I032-04 | **Conditional Accept 2026-05-27**。切換 category 標籤時保留已選擇的 affix chip；新標籤不支援時改為「需要修改」樣式而非刪除。驗收補充：log 對照表與既有 i18n warning 清理轉交 ad-hoc-015。Task doc: [ad-hoc-017](./sprints/Sprint%209/ad-hoc-017-bd-manager-affix-retain-on-tag-switch.md) |
+| ad-hoc-019 | I032 | BD Manager transition UI + DnD + Mobalytics shorthand | Sprint 9 | Done | I032-04, ad-hoc-016 | **Accept 2026-05-27**。transition 面板／bucket 排序；pointer 詞綴與 transition 拖拽；`bd-ui-dnd` info log；Mobalytics shorthand conversion。Task doc: [ad-hoc-019](./sprints/Sprint%209/ad-hoc-019-bd-manager-transition-dnd-shorthand.md) |
+| ad-hoc-018 | I032 | draft prompt 優化 + draft JSON schema 調整（Sprint 9 延伸） | Sprint 9 | Done | ad-hoc-016 | **Accept 2026-05-27**。prompt／schema 對齊；`prepare_draft_document`；legacy draft 欄位剝離。Task doc: [ad-hoc-018](./sprints/Sprint%209/ad-hoc-018-draft-prompt-schema-refine.md) |
 
 ## Sprint History
 

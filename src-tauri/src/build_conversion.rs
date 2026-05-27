@@ -6,8 +6,11 @@ use rusqlite::{params, Connection};
 use serde::Serialize;
 use serde_json::{json, Value};
 
+use crate::affix_shorthand::{
+    resolve_pseudo_affix_kind, PseudoAffixKind, PSEUDO_AFFIX_MOD_FAMILY,
+};
 use crate::build_data::{BuildInfo, SUPPORTED_BUILD_SCHEMA_VERSION};
-use crate::build_draft::{load_build_draft, validate_draft_document};
+use crate::build_draft::{load_build_draft, prepare_draft_document};
 use crate::paths;
 use crate::storage::catalog_db;
 use crate::storage::{
@@ -120,8 +123,8 @@ pub fn convert_build_draft(build_file: &str) -> Result<BuildDraftConversionResul
         "convert_build_draft start file={build_file}"
     );
 
-    let draft = load_build_draft(build_file)?;
-    validate_draft_document(&draft)?;
+    let mut draft = load_build_draft(build_file)?;
+    prepare_draft_document(&mut draft)?;
     let db = catalog_db();
     let conn = db.connection().map_err(|error| error.to_string())?;
     let match_locale = normalize_build_language(&string_field(&draft, "language"));
@@ -542,6 +545,101 @@ fn convert_gear(
                         "generationType": infer_generation_type(&note)
                             .unwrap_or_else(|| "prefix".to_string()),
                     })
+                } else if is_flat_damage_shorthand(&input) {
+                    let pseudo_kind =
+                        resolve_pseudo_affix_kind(&input).unwrap_or(PseudoAffixKind::ElementalDamage);
+                    let draft_source = if label.trim().is_empty() {
+                        input.clone()
+                    } else {
+                        label.clone()
+                    };
+                    diagnostics.push(BuildDraftConversionDiagnostic {
+                        severity: "warning".to_string(),
+                        status: "pseudoAffix".to_string(),
+                        domain: "modifiers".to_string(),
+                        path: template_path.clone(),
+                        input: input.clone(),
+                        matched_ref: Some(pseudo_kind.slug().to_string()),
+                        label: Some(draft_source.clone()),
+                        message: pseudo_affix_diagnostic_message(pseudo_kind),
+                    });
+
+                    // Flat damage shorthand should fan out into:
+                    // 1) [Pseudo] Elemental Damage
+                    // 2) [Normal Prefix] Adds # to # Physical Damage (when catalog match exists).
+                    let pseudo_value = json!({
+                        "modFamily": PSEUDO_AFFIX_MOD_FAMILY,
+                        "generationType": infer_generation_type(&note)
+                            .unwrap_or_else(|| default_generation_for_pseudo(pseudo_kind)),
+                        "sourceType": "normal",
+                        "template": format!("pseudo:{}", pseudo_kind.slug()),
+                        "pseudoAffix": pseudo_kind.slug(),
+                        "draftSourceLabel": draft_source.clone(),
+                    });
+
+                    if let Some(matched) =
+                        match_flat_damage_physical_template(&catalog.affix_templates, &base_slug)
+                    {
+                        push_template_match_diagnostic(
+                            &template_path,
+                            &input,
+                            &matched,
+                            diagnostics,
+                        );
+                        let entry = localize_affix_template_entry(
+                            display_affix_template_index(catalog),
+                            &base_slug,
+                            &matched.entry,
+                            &[input.as_str(), label.as_str()],
+                        );
+                        let mut physical_value = json!({
+                            "modFamily": entry.mod_family,
+                            "generationType": entry.generation_type,
+                            "sourceType": entry.source_type,
+                            "template": entry.template,
+                        });
+                        if matched.status == MatchStatus::LowConfidence {
+                            if let Some(map) = physical_value.as_object_mut() {
+                                map.insert("templateMatchPending".to_string(), Value::Bool(true));
+                                map.insert(
+                                    "draftSourceLabel".to_string(),
+                                    Value::String(draft_source.clone()),
+                                );
+                            }
+                        }
+                        matched_affix_snapshot = Some(physical_value.clone());
+                        affixes.push(pseudo_value);
+                        physical_value
+                    } else {
+                        // Keep at least pseudo elemental damage when we cannot
+                        // find a suitable physical template for this base type.
+                        pseudo_value
+                    }
+                } else if let Some(pseudo_kind) = resolve_pseudo_affix_kind(&input) {
+                    let draft_source = if label.trim().is_empty() {
+                        input.clone()
+                    } else {
+                        label.clone()
+                    };
+                    diagnostics.push(BuildDraftConversionDiagnostic {
+                        severity: "warning".to_string(),
+                        status: "pseudoAffix".to_string(),
+                        domain: "modifiers".to_string(),
+                        path: template_path.clone(),
+                        input: input.clone(),
+                        matched_ref: Some(pseudo_kind.slug().to_string()),
+                        label: Some(draft_source.clone()),
+                        message: pseudo_affix_diagnostic_message(pseudo_kind),
+                    });
+                    json!({
+                        "modFamily": PSEUDO_AFFIX_MOD_FAMILY,
+                        "generationType": infer_generation_type(&note)
+                            .unwrap_or_else(|| default_generation_for_pseudo(pseudo_kind)),
+                        "sourceType": "normal",
+                        "template": format!("pseudo:{}", pseudo_kind.slug()),
+                        "pseudoAffix": pseudo_kind.slug(),
+                        "draftSourceLabel": draft_source,
+                    })
                 } else if let Some(matched) =
                     match_affix_template(&catalog.affix_templates, &base_slug, &input)
                 {
@@ -958,6 +1056,148 @@ fn affix_template_compact_key(text: &str) -> String {
     normalize_match_text(text)
 }
 
+fn affix_query_compact_aliases(query_compact: &str) -> Vec<String> {
+    let mut aliases = vec![query_compact.to_string()];
+    match query_compact {
+        "attackspersecond" | "attackpersecond" | "aps" => {
+            aliases.push("increasedattackspeed".to_string());
+            aliases.push("localincreasedattackspeed".to_string());
+        }
+        "ipd" | "physicaldamagepercent" | "increasedphysicaldamagepercent" => {
+            aliases.push("increasedphysicaldamage".to_string());
+            aliases.push("localphysicaldamagepercent".to_string());
+        }
+        "flatdamage" | "flatdmg" => {
+            aliases.push("addstophysicaldamage".to_string());
+            aliases.push("physicaldamage".to_string());
+            aliases.push("addstoelementaldamage".to_string());
+            aliases.push("elementaldamage".to_string());
+        }
+        _ => {}
+    }
+    aliases.sort();
+    aliases.dedup();
+    aliases
+}
+
+fn is_flat_damage_shorthand(input: &str) -> bool {
+    matches!(
+        affix_template_compact_key(input).as_str(),
+        "flatdamage" | "flatdmg"
+    )
+}
+
+fn looks_like_physical_damage_template(entry: &AffixTemplateEntry) -> bool {
+    let template = affix_template_compact_key(&entry.template);
+    let family = affix_template_compact_key(&entry.mod_family);
+    (template.contains("physicaldamage") || family.contains("physicaldamage"))
+        && (template.contains("adds") || template.contains("to"))
+}
+
+fn match_flat_damage_physical_template(
+    index: &AffixTemplateIndex,
+    base_slug: &str,
+) -> Option<AffixTemplateMatch> {
+    let entries = index.by_base_slug.get(base_slug)?;
+    let mut best: Option<AffixTemplateEntry> = None;
+    let mut best_score = 0usize;
+    for entry in entries {
+        if entry.source_type != "normal" || entry.generation_type != "prefix" {
+            continue;
+        }
+        if !looks_like_physical_damage_template(entry) {
+            continue;
+        }
+        let compact = affix_template_compact_key(&entry.template);
+        let mut score = 0usize;
+        if compact.contains("addsto") {
+            score += 20;
+        }
+        if compact.contains("physicaldamage") {
+            score += 20;
+        }
+        if compact.contains("addstophysicaldamage") {
+            score += 40;
+        }
+        if score > best_score {
+            best_score = score;
+            best = Some(entry.clone());
+        }
+    }
+    best.map(|entry| AffixTemplateMatch {
+        status: MatchStatus::LowConfidence,
+        entry,
+    })
+}
+
+fn default_generation_for_pseudo(kind: PseudoAffixKind) -> String {
+    match kind {
+        PseudoAffixKind::Resistances => "suffix".to_string(),
+        _ => "prefix".to_string(),
+    }
+}
+
+fn pseudo_affix_diagnostic_message(kind: PseudoAffixKind) -> String {
+    match kind {
+        PseudoAffixKind::Evasion => {
+            "Mobalytics shorthand for evasion; replace with +# to Evasion Rating or #% increased Evasion Rating."
+                .to_string()
+        }
+        PseudoAffixKind::Armour => {
+            "Mobalytics shorthand for armour; replace with +# to Armour or #% increased Armour."
+                .to_string()
+        }
+        PseudoAffixKind::EnergyShield => {
+            "Mobalytics shorthand for energy shield; replace with +# to maximum Energy Shield or #% increased Energy Shield."
+                .to_string()
+        }
+        PseudoAffixKind::Resistances => {
+            "Mobalytics shorthand for resistances; replace with +# to Fire/Cold/Lightning/Chaos Resistance or all-resist."
+                .to_string()
+        }
+        PseudoAffixKind::ElementalDamage => {
+            "Mobalytics shorthand for elemental damage; replace with Adds # to Cold/Fire/Lightning Damage."
+                .to_string()
+        }
+    }
+}
+
+fn affix_match_tie_break(query_compact: &str, entry: &AffixTemplateEntry) -> i32 {
+    let template_compact = affix_template_compact_key(&entry.template);
+    let mut bonus = 0i32;
+
+    // Mobalytics "Life" → flat max life, then % max life, then regen; deprioritize hybrids.
+    if query_compact == "life" || query_compact == "生命" {
+        if entry.mod_family == "LifeRegeneration"
+            || template_compact.contains("liferegeneration")
+            || template_compact.contains("regeneration")
+            || template_compact.contains("persecond")
+        {
+            bonus -= 100;
+        }
+        if template_compact.contains("tomaximumlife") && !template_compact.contains("increased") {
+            bonus += 100;
+        } else if template_compact.contains("increased") && template_compact.contains("maximumlife")
+        {
+            bonus += 85;
+        } else if template_compact.contains("maximumlife") {
+            bonus += 70;
+        }
+        if entry.mod_family == "BaseLocalDefencesAndLife"
+            || ((template_compact.contains("armour")
+                || template_compact.contains("armor")
+                || template_compact.contains("evasion"))
+                && template_compact.contains("maximumlife"))
+        {
+            bonus -= 60;
+        } else if entry.mod_family == "IncreasedLife" {
+            bonus += 10;
+        }
+    }
+
+    bonus
+}
+
 fn match_affix_template(
     index: &AffixTemplateIndex,
     base_slug: &str,
@@ -969,6 +1209,7 @@ fn match_affix_template(
     }
     let query_display = templatize_mod_text(input);
     let query_compact = affix_template_compact_key(input);
+    let query_aliases = affix_query_compact_aliases(&query_compact);
     if query_display.len() < 2 && query_compact.len() < 2 {
         return None;
     }
@@ -983,29 +1224,39 @@ fn match_affix_template(
         }
     }
 
-    let mut best_contains: Option<(AffixTemplateEntry, usize)> = None;
+    let mut best_contains: Option<(AffixTemplateEntry, usize, i32)> = None;
     for entry in entries {
         let template_compact = affix_template_compact_key(&entry.template);
-        if query_compact.len() < 4 || template_compact.len() < 4 {
-            continue;
+        let mut best_entry_score = 0usize;
+        let mut best_alias_for_entry = query_compact.as_str();
+        for alias in &query_aliases {
+            if alias.len() < 4 || template_compact.len() < 4 {
+                continue;
+            }
+            let score = if template_compact.contains(alias) {
+                alias.len()
+            } else if alias.contains(&template_compact) {
+                template_compact.len()
+            } else {
+                0
+            };
+            if score > best_entry_score {
+                best_entry_score = score;
+                best_alias_for_entry = alias;
+            }
         }
-        let score = if template_compact.contains(&query_compact) {
-            query_compact.len()
-        } else if query_compact.contains(&template_compact) {
-            template_compact.len()
-        } else {
-            0
-        };
-        if score > 0 {
-            let replace = best_contains
-                .as_ref()
-                .is_none_or(|(_, best_score)| score > *best_score);
+        if best_entry_score > 0 {
+            let tie_break = affix_match_tie_break(best_alias_for_entry, entry);
+            let replace = best_contains.as_ref().is_none_or(|(_, best_score, best_tie)| {
+                best_entry_score > *best_score
+                    || (best_entry_score == *best_score && tie_break > *best_tie)
+            });
             if replace {
-                best_contains = Some((entry.clone(), score));
+                best_contains = Some((entry.clone(), best_entry_score, tie_break));
             }
         }
     }
-    if let Some((entry, _)) = best_contains {
+    if let Some((entry, _, _)) = best_contains {
         return Some(AffixTemplateMatch {
             status: MatchStatus::LowConfidence,
             entry,
@@ -1015,7 +1266,11 @@ fn match_affix_template(
     let mut best_lev: Option<(AffixTemplateEntry, usize)> = None;
     for entry in entries {
         let template_compact = affix_template_compact_key(&entry.template);
-        let distance = levenshtein_limited(&query_compact, &template_compact, 4);
+        let distance = query_aliases
+            .iter()
+            .map(|alias| levenshtein_limited(alias, &template_compact, 4))
+            .min()
+            .unwrap_or(5);
         if distance <= 3
             && best_lev
                 .as_ref()
@@ -1233,11 +1488,6 @@ fn validate_build_refs(build: &BuildInfo, catalog: &ConversionCatalog) -> Result
                 .ok_or_else(|| {
                     format!("stages[{stage_index}].gear[{gear_index}].baseRefs must be an array")
                 })?;
-            if base_refs.is_empty() {
-                return Err(format!(
-                    "stages[{stage_index}].gear[{gear_index}] has no valid baseRefs"
-                ));
-            }
             for (base_index, base) in base_refs.iter().enumerate() {
                 let base = base.as_str().unwrap_or_default();
                 if !catalog.valid_item_bases.contains(base) {
@@ -1257,6 +1507,18 @@ fn validate_build_refs(build: &BuildInfo, catalog: &ConversionCatalog) -> Result
                     .get("modFamily")
                     .and_then(Value::as_str)
                     .unwrap_or_default();
+                if family == PSEUDO_AFFIX_MOD_FAMILY {
+                    let pseudo = affix
+                        .get("pseudoAffix")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default();
+                    if pseudo.trim().is_empty() {
+                        return Err(format!(
+                            "pseudo modFamily requires pseudoAffix at stages[{stage_index}].gear[{gear_index}].affixes[{affix_index}]"
+                        ));
+                    }
+                    continue;
+                }
                 if !catalog.valid_modifier_families.contains(family) {
                     return Err(format!(
                         "invalid modFamily at stages[{stage_index}].gear[{gear_index}].affixes[{affix_index}]: {family}"
@@ -1752,6 +2014,57 @@ mod tests {
     use super::*;
 
     #[test]
+    fn life_shorthand_prefers_flat_max_life_over_percent_and_regen() {
+        let regen = AffixTemplateEntry {
+            template: "# Life Regeneration per second".to_string(),
+            mod_family: "LifeRegeneration".to_string(),
+            generation_type: "suffix".to_string(),
+            source_type: "normal".to_string(),
+        };
+        let percent = AffixTemplateEntry {
+            template: "#% increased maximum Life".to_string(),
+            mod_family: "IncreasedLife".to_string(),
+            generation_type: "prefix".to_string(),
+            source_type: "normal".to_string(),
+        };
+        let flat = AffixTemplateEntry {
+            template: "+# to maximum Life".to_string(),
+            mod_family: "IncreasedLife".to_string(),
+            generation_type: "prefix".to_string(),
+            source_type: "normal".to_string(),
+        };
+        let mut index = AffixTemplateIndex::default();
+        index.by_base_slug.insert(
+            "Body_Armours".to_string(),
+            vec![regen.clone(), percent, flat.clone()],
+        );
+        let matched = match_affix_template(&index, "Body_Armours", "Life").expect("match");
+        assert_eq!(matched.entry.template, flat.template);
+    }
+
+    #[test]
+    fn life_shorthand_prefers_maximum_life_over_regeneration() {
+        let regen = AffixTemplateEntry {
+            template: "# Life Regeneration per second".to_string(),
+            mod_family: "LifeRegeneration".to_string(),
+            generation_type: "suffix".to_string(),
+            source_type: "normal".to_string(),
+        };
+        let max_life = AffixTemplateEntry {
+            template: "+# to maximum Life".to_string(),
+            mod_family: "IncreasedLife".to_string(),
+            generation_type: "prefix".to_string(),
+            source_type: "normal".to_string(),
+        };
+        let mut index = AffixTemplateIndex::default();
+        index
+            .by_base_slug
+            .insert("Body_Armours".to_string(), vec![regen, max_life]);
+        let matched = match_affix_template(&index, "Body_Armours", "Life").expect("match");
+        assert_eq!(matched.entry.template, "+# to maximum Life");
+    }
+
+    #[test]
     fn pick_best_affix_template_disambiguates_projectile_vs_attack() {
         let attack = AffixTemplateEntry {
             template: "+# to Level of all Attack Skills".to_string(),
@@ -1801,6 +2114,38 @@ mod tests {
                 "Rapid Attacks".to_string()
             ]
         );
+    }
+
+    #[test]
+    fn affix_query_aliases_cover_common_mobalytics_shorthands() {
+        assert!(affix_query_compact_aliases("attackspersecond").contains(&"increasedattackspeed".to_string()));
+        assert!(affix_query_compact_aliases("ipd").contains(&"increasedphysicaldamage".to_string()));
+        assert!(affix_query_compact_aliases("flatdmg").contains(&"addstophysicaldamage".to_string()));
+        assert!(affix_query_compact_aliases("flatdamage").contains(&"addstoelementaldamage".to_string()));
+    }
+
+    #[test]
+    fn flat_damage_prefers_normal_prefix_physical_template() {
+        let mut index = AffixTemplateIndex::default();
+        index.by_base_slug.insert(
+            "Bows".to_string(),
+            vec![
+                AffixTemplateEntry {
+                    template: "Adds # to # Elemental Damage".to_string(),
+                    mod_family: "ElementalDamage".to_string(),
+                    generation_type: "prefix".to_string(),
+                    source_type: "normal".to_string(),
+                },
+                AffixTemplateEntry {
+                    template: "Adds # to # Physical Damage".to_string(),
+                    mod_family: "PhysicalDamage".to_string(),
+                    generation_type: "prefix".to_string(),
+                    source_type: "normal".to_string(),
+                },
+            ],
+        );
+        let matched = match_flat_damage_physical_template(&index, "Bows").expect("match");
+        assert_eq!(matched.entry.template, "Adds # to # Physical Damage");
     }
 
     // P3-A tests

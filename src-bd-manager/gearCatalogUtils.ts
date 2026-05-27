@@ -26,6 +26,26 @@ export const BD_MANAGER_MODIFIER_SOURCES: readonly ModifierSourceType[] = [
   "perfect_essence",
 ] as const;
 
+export const PSEUDO_AFFIX_MOD_FAMILY = "MobalyticsPseudo";
+const PSEUDO_TEMPLATE_PREFIX = "pseudo:";
+
+const ELEMENTAL_DAMAGE_MOD_FAMILIES = new Set([
+  "ColdDamage",
+  "FireDamage",
+  "LightningDamage",
+  "ElementalDamage",
+]);
+
+type PseudoAffixKind =
+  | "elemental_damage"
+  | "resistances"
+  | "evasion"
+  | "armour"
+  | "energy_shield"
+  | "evasion_armour"
+  | "evasion_energy_shield"
+  | "armour_energy_shield";
+
 /**
  * Stable ordering for generation types inside the affix picker modal.
  * Prefix before suffix mirrors the poe2db tree layout and the previous tab UI.
@@ -151,7 +171,106 @@ function semanticCompactTokens(text: string): string[] {
     tokens.add("攻擊");
     tokens.add("攻击");
   }
+  if (compact === "life" || lower === "life" || compact === "生命") {
+    tokens.add("life");
+    tokens.add("生命");
+    tokens.add("maximumlife");
+  }
   return [...tokens];
+}
+
+/** Mobalytics draft shorthand `Life` / `生命`. */
+export function isLifeMobalyticsHint(hint: string | undefined): boolean {
+  if (!hint?.trim()) {
+    return false;
+  }
+  const compact = affixTemplateCompactKey(hint);
+  return compact === "life" || compact === "生命";
+}
+
+/** Prefer flat max life, then % max life, then regen; deprioritize hybrid defence+life. */
+export function affixLifeTieBreak(option: GearAffixOption): number {
+  const templateCompact = affixTemplateCompactKey(option.template);
+  let bonus = 0;
+  if (
+    option.modFamily === "LifeRegeneration" ||
+    templateCompact.includes("liferegeneration") ||
+    templateCompact.includes("regeneration") ||
+    templateCompact.includes("persecond")
+  ) {
+    bonus -= 100;
+  }
+  if (
+    templateCompact.includes("tomaximumlife") &&
+    !templateCompact.includes("increased")
+  ) {
+    bonus += 100;
+  } else if (
+    templateCompact.includes("increased") &&
+    templateCompact.includes("maximumlife")
+  ) {
+    bonus += 85;
+  } else if (templateCompact.includes("maximumlife")) {
+    bonus += 70;
+  }
+  if (
+    option.modFamily === "BaseLocalDefencesAndLife" ||
+    ((templateCompact.includes("armour") ||
+      templateCompact.includes("armor") ||
+      templateCompact.includes("evasion") ||
+      templateCompact.includes("護甲") ||
+      templateCompact.includes("护甲") ||
+      templateCompact.includes("閃避") ||
+      templateCompact.includes("闪避")) &&
+      templateCompact.includes("maximumlife"))
+  ) {
+    bonus -= 60;
+  }
+  if (option.modFamily === "IncreasedLife") {
+    bonus += 10;
+  }
+  return bonus;
+}
+
+export function pseudoAffixKindLabel(kind: string, t: TFunction): string {
+  return t(`gear.pseudoAffixKind.${kind}`, kind);
+}
+
+export function pickBestLifeAffixPickerOption(
+  affix: BuildGearAffix,
+  pickerOptions: AffixPickerOption[],
+): AffixPickerOption | null {
+  const hints = [affix.draftSourceLabel, affix.template].filter(
+    (value): value is string => Boolean(value?.trim()),
+  );
+  if (!hints.some((hint) => isLifeMobalyticsHint(hint))) {
+    return null;
+  }
+  let best: { row: AffixPickerOption; score: number } | null = null;
+  for (const row of pickerOptions) {
+    if (row.option.modFamily === PSEUDO_AFFIX_MOD_FAMILY) {
+      continue;
+    }
+    const templateCompact = affixTemplateCompactKey(row.option.template);
+    const relatesToLife =
+      templateCompact.includes("life") ||
+      templateCompact.includes("生命") ||
+      row.option.modFamily.includes("Life");
+    if (!relatesToLife) {
+      continue;
+    }
+    const overlap = Math.max(
+      ...hints.map((hint) => scoreAffixHintAgainstOption(hint, row.option)),
+      0,
+    );
+    const score = overlap + affixLifeTieBreak(row.option);
+    if (!best || score > best.score) {
+      best = { row, score };
+    } else if (score === best.score) {
+      return null;
+    }
+  }
+  return best?.row ?? null;
 }
 
 function scoreAffixHintAgainstOption(
@@ -209,7 +328,18 @@ function disambiguateAffixPickerOptions(
     if (!best || score > best.score) {
       best = { row, score };
     } else if (score === best.score) {
-      return null;
+      const lifeHint = hints.some((hint) => isLifeMobalyticsHint(hint));
+      if (lifeHint) {
+        const leftLife = affixLifeTieBreak(row.option);
+        const rightLife = affixLifeTieBreak(best.row.option);
+        if (leftLife > rightLife) {
+          best = { row, score };
+        } else if (leftLife === rightLife) {
+          return null;
+        }
+      } else {
+        return null;
+      }
     }
   }
   return best?.row ?? null;
@@ -229,6 +359,21 @@ export function resolveAffixPickerOption(
     );
     if (exact) {
       return exact;
+    }
+  }
+  if (
+    affix.modFamily === PSEUDO_AFFIX_MOD_FAMILY &&
+    affix.pseudoAffix?.trim()
+  ) {
+    const pseudoTemplate = `${PSEUDO_TEMPLATE_PREFIX}${affix.pseudoAffix.trim()}`;
+    const pseudoMatch = pickerOptions.find(
+      (row) =>
+        row.option.modFamily === PSEUDO_AFFIX_MOD_FAMILY &&
+        row.option.template === pseudoTemplate &&
+        row.option.generationType === affix.generationType,
+    );
+    if (pseudoMatch) {
+      return pseudoMatch;
     }
   }
   const identityMatches = pickerOptions.filter(
@@ -286,6 +431,175 @@ function formatAttributeTag(
   return `[${labels.join(", ")}]`;
 }
 
+function compactAffixText(text: string): string {
+  return affixTemplateCompactKey(text);
+}
+
+function optionAffixCompactText(option: GearAffixOption): string {
+  return compactAffixText(
+    `${option.label} ${option.template} ${option.modFamily}`,
+  );
+}
+
+function optionMatchesElementalDamage(option: GearAffixOption): boolean {
+  if (ELEMENTAL_DAMAGE_MOD_FAMILIES.has(option.modFamily)) {
+    return true;
+  }
+  const text = optionAffixCompactText(option);
+  return (
+    text.includes("colddamage") ||
+    text.includes("firedamage") ||
+    text.includes("lightningdamage") ||
+    text.includes("elementaldamage") ||
+    text.includes("addstoelementaldamage") ||
+    text.includes("元素点伤") ||
+    text.includes("元素點傷") ||
+    text.includes("元素傷害") ||
+    text.includes("元素伤害") ||
+    text.includes("冰冷傷害") ||
+    text.includes("冰冷伤害") ||
+    text.includes("火焰傷害") ||
+    text.includes("火焰伤害") ||
+    text.includes("閃電傷害") ||
+    text.includes("闪电伤害") ||
+    (text.includes("adds") &&
+      text.includes("damage") &&
+      (text.includes("cold") ||
+        text.includes("fire") ||
+        text.includes("lightning") ||
+        text.includes("elemental") ||
+        text.includes("冰冷") ||
+        text.includes("火焰") ||
+        text.includes("閃電") ||
+        text.includes("闪电")))
+  );
+}
+
+function hasPseudoSignal(
+  options: GearAffixOption[],
+  predicate: (text: string) => boolean,
+): boolean {
+  return countPseudoSignals(options, predicate) > 0;
+}
+
+function countPseudoSignals(
+  options: GearAffixOption[],
+  predicate: (text: string) => boolean,
+): number {
+  let count = 0;
+  for (const option of options) {
+    const text = optionAffixCompactText(option);
+    if (predicate(text)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function buildPseudoAffixOptions(
+  options: GearAffixOption[],
+  t: TFunction,
+): GearAffixOption[] {
+  const pseudoKinds: PseudoAffixKind[] = [];
+
+  const hasElementalDamage = options.some(optionMatchesElementalDamage);
+  if (hasElementalDamage) {
+    pseudoKinds.push("elemental_damage");
+  }
+
+  const hasResistance = hasPseudoSignal(
+    options,
+    (text) =>
+      text.includes("resistance") ||
+      text.includes("抗性") ||
+      text.includes("allresistances"),
+  );
+  if (hasResistance) {
+    pseudoKinds.push("resistances");
+  }
+
+  const hasEvasion = hasPseudoSignal(
+    options,
+    (text) =>
+      text.includes("evasionrating") || text.includes("閃避") || text.includes("闪避"),
+  );
+  if (hasEvasion) {
+    pseudoKinds.push("evasion");
+  }
+
+  const hasArmour = hasPseudoSignal(
+    options,
+    (text) =>
+      text.includes("armour") ||
+      text.includes("armor") ||
+      text.includes("護甲") ||
+      text.includes("护甲"),
+  );
+  if (hasArmour) {
+    pseudoKinds.push("armour");
+  }
+
+  const hasEnergyShield = hasPseudoSignal(
+    options,
+    (text) =>
+      text.includes("energyshield") ||
+      text.includes("能量護盾") ||
+      text.includes("能量护盾"),
+  );
+  if (hasEnergyShield) {
+    pseudoKinds.push("energy_shield");
+  }
+
+  const evasionArmourCount = countPseudoSignals(
+    options,
+    (text) =>
+      (text.includes("evasion") || text.includes("閃避") || text.includes("闪避")) &&
+      (text.includes("armour") ||
+        text.includes("armor") ||
+        text.includes("護甲") ||
+        text.includes("护甲")),
+  );
+  if (evasionArmourCount >= 2) {
+    pseudoKinds.push("evasion_armour");
+  }
+
+  const evasionEnergyShieldCount = countPseudoSignals(
+    options,
+    (text) =>
+      (text.includes("evasion") || text.includes("閃避") || text.includes("闪避")) &&
+      (text.includes("energyshield") ||
+        text.includes("能量護盾") ||
+        text.includes("能量护盾")),
+  );
+  if (evasionEnergyShieldCount >= 2) {
+    pseudoKinds.push("evasion_energy_shield");
+  }
+
+  const armourEnergyShieldCount = countPseudoSignals(
+    options,
+    (text) =>
+      (text.includes("armour") ||
+        text.includes("armor") ||
+        text.includes("護甲") ||
+        text.includes("护甲")) &&
+      (text.includes("energyshield") ||
+        text.includes("能量護盾") ||
+        text.includes("能量护盾")),
+  );
+  if (armourEnergyShieldCount >= 2) {
+    pseudoKinds.push("armour_energy_shield");
+  }
+
+  return pseudoKinds.map((kind) => ({
+    label: pseudoAffixKindLabel(kind, t),
+    modFamily: PSEUDO_AFFIX_MOD_FAMILY,
+    generationType: kind === "resistances" ? "suffix" : "prefix",
+    sourceType: "normal" as const,
+    template: `${PSEUDO_TEMPLATE_PREFIX}${kind}`,
+    attributeCodes: [],
+  }));
+}
+
 /**
  * Produce the flat, sorted list of picker rows for a single category — one
  * entry per templated affix option, with a localized `[source gen]` label
@@ -299,7 +613,8 @@ export function flatAffixPickerOptions(
   t: TFunction,
 ): AffixPickerOption[] {
   const rows: AffixPickerOption[] = [];
-  for (const option of options) {
+  const allOptions = [...options, ...buildPseudoAffixOptions(options, t)];
+  for (const option of allOptions) {
     if (!BD_MANAGER_MODIFIER_SOURCES.includes(option.sourceType)) {
       continue;
     }
@@ -315,13 +630,16 @@ export function flatAffixPickerOptions(
     );
     const tabLabel = t(`gear.affixSubTab.${i18nKey}`);
     const attributeTag = formatAttributeTag(option.attributeCodes ?? [], t);
+    const isPseudo = option.modFamily === PSEUDO_AFFIX_MOD_FAMILY;
     // Splice attribute tag (when present) between the source-gen prefix and
     // the templated mod text so partial-coverage affixes read as
     // `[基礎 後綴] [力, 力敏, 力智] +# 力量` while universal ones stay
-    // `[基礎 後綴] +# 生命`.
-    const label = attributeTag
-      ? `[${tabLabel}] ${attributeTag} ${option.label}`
-      : `[${tabLabel}] ${option.label}`;
+    // `[基礎 後綴] +# 生命`. Pseudo rows use `[PSEUDO] <kind>` only (no tab prefix).
+    const label = isPseudo
+      ? t("gear.affixPseudoChip", { label: option.label })
+      : attributeTag
+        ? `[${tabLabel}] ${attributeTag} ${option.label}`
+        : `[${tabLabel}] ${option.label}`;
     rows.push({
       value: affixOptionValue(option),
       label,
@@ -329,6 +647,11 @@ export function flatAffixPickerOptions(
     });
   }
   rows.sort((left, right) => {
+    const leftPseudo = left.option.modFamily === PSEUDO_AFFIX_MOD_FAMILY;
+    const rightPseudo = right.option.modFamily === PSEUDO_AFFIX_MOD_FAMILY;
+    if (leftPseudo !== rightPseudo) {
+      return leftPseudo ? -1 : 1;
+    }
     const leftSource = BD_MANAGER_MODIFIER_SOURCES.indexOf(
       left.option.sourceType,
     );

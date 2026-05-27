@@ -1,3 +1,4 @@
+mod affix_shorthand;
 mod app_log;
 mod area_catalog_dev_edit;
 mod area_hints;

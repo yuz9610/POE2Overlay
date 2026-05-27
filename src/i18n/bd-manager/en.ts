@@ -60,6 +60,11 @@ export default {
     retry: "Retry",
     catalogPartialFailure:
       "Some catalog data failed to load. Auto-complete and validation may be limited.",
+    catalogName: {
+      areas: "Areas",
+      gear: "Gear",
+      gems: "Gems",
+    },
   },
   draftConversion: {
     convertButton: "Convert to 1.0",
@@ -91,8 +96,11 @@ export default {
     upgradeCandidateConfirm: "Use as upgrade driver",
     upgradeCandidateDismiss: "Ignore",
     templateCandidateHint:
-      'Draft "{{source}}" was matched to catalog template "{{template}}". Confirm or pick another affix.',
+      'Draft "{{source}}" was matched to catalog template "{{template}}"{{with}}. Confirm or pick another affix.',
+    templateCandidateWith: ' with "{{label}}"',
     templateCandidateConfirm: "Confirm template match",
+    publishBlockedPseudo:
+      "Replace all [PSEUDO] affix chips with catalog affixes before publishing.",
     domains: {
       gems: "Skills / Gems",
       "item-bases": "Item bases",
@@ -110,6 +118,7 @@ export default {
       none: "Unresolved",
       sourceTypeUnresolved: "Source unresolved",
       upgradeTargetUnresolved: "Upgrade target unresolved",
+      pseudoAffix: "Mobalytics shorthand",
     },
   },
   metadata: {
@@ -286,6 +295,15 @@ export default {
     requirementsSpirit: "Spirit",
     requirementsNote:
       "Sum of support gem attributes; spirit covers spirit-skill reservation plus extra reservation from supports.",
+    transitionRequiresCatalog:
+      "Skill gem catalog is not ready; cannot compute stage transition.",
+    transitionLoading: "Stage transition: loading gem data…",
+    transitionEmpty: "No newly added skill/support/spirit gems in this stage.",
+    transitionTitle: "Stage transition (entering this stage)",
+    transitionAttributes: "Attribute change:",
+    transitionSupportsPrefix: "Support gems",
+    transitionSkillsPrefix: "Skill gems",
+    transitionSpiritsPrefix: "Spirit gems",
   },
   gear: {
     moduleTitle: "Gear",
@@ -324,6 +342,7 @@ export default {
     affixCardRemove: "Remove this affix",
     affixNeedChangeChip: "Need change: {{label}}",
     affixPendingConfirmChip: "Confirm: {{source}}",
+    affixPseudoChip: "[PSEUDO] {{label}}",
     affixReplacePromptTitle: " — click to pick a catalog affix",
     addAffixLabel: "Add",
     fieldUpgradeDriver: "Upgrade driver",
@@ -348,6 +367,17 @@ export default {
     },
     labelOptionFallback: "(No catalog options)",
     fallbackLabel: "Weapon",
+    pseudoAffixKind: {
+      life: "Life",
+      evasion: "Evasion",
+      armour: "Armour",
+      evasion_armour: "Evasion and Armour",
+      evasion_energy_shield: "Evasion and Energy Shield",
+      armour_energy_shield: "Armour and Energy Shield",
+      energy_shield: "Energy Shield",
+      resistances: "Resistances",
+      elemental_damage: "adds # to # Elemental Damage",
+    },
     affixLabel: {
       PhysicalDamage: "Added physical damage",
       ElementalDamage: "Added elemental damage",

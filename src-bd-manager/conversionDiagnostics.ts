@@ -16,7 +16,8 @@ export function diagnosticSeverity(
   }
   if (
     diagnostic.status === "lowConfidence" ||
-    diagnostic.status === "sourceTypeUnresolved"
+    diagnostic.status === "sourceTypeUnresolved" ||
+    diagnostic.status === "pseudoAffix"
   ) {
     return "warn";
   }

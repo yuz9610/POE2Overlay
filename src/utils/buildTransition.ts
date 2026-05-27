@@ -1,4 +1,8 @@
-import type { BuildStage } from "../types";
+import type {
+  BuildStage,
+  BuildStageTransition,
+  BuildStageTransitionBucket,
+} from "../types";
 import type { GemReminderConfig } from "../reminders/types";
 import type { GemIndex, SpiritReservationTotals, SupportAttributeTotals } from "./gemIndex";
 import { formatGemLabel, isMainSkillRef, slugToFallbackLabel } from "./gemIndex";
@@ -112,16 +116,21 @@ function addCounted(
   group.set(key, { count, part: { ...part, count } });
 }
 
+function defaultCutLevelForGem(gemIndex: GemIndex, slug: string): number {
+  return gemIndex.getCutLevel(slug) ?? 1;
+}
+
+/** Overlay: main skills use max level at stage min character level; others use cut_level. */
 function displayLevelForNewMain(
   mainSlug: string,
   toStage: BuildStage,
   gemIndex: GemIndex,
-  maxSkillLevel: number,
+  maxSkillLevel: number | undefined,
 ): number {
-  if (isMainSkillRef(mainSlug, toStage.mainSkillRefs)) {
+  if (maxSkillLevel !== undefined && isMainSkillRef(mainSlug, toStage.mainSkillRefs)) {
     return maxSkillLevel;
   }
-  return gemIndex.getCutLevel(mainSlug) ?? 1;
+  return defaultCutLevelForGem(gemIndex, mainSlug);
 }
 
 function bucketToLines(
@@ -139,14 +148,26 @@ function bucketToLines(
     });
 }
 
+function bucketToStored(
+  bucket: Map<number, Map<string, { count: number; part: TransitionGemPart }>>,
+): BuildStageTransitionBucket[] {
+  return [...bucket.entries()]
+    .sort(([left], [right]) => left - right)
+    .map(([level, group]) => ({
+      level,
+      gemRefs: [...group.keys()],
+    }));
+}
+
 export function computeBuildTransition(
   fromStage: BuildStage,
   toStage: BuildStage,
   gemIndex: GemIndex,
-  gemReminders: GemReminderConfig[],
+  gemReminders?: GemReminderConfig[],
 ): TransitionSummary {
-  const [toMinLevel] = toStage.levelRange;
-  const maxSkillLevel = maxSkillGemLevelAtCharacterLevel(toMinLevel, gemReminders);
+  const maxSkillLevel = gemReminders
+    ? maxSkillGemLevelAtCharacterLevel(toStage.levelRange[0], gemReminders)
+    : undefined;
 
   const fromSupports = collectSupportSlugs(fromStage.skillLinks);
   const fromMains = collectMainSlugs(fromStage.skillLinks);
@@ -246,6 +267,116 @@ export function computeBuildTransition(
     supports: bucketToLines(supportBucket),
     skills: bucketToLines(skillBucket),
     spirits: bucketToLines(spiritBucket),
+  };
+}
+
+export function computeBuildStageTransition(
+  fromStage: BuildStage,
+  toStage: BuildStage,
+  gemIndex: GemIndex,
+  gemReminders?: GemReminderConfig[],
+): BuildStageTransition {
+  const summary = computeBuildTransition(fromStage, toStage, gemIndex, gemReminders);
+  return {
+    attributes: summary.attributes,
+    supports: summary.supports.map((line) => ({
+      level: line.level,
+      gemRefs: line.parts.map((part) => part.label),
+    })),
+    skills: summary.skills.map((line) => ({
+      level: line.level,
+      gemRefs: line.parts.map((part) => part.label),
+    })),
+    spirits: summary.spirits.map((line) => ({
+      level: line.level,
+      gemRefs: line.parts.map((part) => part.label),
+    })),
+  };
+}
+
+export function computeBuildStageTransitionBySlug(
+  fromStage: BuildStage,
+  toStage: BuildStage,
+  gemIndex: GemIndex,
+  gemReminders?: GemReminderConfig[],
+): BuildStageTransition {
+  const maxSkillLevel = gemReminders
+    ? maxSkillGemLevelAtCharacterLevel(toStage.levelRange[0], gemReminders)
+    : undefined;
+  const fromSupports = collectSupportSlugs(fromStage.skillLinks);
+  const fromMains = collectMainSlugs(fromStage.skillLinks);
+  const supportBucket = new Map<
+    number,
+    Map<string, { count: number; part: TransitionGemPart }>
+  >();
+  const skillBucket = new Map<
+    number,
+    Map<string, { count: number; part: TransitionGemPart }>
+  >();
+  const spiritBucket = new Map<
+    number,
+    Map<string, { count: number; part: TransitionGemPart }>
+  >();
+
+  for (const entry of toStage.skillLinks) {
+    const refs = skillLinkGemRefs(entry);
+    const mainSlug = refs[0];
+    if (!mainSlug) {
+      continue;
+    }
+    if (!fromMains.has(mainSlug)) {
+      const isSpirit = gemIndex.isSpiritSkillLink(refs);
+      const level = displayLevelForNewMain(mainSlug, toStage, gemIndex, maxSkillLevel);
+      const bucket = isSpirit ? spiritBucket : skillBucket;
+      addCounted(bucket, level, mainSlug, {
+        label: mainSlug,
+        count: 1,
+        spirit: isSpirit,
+      });
+    }
+    for (const supportSlug of refs.slice(1)) {
+      if (fromSupports.has(supportSlug)) {
+        continue;
+      }
+      const gem = gemIndex.lookupBySlug(supportSlug);
+      const level = gem?.cut_level ?? 1;
+      addCounted(supportBucket, level, supportSlug, {
+        label: supportSlug,
+        count: 1,
+      });
+    }
+  }
+
+  const fromAttributes = gemIndex.sumSupportAttributes(fromStage.skillLinks);
+  const toAttributes = gemIndex.sumSupportAttributes(toStage.skillLinks);
+  const fromSpirit = gemIndex.sumSpiritReservation(fromStage.skillLinks);
+  const toSpirit = gemIndex.sumSpiritReservation(toStage.skillLinks);
+  const hasAttributeTotals =
+    fromAttributes.strength > 0 ||
+    fromAttributes.dexterity > 0 ||
+    fromAttributes.intelligence > 0 ||
+    toAttributes.strength > 0 ||
+    toAttributes.dexterity > 0 ||
+    toAttributes.intelligence > 0 ||
+    hasSpiritReservationTotals(fromSpirit) ||
+    hasSpiritReservationTotals(toSpirit);
+
+  return {
+    attributes: hasAttributeTotals
+      ? {
+          from: formatAttributeTotals(fromAttributes, fromSpirit),
+          to: formatAttributeTotals(toAttributes, toSpirit),
+          delta: formatAttributeDelta(
+            fromAttributes,
+            toAttributes,
+            fromSpirit,
+            toSpirit,
+          ),
+        }
+      : undefined,
+    supports: bucketToStored(supportBucket),
+    skills: bucketToStored(skillBucket),
+    spirits: bucketToStored(spiritBucket),
   };
 }
 

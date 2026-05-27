@@ -53,4 +53,4 @@
 
 ## 手動補 `extraHints`
 
-Draft 階段 AI 一律輸出 `"extraHints": []`。若要地圖提醒，可在轉成 1.0 candidate 後於 BD Manager 的 `extraHints` 表單選 catalog area 並填 hint（見 [BUILD_JSON.md § extraHints](./BUILD_JSON.md)）。
+draft-1 **不含** `extraHints`。若要地圖提醒，請在轉成 1.0 candidate 後於 BD Manager 的 `extraHints` 表單選 catalog area 並填 hint（見 [BUILD_JSON.md § extraHints](./BUILD_JSON.md)）。

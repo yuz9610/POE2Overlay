@@ -88,7 +88,7 @@ npm.cmd run tauri -- build
 ### BD Manager 界面（IA 摘要）
 
 1. **列表**（I002-03 / I002-05）：`src-bd-manager/useBuildList.ts` + `BuildListView.tsx` 顯示 `data/build/*.json` 縮略（name、檔名、職業、tags、來源、語言／版本）；單檔載入失敗仍列出行並標記錯誤；空目錄顯示 `noBuildsInData`；訂閱 `build-files-changed` 自動重新整理。`buildStateLabels.ts` 對齊 I002-01 taxonomy 文案。
-2. **詳情／編輯**（I002-04 / I002-05）：點列表進入 `BuildDetailView.tsx`；`useBuildEditor.ts` 載入／儲存（`ensureSupportedBuild` / `prepareBuildForSave`）；載入失敗專用面板；儲存失敗保留 draft 並可重試；外部改檔時 `diskUpdated` 提示（有未存編輯 warn + 重新載入／保留；無未存則自動同步）。結構化表單編輯核心欄位（`name`、`overview`、`character`、`tags`、`source`、`stages` 內 `skillLinks`／`mainSkillRefs`／`gear`、`extraHints`（`areaRef`））；`id`／`gameVersion` 唯讀；`save_build_info` 寫回 JSON（pretty-print、UTF-8 無 BOM、LF、`schemaVersion: "1.0"`（I030-09 起 runtime 1.0-only））。Catalog 聯動：`load_areas_catalog_summary`、`load_gear_catalog`、`load_gem_data`；stages 以 **分頁** 編輯，每 stage 含技能連結與裝備計畫（可「與上一階段相同」）。裝備計畫可用 `upgradeByAffix` 指定「升級依據」詞綴，讓 Overlay 以該詞綴當前 tier 取代底材名稱。Draft detail 可呼叫 `convert_build_draft` 將 `draft-1` 依 `catalog.db` 轉成 1.0 candidate，顯示 matched / low-confidence / unmatched diagnostics；`publish_converted_build` 在 Rust 端驗證所有 refs 存在於 catalog 後才寫入 `data/build/`。
+2. **詳情／編輯**（I002-04 / I002-05）：點列表進入 `BuildDetailView.tsx`；`useBuildEditor.ts` 載入／儲存（`ensureSupportedBuild` / `prepareBuildForSave`）；載入失敗專用面板；儲存失敗保留 draft 並可重試；外部改檔時 `diskUpdated` 提示（有未存編輯 warn + 重新載入／保留；無未存則自動同步）。結構化表單編輯核心欄位（`name`、`overview`、`character`、`tags`、`source`、`stages` 內 `skillLinks`／`mainSkillRefs`／`gear`、`extraHints`（`areaRef`））；`id`／`gameVersion` 唯讀；`save_build_info` 寫回 JSON（pretty-print、UTF-8 無 BOM、LF、`schemaVersion: "1.0"`（I030-09 起 runtime 1.0-only））。Catalog 聯動：`load_areas_catalog_summary`、`load_gear_catalog`、`load_gem_data`；stages 以 **分頁** 編輯，每 stage 含技能連結、**此階段 transition**（`StageSkillTransitionSection`：依 `lv{n}` 分桶，bucket 內 gem chip 可 pointer 拖拽排序）與裝備計畫（可「與上一階段相同」）。裝備計畫詞綴以 `AffixChain` 水平 chip 為 SOT，**pointer 拖拽**排序（`useDragReorder`；Tauri WebView2 不用 HTML5 DnD）；可用 `upgradeByAffix` 指定「升級依據」詞綴。Draft detail 可呼叫 `convert_build_draft` 將 `draft-1` 依 `catalog.db` 轉成 1.0 candidate（含 Mobalytics 詞綴簡寫 → `affix_shorthand` pseudo），顯示 matched / low-confidence / unmatched diagnostics；`publish_converted_build` 在 Rust 端驗證所有 refs 存在於 catalog 後才寫入 `data/build/`。
 
 ---
 
@@ -400,7 +400,7 @@ Step 5 Accept 后：删除一次性 trace；临时 `info` 降为 `debug`；**保
 | `overlay-rust-*` | Overlay Rust | `overlay-rust-app`、`overlay-rust-watcher`、`overlay-rust-window`、`overlay-rust-settings`、`overlay-rust-profiles`、`overlay-rust-hints`、`overlay-rust-build`、`overlay-rust-hotkey`、`overlay-rust-catalog` |
 | `overlay-ui-*` | Overlay 前端 | `overlay-ui-app`、`overlay-ui-layout`、`overlay-ui-compact`、`overlay-ui-settings`、`overlay-ui-cards`、`overlay-ui-walkthrough` |
 | `bd-rust-*` | BD Manager Rust | `bd-rust-app`、`bd-rust-watcher`、`bd-rust-build`、`bd-rust-catalog` |
-| `bd-ui-*` | BD Manager 前端 | `bd-ui-app`、`bd-ui-list`、`bd-ui-editor`、`bd-ui-catalog`、`bd-ui-gear`、`bd-ui-skill` |
+| `bd-ui-*` | BD Manager 前端 | `bd-ui-app`、`bd-ui-list`、`bd-ui-editor`、`bd-ui-catalog`、`bd-ui-gear`、`bd-ui-skill`、`bd-ui-dnd`（pointer 拖拽排序：`pointerdown` / `drag.start` / `pointerover.first` / `pointerup`） |
 | `catalog-dev-rust-*` | Catalog Dev Rust | `catalog-dev-rust-app`、`catalog-dev-rust-generate`、`catalog-dev-rust-diff`、`catalog-dev-rust-publish`、`catalog-dev-rust-browse` |
 | `catalog-dev-ui-*` | Catalog Dev 前端 | `catalog-dev-ui-app`、`catalog-dev-ui-list`、`catalog-dev-ui-pipeline` |
 | `shared-rust-*` | 共用 Rust 模組 | `shared-rust-catalog` |

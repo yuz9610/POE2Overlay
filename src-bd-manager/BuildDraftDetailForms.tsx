@@ -655,28 +655,6 @@ function DraftGearCard({
                 updateAffix(affixIndex, { ...affix, label: event.target.value })
               }
             />
-            <input
-              type="text"
-              value={affix.note ?? ""}
-              placeholder={t("stages.affixNote")}
-              onChange={(event) =>
-                updateAffix(affixIndex, {
-                  ...affix,
-                  note: event.target.value || undefined,
-                })
-              }
-            />
-            <input
-              type="text"
-              value={affix.source ?? ""}
-              placeholder={t("stages.affixSource")}
-              onChange={(event) =>
-                updateAffix(affixIndex, {
-                  ...affix,
-                  source: event.target.value || undefined,
-                })
-              }
-            />
             <label className="bd-draft-affix-upgrade">
               <input
                 type="checkbox"

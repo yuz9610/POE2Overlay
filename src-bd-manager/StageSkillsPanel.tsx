@@ -1,10 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BuildInfo, BuildSkillLinkEntry } from "../src/types";
 import type { GemIndex } from "../src/utils/gemIndex";
+import {
+  emptyStageForTransition,
+  isStructuredStageTransition,
+  resolveStageTransition,
+} from "../src/utils/stageSkillTransition";
 import { skillLinkSummaryLabel } from "./gemPickerOptions";
 import { SkillLinkEditForm } from "./SkillLinkCard";
 import { SkillAttributeRequirements } from "./SkillAttributeRequirements";
+import { StageSkillTransitionSection } from "./StageSkillTransitionSection";
 import { useConversionPrefixClass } from "./ConversionDiagnosticsContext";
 import { partsFromEntry } from "./skillLinkUtils";
 
@@ -25,6 +31,13 @@ export function StageSkillsPanel({
   const stage = build.stages[stageIndex];
   const [selectedLinkIndex, setSelectedLinkIndex] = useState(-1);
 
+  const fromStage = useMemo(() => {
+    if (stageIndex > 0) {
+      return build.stages[stageIndex - 1];
+    }
+    return emptyStageForTransition();
+  }, [build.stages, stageIndex]);
+
   useEffect(() => {
     setSelectedLinkIndex(-1);
   }, [stageIndex, stage?.id]);
@@ -44,14 +57,37 @@ export function StageSkillsPanel({
     }
   }, [stage, selectedLinkIndex]);
 
+  const displayTransition = useMemo(() => {
+    if (!gemIndex || !stage) {
+      return null;
+    }
+    return resolveStageTransition(fromStage, stage, stage.transition, gemIndex);
+  }, [fromStage, gemIndex, stage, stage?.skillLinks, stage?.transition]);
+
   if (!stage) {
     return null;
   }
 
-  const updateStage = (nextStage: typeof stage) => {
+  const commitStage = (nextStage: typeof stage) => {
     const stages = [...build.stages];
     stages[stageIndex] = nextStage;
     onChange({ ...build, stages });
+  };
+
+  const updateStageWithTransitionSync = (nextStage: typeof stage) => {
+    if (!gemIndex) {
+      commitStage(nextStage);
+      return;
+    }
+    const transition = resolveStageTransition(
+      fromStage,
+      nextStage,
+      isStructuredStageTransition(nextStage.transition)
+        ? nextStage.transition
+        : stage.transition,
+      gemIndex,
+    );
+    commitStage({ ...nextStage, transition });
   };
 
   const updateSkillLink = (
@@ -60,16 +96,16 @@ export function StageSkillsPanel({
   ) => {
     const skillLinks = [...stage.skillLinks];
     skillLinks[linkIndex] = entry;
-    updateStage({ ...stage, skillLinks });
+    updateStageWithTransitionSync({ ...stage, skillLinks });
   };
 
   const updateMainSkillRefs = (mainSkillRefs: string[]) => {
-    updateStage({ ...stage, mainSkillRefs });
+    updateStageWithTransitionSync({ ...stage, mainSkillRefs });
   };
 
   const addSkillLink = () => {
     const nextIndex = stage.skillLinks.length;
-    updateStage({
+    updateStageWithTransitionSync({
       ...stage,
       skillLinks: [...stage.skillLinks, { gemRefs: [] }],
     });
@@ -78,7 +114,7 @@ export function StageSkillsPanel({
 
   const removeSkillLink = (linkIndex: number) => {
     const nextLinks = stage.skillLinks.filter((_, index) => index !== linkIndex);
-    updateStage({ ...stage, skillLinks: nextLinks });
+    updateStageWithTransitionSync({ ...stage, skillLinks: nextLinks });
     if (nextLinks.length === 0) {
       setSelectedLinkIndex(-1);
       return;
@@ -88,6 +124,12 @@ export function StageSkillsPanel({
     } else if (linkIndex === selectedLinkIndex) {
       setSelectedLinkIndex(Math.min(linkIndex, nextLinks.length - 1));
     }
+  };
+
+  const handleTransitionChange = (
+    transition: NonNullable<typeof displayTransition>,
+  ) => {
+    commitStage({ ...stage, transition });
   };
 
   const selectedEntry =
@@ -100,6 +142,12 @@ export function StageSkillsPanel({
       <SkillAttributeRequirements
         gemIndex={gemIndex}
         skillLinks={stage.skillLinks}
+      />
+
+      <StageSkillTransitionSection
+        transition={displayTransition}
+        gemIndex={gemIndex}
+        onTransitionChange={handleTransitionChange}
       />
 
       <div className="bd-skill-link-selector">

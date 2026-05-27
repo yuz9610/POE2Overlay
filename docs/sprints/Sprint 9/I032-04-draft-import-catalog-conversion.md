@@ -390,7 +390,7 @@ BD Manager 需要支援 import draft-1 的 AI 生成 JSON。Import 後系統嘗�
 
 **Follow-up 7 P4 v2（卡片化）**：原本 P4 把 chip row 放在 picker modal 內，使用者反映「並沒有看到 chip」——因為 chip row 藏在 modal 底部、且要先點「編輯」開 modal 才會出現。改為在 gear plan 編輯視圖**內嵌**一個「Affix Card List」，每個已選詞綴渲染成整列的卡片（draggable，含 `[基礎 後綴] [力, 力敏, 力智] +# 力量` 完整 label、`⋮⋮` 把手、`×` 移除），picker modal 則改為只負責「新增 / 移除」，內部 chip row 經 `showSelectedChips={false}` 隱藏避免重複。
 
-10. `src-bd-manager/components/useDragReorder.ts`：將 P4 的 dragstart/over/drop/end 邏輯抽成 hook `useDragReorder<T, E>(items, onChange)`，回傳 `{ dragIndex, dropTargetIndex, getDragHandleProps(index) }`。內部 `dragIndexRef = useRef<number | null>(null)` 同步紀錄（避免 React 非同步 state 讓首次 `dragover` 看到 `null` 而跳過 `preventDefault`，導致 `drop` 不觸發）。`moveItem` 純函式從 `MultiSelect.tsx` 搬進此檔，並 export 給其他元件重用。
+10. `src-bd-manager/components/useDragReorder.ts`：將 P4 的 reorder 邏輯抽成 hook `useDragReorder<T, E>(items, onChange, debugContext?)`。**ad-hoc-019** 起改為 **pointer 拖拽**（5px 閾值、`elementsFromPoint`、`bd-ui-dnd` info log）；Tauri WebView2 上 HTML5 `dragover`/`drop` 不可靠。`moveItem` 純函式 export 給 `AffixChain`、`StageSkillTransitionSection` 等重用。
 11. `src-bd-manager/components/MultiSelect.tsx`：改用 `useDragReorder` 抽掉內部 drag state；行為等價。
 12. `src-bd-manager/components/EditableMultiSelectField.tsx`：新增 `showSelectedChips?: boolean` 透傳到 `MultiSelect`，預設 true 維持 base picker 等既有用法。
 13. `src-bd-manager/GearPlanEditForm.tsx`：新增 `AffixCardList` 元件（vertical card list + `useDragReorder`），位於 `EditableMultiSelectField` 上方，inputs 為 `plan.affixes` + 預算好的 labels（從 `pickerOptions` 取，或 legacy fallback 顯示 `[legacy] {modFamily fallback}`），輸出 `onReorder` / `onRemove`；picker 的 `onChange` 改為 merge：保留現有 affix 的順序（讓拖拉結果不會被 modal 確認後重排），新勾選的接在尾端。`EditableMultiSelectField` 的 `label` 改為 `t("gear.affixPickerLabel")`（「新增 / 移除詞綴」），`emptyLabel` 改為 `t("gear.fieldAffixPickerEmptyLabel")`。
@@ -451,7 +451,7 @@ BD Manager 需要支援 import draft-1 的 AI 生成 JSON。Import 後系統嘗�
 |--------|----------|------|
 | BD Manager 載入 sample | `logs/bd_manager.log`：`bd-ui-editor load.begin` / `load.ready` for `onboarding-sample.json` | Pass |
 | 裝備 catalog / 詞綴 picker 可用 | `logs/bd_manager.log`：`affix.picker.snapshot` 顯示 `catalogHit: true`、`affixOptionsCount: 27`、`pickerOptionsCount: 27`、`sourceTypes: normal/essence/perfect_essence` | Pass |
-| 詞綴 chip 排序 | `logs/bd_manager.log`：`bd-ui-dnd pointerdown` → `pointerover.first` → `pointerup {"applied":true}` | Pass |
+| 詞綴 chip 排序 | `logs/bd_manager.log`：`bd-ui-dnd`（info）`pointerdown` → `drag.start` → `pointerover.first` → `pointerup {"applied":true}` → `affix.reorder`；transition bucket 同理 `context=transition-gem` → `transition.reorder`（pointer 路徑，非 HTML5 DnD） | Pass |
 | Published build 保存 | `logs/bd_manager.log`：`bd-ui-editor save.begin`、`bd-rust-build save_build_info file=onboarding-sample.json`、`bd-ui-editor save.ready` | Pass |
 | 錯誤檢查 | tail 120 行未見 `WARN` / `ERROR` | Pass |
 

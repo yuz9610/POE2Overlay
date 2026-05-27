@@ -7,7 +7,11 @@ import {
 } from "../src/api/tauri";
 import type { BuildInfo } from "../src/types";
 import { SUPPORTED_BUILD_SCHEMA_VERSION } from "../src/types";
-import { ensureSupportedBuild, prepareBuildForSave } from "../src/utils/buildSchema";
+import type { GemIndex } from "../src/utils/gemIndex";
+import {
+  ensureSupportedBuild,
+  prepareBuildForSaveWithCatalog,
+} from "../src/utils/buildSchema";
 import { appLog } from "../src/shared/appLog";
 
 const SELF_SAVE_SUPPRESS_MS = 800;
@@ -33,6 +37,10 @@ export interface BuildEditorState {
   reloadFromDisk: () => Promise<void>;
   dismissDiskUpdated: () => void;
   clearSaveFeedback: () => void;
+}
+
+interface BuildEditorDeps {
+  gemIndex: GemIndex | null;
 }
 
 function normalizeBuildInfo(info: BuildInfo): BuildInfo {
@@ -64,7 +72,10 @@ function serializeDraft(draft: BuildInfo | null): string {
   return draft ? JSON.stringify(draft) : "";
 }
 
-export function useBuildEditor(fileName: string | null): BuildEditorState {
+export function useBuildEditor(
+  fileName: string | null,
+  deps: BuildEditorDeps,
+): BuildEditorState {
   const { t } = useTranslation();
   const [phase, setPhase] = useState<BuildEditorPhase>("idle");
   const [draft, setDraftState] = useState<BuildInfo | null>(null);
@@ -247,7 +258,12 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
     setSaveSuccess(false);
     setDiskUpdated(false);
     try {
-      const payload = prepareBuildForSave(draft);
+      if (!deps.gemIndex) {
+        throw new Error(t("skills.transitionRequiresCatalog"));
+      }
+      const payload = prepareBuildForSaveWithCatalog(draft, {
+        gemIndex: deps.gemIndex,
+      });
       appLog.info("bd-ui-editor", "save.begin", { file: fileName });
       await saveBuildInfo(fileName, payload);
       const normalized = normalizeBuildInfo(payload);
@@ -266,7 +282,7 @@ export function useBuildEditor(fileName: string | null): BuildEditorState {
       appLog.warn("bd-ui-editor", "save.failed", { file: fileName, error: message });
       return false;
     }
-  }, [draft, fileName, phase]);
+  }, [deps.gemIndex, draft, fileName, phase, t]);
 
   const reloadFromDisk = useCallback(async () => {
     if (!fileName) {

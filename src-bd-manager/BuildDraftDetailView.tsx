@@ -5,7 +5,8 @@ import {
   publishConvertedBuild,
 } from "../src/api/tauri";
 import type { BuildDraftConversionResult, BuildInfo } from "../src/types";
-import { prepareBuildForSave } from "../src/utils/buildSchema";
+import { prepareBuildForSaveWithCatalog } from "../src/utils/buildSchema";
+import { initializeEmptyStageTransitions } from "../src/utils/stageSkillTransition";
 import { appLog } from "../src/shared/appLog";
 import {
   BuildExtraHintsSection,
@@ -24,6 +25,7 @@ import {
 import { useBuildDraftEditor } from "./useBuildDraftEditor";
 import { ConversionDiagnosticsProvider } from "./ConversionDiagnosticsContext";
 import { ConversionIssueSummary } from "./ConversionIssueSummary";
+import { CatalogLoadWarning } from "./CatalogLoadWarning";
 import { countOpenConversionIssues } from "./conversionDiagnostics";
 
 interface BuildDraftDetailViewProps {
@@ -52,6 +54,7 @@ export default function BuildDraftDetailView({
   const [publishSuccess, setPublishSuccess] = useState<string | null>(null);
   const [showDraftSource, setShowDraftSource] = useState(false);
   const autoConvertAttemptedRef = useRef(false);
+  const candidateTransitionInitRef = useRef<string | null>(null);
 
   const areasIndex =
     areasCatalog.status === "ready" ? areasCatalog.data : null;
@@ -61,6 +64,7 @@ export default function BuildDraftDetailView({
 
   useEffect(() => {
     autoConvertAttemptedRef.current = false;
+    candidateTransitionInitRef.current = null;
     setConversion(null);
     setCandidate(null);
     setConversionError(null);
@@ -68,6 +72,21 @@ export default function BuildDraftDetailView({
     setPublishSuccess(null);
     setShowDraftSource(false);
   }, [fileName]);
+
+  useEffect(() => {
+    if (!candidate || !gemIndex) {
+      return;
+    }
+    const initKey = `${fileName}:${candidate.id}`;
+    if (candidateTransitionInitRef.current === initKey) {
+      return;
+    }
+    candidateTransitionInitRef.current = initKey;
+    const next = initializeEmptyStageTransitions(candidate, gemIndex);
+    if (next !== candidate) {
+      setCandidate(next);
+    }
+  }, [candidate, fileName, gemIndex]);
 
   const runConvert = useCallback(async () => {
     setConversionBusy(true);
@@ -135,7 +154,12 @@ export default function BuildDraftDetailView({
     setPublishError(null);
     setPublishSuccess(null);
     try {
-      const payload = prepareBuildForSave(candidate);
+      if (!gemIndex) {
+        throw new Error(t("skills.transitionRequiresCatalog"));
+      }
+      const payload = prepareBuildForSaveWithCatalog(candidate, {
+        gemIndex,
+      });
       const result = await publishConvertedBuild(conversion.outputFile, payload);
       setCandidate(payload);
       setPublishSuccess(
@@ -163,13 +187,11 @@ export default function BuildDraftDetailView({
       <ConversionIssueSummary diagnostics={conversion.diagnostics} />
       {publishError && <p className="bd-manager-error">{publishError}</p>}
       {publishSuccess && <p className="bd-save-success">{publishSuccess}</p>}
-      {(areasCatalog.status === "error" ||
-        gearCatalog.status === "error" ||
-        gemCatalog.status === "error") && (
-        <p className="bd-catalog-warning">
-          {t("detail.catalogPartialFailure")}
-        </p>
-      )}
+      <CatalogLoadWarning
+        areas={areasCatalog}
+        gear={gearCatalog}
+        gems={gemCatalog}
+      />
       <datalist id="bd-area-name-list">
         {areasIndex
           ? [...areasIndex.byName.keys()]

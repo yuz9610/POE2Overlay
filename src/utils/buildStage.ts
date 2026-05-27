@@ -47,7 +47,9 @@ export function transitionStages(build: BuildInfo): {
   const fromStage = build.stages[0];
   const toStage = build.stages[1];
   const guideStage =
-    build.stages.find((stage) => (stage.transition?.length ?? 0) > 0) ??
+    build.stages.find((stage) =>
+      Array.isArray(stage.transition) ? stage.transition.length > 0 : Boolean(stage.transition),
+    ) ??
     build.stages.find((stage) => stage.label.includes("轉換")) ??
     toStage;
 

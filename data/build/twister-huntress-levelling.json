@@ -1,0 +1,696 @@
+{
+  "schemaVersion": "1.0",
+  "id": "twister-huntress-levelling",
+  "name": "[0.5] Twister Huntress Levelling",
+  "gameVersion": "0.5",
+  "language": "en",
+  "source": {
+    "site": "Mobalytics",
+    "author": "GuyThatDiesLIVE",
+    "url": "https://mobalytics.gg/poe-2/builds/twister-huntress-levelling",
+    "updatedAt": "2026-05-26"
+  },
+  "character": {
+    "classes": [
+      "Huntress"
+    ],
+    "ascendancies": [
+      "Amazon"
+    ]
+  },
+  "tags": [
+    "Starter",
+    "Levelling",
+    "Twister",
+    "Campaign"
+  ],
+  "overview": "Campaign-focused Twister Huntress levelling using Whirling Slash and Twister. Transitions into Ice-Tipped Arrows and Frost Nexus synergy. Amazon ascendancy with Predatory Instinct.",
+  "stages": [
+    {
+      "gear": [
+        {
+          "affixes": [
+            {
+              "draftSourceLabel": "Attacks per Second",
+              "generationType": "prefix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "elemental_damage",
+              "sourceType": "normal",
+              "template": "pseudo:elemental_damage"
+            },
+            {
+              "generationType": "suffix",
+              "modFamily": "IncreasedAttackSpeed",
+              "sourceType": "normal",
+              "template": "#% increased Attack Speed"
+            }
+          ],
+          "baseRefs": [],
+          "categorySlug": "Spears",
+          "id": "spear-set1",
+          "slot": "weapon",
+          "upgradeByAffix": {
+            "draftSourceLabel": "Attacks per Second",
+            "generationType": "suffix",
+            "modFamily": "IncreasedAttackSpeed",
+            "sourceType": "normal",
+            "template": "#% increased Attack Speed"
+          },
+          "weaponSet": "set1"
+        },
+        {
+          "affixes": [
+            {
+              "generationType": "prefix",
+              "modFamily": "LocalPhysicalDamagePercent",
+              "sourceType": "normal",
+              "template": "#% increased Physical Damage"
+            },
+            {
+              "draftSourceLabel": "Flat Damage",
+              "generationType": "prefix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "elemental_damage",
+              "sourceType": "normal",
+              "template": "pseudo:elemental_damage"
+            },
+            {
+              "generationType": "prefix",
+              "modFamily": "PhysicalDamage",
+              "sourceType": "normal",
+              "template": "Adds # to # Physical Damage"
+            },
+            {
+              "generationType": "suffix",
+              "modFamily": "IncreaseSocketedGemLevel",
+              "sourceType": "normal",
+              "template": "+# to Level of all Projectile Skills"
+            }
+          ],
+          "baseRefs": [],
+          "categorySlug": "Spears",
+          "id": "bow-set2",
+          "slot": "weapon",
+          "weaponSet": "set2"
+        },
+        {
+          "affixes": [
+            {
+              "generationType": "prefix",
+              "modFamily": "MovementVelocity",
+              "sourceType": "normal",
+              "template": "#% increased Movement Speed"
+            },
+            {
+              "draftSourceLabel": "Resists",
+              "generationType": "suffix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "resistances",
+              "sourceType": "normal",
+              "template": "pseudo:resistances"
+            },
+            {
+              "generationType": "prefix",
+              "modFamily": "IncreasedLife",
+              "sourceType": "normal",
+              "template": "+# to maximum Life"
+            },
+            {
+              "draftSourceLabel": "Evasion",
+              "generationType": "prefix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "evasion",
+              "sourceType": "normal",
+              "template": "pseudo:evasion"
+            },
+            {
+              "draftSourceLabel": "Movement Speed",
+              "generationType": "prefix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "elemental_damage",
+              "sourceType": "normal",
+              "template": "pseudo:elemental_damage"
+            }
+          ],
+          "baseRefs": [],
+          "categorySlug": "Boots",
+          "id": "boots",
+          "slot": "boots",
+          "upgradeByAffix": {
+            "draftSourceLabel": "Movement Speed",
+            "generationType": "prefix",
+            "modFamily": "MovementVelocity",
+            "sourceType": "normal",
+            "template": "#% increased Movement Speed"
+          },
+          "weaponSet": null
+        },
+        {
+          "affixes": [
+            {
+              "draftSourceLabel": "Flat Damage",
+              "generationType": "prefix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "elemental_damage",
+              "sourceType": "normal",
+              "template": "pseudo:elemental_damage"
+            },
+            {
+              "generationType": "prefix",
+              "modFamily": "PhysicalDamage",
+              "sourceType": "normal",
+              "template": "Adds # to # Physical Damage to Attacks"
+            },
+            {
+              "draftSourceLabel": "Resists",
+              "generationType": "suffix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "resistances",
+              "sourceType": "normal",
+              "template": "pseudo:resistances"
+            },
+            {
+              "generationType": "prefix",
+              "modFamily": "IncreasedLife",
+              "sourceType": "normal",
+              "template": "+# to maximum Life"
+            }
+          ],
+          "baseRefs": [],
+          "categorySlug": "Rings",
+          "id": "rings",
+          "slot": "ring",
+          "upgradeByAffix": {
+            "draftSourceLabel": "Flat Damage",
+            "generationType": "prefix",
+            "modFamily": "PhysicalDamage",
+            "sourceType": "normal",
+            "template": "Adds # to # Physical Damage to Attacks"
+          },
+          "weaponSet": null
+        },
+        {
+          "affixes": [
+            {
+              "draftSourceLabel": "Flat Damage",
+              "generationType": "prefix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "elemental_damage",
+              "sourceType": "normal",
+              "template": "pseudo:elemental_damage"
+            },
+            {
+              "generationType": "prefix",
+              "modFamily": "PhysicalDamage",
+              "sourceType": "normal",
+              "template": "Adds # to # Physical Damage to Attacks"
+            },
+            {
+              "draftSourceLabel": "Resists",
+              "generationType": "suffix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "resistances",
+              "sourceType": "normal",
+              "template": "pseudo:resistances"
+            },
+            {
+              "generationType": "prefix",
+              "modFamily": "IncreasedLife",
+              "sourceType": "normal",
+              "template": "+# to maximum Life"
+            },
+            {
+              "draftSourceLabel": "Evasion",
+              "generationType": "prefix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "evasion",
+              "sourceType": "normal",
+              "template": "pseudo:evasion"
+            }
+          ],
+          "baseRefs": [],
+          "categorySlug": "Gloves",
+          "id": "gloves",
+          "slot": "gloves",
+          "weaponSet": null
+        },
+        {
+          "affixes": [
+            {
+              "draftSourceLabel": "Resists",
+              "generationType": "suffix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "resistances",
+              "sourceType": "normal",
+              "template": "pseudo:resistances"
+            },
+            {
+              "generationType": "prefix",
+              "modFamily": "IncreasedLife",
+              "sourceType": "normal",
+              "template": "+# to maximum Life"
+            },
+            {
+              "draftSourceLabel": "Evasion",
+              "generationType": "prefix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "evasion",
+              "sourceType": "normal",
+              "template": "pseudo:evasion"
+            },
+            {
+              "draftSourceLabel": "Life",
+              "generationType": "prefix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "elemental_damage",
+              "sourceType": "normal",
+              "template": "pseudo:elemental_damage"
+            }
+          ],
+          "baseRefs": [],
+          "categorySlug": "Helmets",
+          "id": "helmet",
+          "slot": "helmet",
+          "weaponSet": null
+        },
+        {
+          "affixes": [
+            {
+              "draftSourceLabel": "Resists",
+              "generationType": "suffix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "resistances",
+              "sourceType": "normal",
+              "template": "pseudo:resistances"
+            },
+            {
+              "generationType": "prefix",
+              "modFamily": "IncreasedLife",
+              "sourceType": "normal",
+              "template": "+# to maximum Life"
+            },
+            {
+              "draftSourceLabel": "Evasion",
+              "generationType": "prefix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "evasion",
+              "sourceType": "normal",
+              "template": "pseudo:evasion"
+            },
+            {
+              "draftSourceLabel": "Life",
+              "generationType": "prefix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "elemental_damage",
+              "sourceType": "normal",
+              "template": "pseudo:elemental_damage"
+            }
+          ],
+          "baseRefs": [],
+          "categorySlug": "Body_Armours",
+          "id": "body-armour",
+          "slot": "body",
+          "weaponSet": null
+        },
+        {
+          "affixes": [
+            {
+              "generationType": "suffix",
+              "modFamily": "IncreaseSocketedGemLevel",
+              "sourceType": "normal",
+              "template": "+# to Level of all Projectile Skills"
+            },
+            {
+              "generationType": "prefix",
+              "modFamily": "IncreasedLife",
+              "sourceType": "normal",
+              "template": "+# to maximum Life"
+            },
+            {
+              "draftSourceLabel": "Resists",
+              "generationType": "suffix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "resistances",
+              "sourceType": "normal",
+              "template": "pseudo:resistances"
+            },
+            {
+              "draftSourceLabel": "+# Projectile Skills",
+              "generationType": "prefix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "elemental_damage",
+              "sourceType": "normal",
+              "template": "pseudo:elemental_damage"
+            }
+          ],
+          "baseRefs": [],
+          "categorySlug": "Amulets",
+          "id": "amulet",
+          "slot": "amulet",
+          "upgradeByAffix": {
+            "draftSourceLabel": "+# Projectile Skills",
+            "generationType": "suffix",
+            "modFamily": "IncreaseSocketedGemLevel",
+            "sourceType": "normal",
+            "template": "+# to Level of all Projectile Skills"
+          },
+          "weaponSet": null
+        },
+        {
+          "affixes": [
+            {
+              "draftSourceLabel": "Resists",
+              "generationType": "suffix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "resistances",
+              "sourceType": "normal",
+              "template": "pseudo:resistances"
+            },
+            {
+              "generationType": "prefix",
+              "modFamily": "IncreasedLife",
+              "sourceType": "normal",
+              "template": "+# to maximum Life"
+            },
+            {
+              "draftSourceLabel": "Life",
+              "generationType": "prefix",
+              "modFamily": "MobalyticsPseudo",
+              "pseudoAffix": "elemental_damage",
+              "sourceType": "normal",
+              "template": "pseudo:elemental_damage"
+            }
+          ],
+          "baseRefs": [
+            "Belts|Rawhide_Belt"
+          ],
+          "categorySlug": "Belts",
+          "id": "belt",
+          "slot": "belt",
+          "weaponSet": null
+        }
+      ],
+      "id": "level-1-14",
+      "label": "Level 1-14 (Act 1)",
+      "levelRange": [
+        1,
+        14
+      ],
+      "mainSkillRefs": [
+        "Twister",
+        "Whirling_Slash",
+        "War_Banner",
+        "Barrage"
+      ],
+      "notes": [
+        {
+          "items": [
+            "Use Whirling Slash 2-3 times before Twister.",
+            "Use Parry + Fangs of Frost on bosses for Chilled Ground.",
+            "Do not upgrade Whirling Slash.",
+            "Upgrade priority is Twister first."
+          ],
+          "title": "notes"
+        }
+      ],
+      "passivePoints": null,
+      "passives": [],
+      "skillLinks": [
+        {
+          "gemRefs": [
+            "Whirling_Slash",
+            "Rage_I",
+            "Rapid_Attacks_I"
+          ],
+          "weaponSet": "set1"
+        },
+        {
+          "gemRefs": [
+            "Twister",
+            "Retreat_I"
+          ],
+          "weaponSet": "set2"
+        },
+        {
+          "gemRefs": [
+            "War_Banner",
+            "Prolonged_Duration_I"
+          ],
+          "weaponSet": null
+        },
+        {
+          "gemRefs": [
+            "Frost_Bomb"
+          ],
+          "weaponSet": null
+        },
+        {
+          "gemRefs": [
+            "Barrage",
+            "Rapid_Casting_I"
+          ],
+          "weaponSet": null
+        },
+        {
+          "gemRefs": [
+            "Fangs_of_Frost"
+          ],
+          "weaponSet": null
+        },
+        {
+          "gemRefs": [
+            "Parry"
+          ],
+          "weaponSet": null
+        }
+      ],
+      "transition": {
+        "attributes": {
+          "delta": "+10 / +10 / +5 / +30",
+          "from": "0-0-0",
+          "to": "10-10-5-30"
+        },
+        "skills": [
+          {
+            "gemRefs": [
+              "Whirling_Slash",
+              "Twister",
+              "Frost_Bomb",
+              "Parry"
+            ],
+            "level": 1
+          },
+          {
+            "gemRefs": [
+              "Fangs_of_Frost"
+            ],
+            "level": 3
+          },
+          {
+            "gemRefs": [
+              "Barrage"
+            ],
+            "level": 5
+          }
+        ],
+        "spirits": [
+          {
+            "gemRefs": [
+              "War_Banner"
+            ],
+            "level": 4
+          }
+        ],
+        "supports": [
+          {
+            "gemRefs": [
+              "Retreat_I",
+              "Rage_I",
+              "Rapid_Attacks_I",
+              "Rapid_Casting_I",
+              "Prolonged_Duration_I"
+            ],
+            "level": 1
+          }
+        ]
+      }
+    },
+    {
+      "gear": [],
+      "gearSameAsPrevious": true,
+      "id": "level-15-28",
+      "label": "Level 15-28 (Act 2)",
+      "levelRange": [
+        15,
+        28
+      ],
+      "mainSkillRefs": [
+        "Twister",
+        "Ice-Tipped_Arrows",
+        "Whirling_Slash",
+        "War_Banner",
+        "Barrage"
+      ],
+      "notes": [
+        {
+          "items": [
+            "Use War Banner for bosses to gain more attack damage and attack speed.",
+            "You can stop using Parry once Ice-Tipped Arrows and Frost Nexus are online."
+          ],
+          "title": "notes"
+        }
+      ],
+      "passivePoints": null,
+      "passives": [],
+      "skillLinks": [
+        {
+          "gemRefs": [
+            "Whirling_Slash",
+            "Rage_I",
+            "Rapid_Attacks_I"
+          ],
+          "weaponSet": "set1"
+        },
+        {
+          "gemRefs": [
+            "Twister",
+            "Retreat_I"
+          ],
+          "weaponSet": "set2"
+        },
+        {
+          "gemRefs": [
+            "War_Banner",
+            "Prolonged_Duration_I"
+          ],
+          "weaponSet": null
+        },
+        {
+          "gemRefs": [
+            "Frost_Bomb"
+          ],
+          "weaponSet": null
+        },
+        {
+          "gemRefs": [
+            "Barrage",
+            "Rapid_Casting_I"
+          ],
+          "weaponSet": null
+        },
+        {
+          "gemRefs": [
+            "Ice-Tipped_Arrows"
+          ],
+          "weaponSet": "set2"
+        },
+        {
+          "gemRefs": [
+            "Parry"
+          ],
+          "weaponSet": null
+        }
+      ],
+      "transition": {
+        "attributes": {
+          "delta": "+0 / +0 / +0",
+          "from": "10-10-5-30",
+          "to": "10-10-5-30"
+        },
+        "skills": [
+          {
+            "gemRefs": [
+              "Ice-Tipped_Arrows"
+            ],
+            "level": 5
+          }
+        ],
+        "spirits": [],
+        "supports": []
+      }
+    },
+    {
+      "gear": [],
+      "gearSameAsPrevious": true,
+      "id": "level-29-58",
+      "label": "Level 29-58+ (Act 3+)",
+      "levelRange": [
+        29,
+        100
+      ],
+      "mainSkillRefs": [
+        "Twister",
+        "Ice-Tipped_Arrows",
+        "Whirling_Slash",
+        "Barrage",
+        "War_Banner"
+      ],
+      "notes": [
+        {
+          "items": [
+            "Continue prioritizing Twister upgrades.",
+            "Focus on weapon upgrades with %IPD, Flat Damage, and +# Projectile Skills.",
+            "Ascendancy: Predatory Instinct on Amazon."
+          ],
+          "title": "notes"
+        }
+      ],
+      "passivePoints": null,
+      "passives": [],
+      "skillLinks": [
+        {
+          "gemRefs": [
+            "Whirling_Slash",
+            "Rage_I",
+            "Rapid_Attacks_I"
+          ],
+          "weaponSet": "set1"
+        },
+        {
+          "gemRefs": [
+            "Twister",
+            "Retreat_I"
+          ],
+          "weaponSet": "set2"
+        },
+        {
+          "gemRefs": [
+            "War_Banner",
+            "Prolonged_Duration_I"
+          ],
+          "weaponSet": null
+        },
+        {
+          "gemRefs": [
+            "Frost_Bomb"
+          ],
+          "weaponSet": null
+        },
+        {
+          "gemRefs": [
+            "Barrage",
+            "Rapid_Casting_I"
+          ],
+          "weaponSet": null
+        },
+        {
+          "gemRefs": [
+            "Ice-Tipped_Arrows"
+          ],
+          "weaponSet": "set2"
+        }
+      ],
+      "transition": {
+        "attributes": {
+          "delta": "+0 / +0 / +0",
+          "from": "10-10-5-30",
+          "to": "10-10-5-30"
+        },
+        "skills": [],
+        "spirits": [],
+        "supports": []
+      }
+    }
+  ],
+  "extraHints": []
+}

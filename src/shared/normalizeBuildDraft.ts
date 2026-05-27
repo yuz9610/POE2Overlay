@@ -7,8 +7,6 @@ import {
 function normalizeAffix(raw: BuildDraftGearAffix): BuildDraftGearAffix {
   return {
     label: raw.label ?? "",
-    ...(raw.note ? { note: raw.note } : {}),
-    ...(raw.source ? { source: raw.source } : {}),
     ...(raw.upgradeTarget ? { upgradeTarget: true } : {}),
   };
 }
@@ -66,6 +64,5 @@ export function normalizeBuildDraft(raw: BuildDraft): BuildDraft {
       ...(stage.gearSameAsPrevious ? { gearSameAsPrevious: true } : {}),
       notes: stage.notes ?? [],
     })),
-    extraHints: raw.extraHints ?? [],
   };
 }

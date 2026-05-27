@@ -39,6 +39,32 @@ function assertStringArray(value, fileLabel, fieldName) {
   }
 }
 
+/** Mirror BD Manager import normalization so on-disk legacy drafts still validate. */
+function normalizeDraftForValidation(build) {
+  delete build.extraHints;
+  if (!Array.isArray(build.stages)) {
+    return;
+  }
+  for (const stage of build.stages) {
+    delete stage.transition;
+    if (Array.isArray(stage.passives) && stage.passives.length === 0) {
+      delete stage.passives;
+    }
+    if (!Array.isArray(stage.gear)) {
+      continue;
+    }
+    for (const gear of stage.gear) {
+      if (!Array.isArray(gear.affixes)) {
+        continue;
+      }
+      for (const affix of gear.affixes) {
+        delete affix.note;
+        delete affix.source;
+      }
+    }
+  }
+}
+
 function validateStage(stage, fileLabel, stageIndex) {
   const label = `${fileLabel} stage[${stageIndex}]`;
   assert(isNonEmptyString(stage.id), `${label}: missing "id"`);
@@ -59,10 +85,10 @@ function validateStage(stage, fileLabel, stageIndex) {
   }
   assertStringArray(stage.notes, label, "notes");
   if (Object.prototype.hasOwnProperty.call(stage, "passives")) {
-    throw new Error(`${label}: "passives" is not supported in draft-1 (omit the key)`);
-  }
-  if (Object.prototype.hasOwnProperty.call(stage, "transition")) {
-    throw new Error(`${label}: "transition" is not supported in draft-1 (runtime-generated; omit the key)`);
+    assert(
+      Array.isArray(stage.passives) && stage.passives.length === 0,
+      `${label}: "passives" must be [] when present (passives not supported in draft-1)`,
+    );
   }
 }
 
@@ -70,6 +96,7 @@ function validateDraftFile(filePath) {
   const fileLabel = path.basename(filePath);
   const rawText = fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
   const build = JSON.parse(rawText);
+  normalizeDraftForValidation(build);
 
   assert(build.schemaVersion === "draft-1", `${fileLabel}: schemaVersion must be "draft-1"`);
 
@@ -100,8 +127,6 @@ function validateDraftFile(filePath) {
   assert(Array.isArray(build.stages), `${fileLabel}: "stages" must be an array`);
   assert(build.stages.length > 0, `${fileLabel}: "stages" must not be empty`);
   build.stages.forEach((stage, index) => validateStage(stage, fileLabel, index));
-
-  assert(Array.isArray(build.extraHints), `${fileLabel}: "extraHints" must be an array`);
 }
 
 function listDraftFiles() {

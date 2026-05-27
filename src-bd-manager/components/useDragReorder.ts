@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -6,6 +7,9 @@ import {
   type PointerEvent,
 } from "react";
 import { appLog } from "../../src/shared/appLog";
+
+/** Pixels the pointer must move before a press becomes a drag (clicks stay clicks). */
+const DRAG_THRESHOLD_PX = 5;
 
 /**
  * Reorder `list` so the item at `fromIndex` moves to `toIndex`. Pure;
@@ -33,6 +37,14 @@ export function moveItem<T>(
   return next;
 }
 
+interface PendingPointer<E extends HTMLElement> {
+  index: number;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  element: E;
+}
+
 interface UseDragReorderResult<E extends HTMLElement> {
   /** Index of the row currently being dragged (for the visual cue). */
   dragIndex: number | null;
@@ -55,16 +67,7 @@ interface UseDragReorderResult<E extends HTMLElement> {
   };
   /**
    * Returns the DnD props to spread on the CONTAINER that wraps all the
-   * draggable items. Two purposes:
-   *
-   * 1. Keeps the cursor as "move" (instead of the "forbidden" symbol)
-   *    when the user drags over the gaps between items — the chip-level
-   *    `onDragOver` only fires while the cursor is inside a chip's box,
-   *    and the chain's flex `gap` leaves bare strips where it doesn't.
-   * 2. Treats a drop in such a gap as a drop on the **last hovered**
-   *    item (tracked across chip dragovers) so the reorder still applies
-   *    when the user releases in the gap, instead of being silently
-   *    dropped on the floor.
+   * draggable items.
    */
   getContainerProps: () => {
     "data-drag-reorder-container": string;
@@ -75,21 +78,12 @@ interface UseDragReorderResult<E extends HTMLElement> {
 
 /**
  * Pointer-based reorder hook for vertical / horizontal card lists.
- * Behaviour notes:
+ * Avoids HTML5 DnD (broken dragover/drop in Tauri WebView2).
  *
- * 1. This intentionally avoids HTML5 native drag-and-drop. In Tauri /
- *    WebView2 we observed `dragstart` and `dragend` firing for affix chips,
- *    but no `dragover` / `drop` events reaching either the chip, the chain,
- *    or a document capture listener. Pointer capture keeps the interaction
- *    inside React's normal pointer event path.
- *
- * 2. The current target is resolved with `document.elementFromPoint()` and
- *    `data-drag-reorder-*` attributes, so it works across flex gaps and
- *    with pointer capture still held by the source element.
- *
- * 3. When `debugContext` is set, each phase emits a structured
- *    `bd-ui-dnd` log line (target `bd-ui-dnd`, events `pointerdown`,
- *    `pointerover.first`, `pointerup`, `pointercancel`).
+ * When `debugContext` is set, lifecycle events are written to `bd_manager.log`
+ * at **info** (`pointerdown`, `drag.start`, `pointerover.first`, `pointerup`,
+ * `pointercancel`) and **debug** (hit-test detail). Set `POE2OVERLAY_LOG=debug`
+ * for move sampling.
  */
 export function useDragReorder<T, E extends HTMLElement = HTMLElement>(
   items: readonly T[],
@@ -97,10 +91,8 @@ export function useDragReorder<T, E extends HTMLElement = HTMLElement>(
   debugContext?: string,
 ): UseDragReorderResult<E> {
   const dragIndexRef = useRef<number | null>(null);
-  // Last chip the cursor moved over during the current drag. Updated by
-  // the chip-level `onDragOver` and consulted by the container-level
-  // `onDrop` so a release in the gap area still reorders to the last
-  // hovered chip (instead of being silently dropped on the floor).
+  const pendingRef = useRef<PendingPointer<E> | null>(null);
+  const dragSourceRef = useRef<E | null>(null);
   const lastHoveredRef = useRef<number | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null);
@@ -108,49 +100,122 @@ export function useDragReorder<T, E extends HTMLElement = HTMLElement>(
   const [pointerPoint, setPointerPoint] = useState<{ x: number; y: number } | null>(
     null,
   );
-  // Track the last hovered target index so `dragover` only logs once per
-  // (drag, target) pair instead of on every mousemove (Chromium fires
-  // dragover many times per second while the cursor sits on a target).
   const lastLoggedOverRef = useRef<number | null>(null);
   const contextIdRef = useRef(
     `drag-reorder-${Math.random().toString(36).slice(2)}`,
   );
+  const pendingWindowCleanupRef = useRef<(() => void) | null>(null);
 
-  const log = (event: string, payload: Record<string, unknown>) => {
+  useEffect(
+    () => () => {
+      pendingWindowCleanupRef.current?.();
+      pendingWindowCleanupRef.current = null;
+    },
+    [],
+  );
+
+  const logInfo = (event: string, payload: Record<string, unknown>) => {
     if (!debugContext) {
       return;
     }
-    appLog.debug("bd-ui-dnd", event, {
+    appLog.info("bd-ui-dnd", event, {
       context: debugContext,
+      contextId: contextIdRef.current,
       itemsLength: items.length,
       ...payload,
     });
   };
 
+  const logDebug = (event: string, payload: Record<string, unknown>) => {
+    if (!debugContext) {
+      return;
+    }
+    appLog.debug("bd-ui-dnd", event, {
+      context: debugContext,
+      contextId: contextIdRef.current,
+      itemsLength: items.length,
+      ...payload,
+    });
+  };
+
+  const clearDragSourceHitTesting = () => {
+    const source = dragSourceRef.current;
+    if (!source) {
+      return;
+    }
+    source.style.pointerEvents = "";
+    dragSourceRef.current = null;
+  };
+
+  const clearPendingWindowListeners = () => {
+    pendingWindowCleanupRef.current?.();
+    pendingWindowCleanupRef.current = null;
+  };
+
   const reset = () => {
+    clearPendingWindowListeners();
     dragIndexRef.current = null;
+    pendingRef.current = null;
     lastHoveredRef.current = null;
     lastLoggedOverRef.current = null;
     dragStartPointRef.current = null;
+    clearDragSourceHitTesting();
     setDragIndex(null);
     setDropTargetIndex(null);
     setPointerPoint(null);
   };
 
+  const releaseCapture = (element: E, pointerId: number) => {
+    if (element.hasPointerCapture(pointerId)) {
+      element.releasePointerCapture(pointerId);
+    }
+  };
+
+  const hitTestDetail = (clientX: number, clientY: number) => {
+    const stack =
+      typeof document.elementsFromPoint === "function"
+        ? document.elementsFromPoint(clientX, clientY)
+        : [document.elementFromPoint(clientX, clientY)].filter(
+            (node): node is Element => node !== null,
+          );
+    const top = stack[0] as HTMLElement | undefined;
+    return {
+      topTag: top?.tagName ?? null,
+      topClass: top?.className ?? null,
+      stackLength: stack.length,
+    };
+  };
+
   const targetIndexFromPoint = (clientX: number, clientY: number) => {
-    const pointElement = document.elementFromPoint(clientX, clientY);
-    const target = pointElement?.closest(
-      `[data-drag-reorder-context="${contextIdRef.current}"]`,
-    ) as HTMLElement | null;
-    if (!target) {
-      return null;
+    const excludeIndex = dragIndexRef.current;
+    const stack =
+      typeof document.elementsFromPoint === "function"
+        ? document.elementsFromPoint(clientX, clientY)
+        : [document.elementFromPoint(clientX, clientY)].filter(
+            (node): node is Element => node !== null,
+          );
+
+    for (const node of stack) {
+      const target = node.closest(
+        `[data-drag-reorder-context="${contextIdRef.current}"]`,
+      ) as HTMLElement | null;
+      if (!target) {
+        continue;
+      }
+      const rawIndex = target.dataset.dragReorderIndex;
+      if (rawIndex === undefined) {
+        continue;
+      }
+      const index = Number(rawIndex);
+      if (!Number.isInteger(index) || index < 0 || index >= items.length) {
+        continue;
+      }
+      if (excludeIndex !== null && index === excludeIndex && stack.length > 1) {
+        continue;
+      }
+      return index;
     }
-    const rawIndex = target.dataset.dragReorderIndex;
-    if (rawIndex === undefined) {
-      return null;
-    }
-    const index = Number(rawIndex);
-    return Number.isInteger(index) ? index : null;
+    return null;
   };
 
   const updateHoverTarget = (event: PointerEvent<E>) => {
@@ -158,21 +223,88 @@ export function useDragReorder<T, E extends HTMLElement = HTMLElement>(
       return;
     }
     const index = targetIndexFromPoint(event.clientX, event.clientY);
-    if (index === null || index < 0 || index >= items.length) {
+    if (index === null) {
+      logDebug("pointerover.miss", {
+        fromIndex: dragIndexRef.current,
+        ...hitTestDetail(event.clientX, event.clientY),
+      });
       return;
     }
     lastHoveredRef.current = index;
-    if (dropTargetIndex !== index) {
-      setDropTargetIndex(index);
-    }
+    setDropTargetIndex((prev) => (prev === index ? prev : index));
     if (lastLoggedOverRef.current !== index) {
       lastLoggedOverRef.current = index;
-      log("pointerover.first", {
+      logInfo("pointerover.first", {
         fromIndex: dragIndexRef.current,
         overIndex: index,
       });
     }
   };
+
+  const tryActivatePendingDrag = (event: {
+    pointerId: number;
+    clientX: number;
+    clientY: number;
+    preventDefault?: () => void;
+  }) => {
+    const pending = pendingRef.current;
+    if (!pending || dragIndexRef.current !== null) {
+      return false;
+    }
+    if (pointerDistance(pending, event) < DRAG_THRESHOLD_PX) {
+      return false;
+    }
+    clearPendingWindowListeners();
+    pendingRef.current = null;
+    beginDrag(pending, event as unknown as PointerEvent<E>);
+    return true;
+  };
+
+  const finishPendingClick = (event: { clientX: number; clientY: number }) => {
+    const pending = pendingRef.current;
+    if (!pending || dragIndexRef.current !== null) {
+      return;
+    }
+    clearPendingWindowListeners();
+    pendingRef.current = null;
+    logInfo("pointerup.click", {
+      fromIndex: pending.index,
+      movedPx: pointerDistance(pending, event),
+    });
+  };
+
+  const beginDrag = (pending: PendingPointer<E>, event: PointerEvent<E>) => {
+    const { index, element, pointerId } = pending;
+    event.preventDefault?.();
+    if (!element.hasPointerCapture(pointerId)) {
+      element.setPointerCapture(pointerId);
+    }
+    dragIndexRef.current = index;
+    lastHoveredRef.current = index;
+    lastLoggedOverRef.current = null;
+    dragStartPointRef.current = { x: event.clientX, y: event.clientY };
+    setPointerPoint({ x: event.clientX, y: event.clientY });
+    dragSourceRef.current = element;
+    element.style.pointerEvents = "none";
+    setDragIndex(index);
+    setDropTargetIndex(index);
+    logInfo("drag.start", {
+      fromIndex: index,
+      pointerId: event.pointerId,
+      deltaPx: Math.hypot(
+        event.clientX - pending.startX,
+        event.clientY - pending.startY,
+      ),
+      targetTagName: (event.target as HTMLElement | null)?.tagName ?? null,
+      targetClassName:
+        (event.target as HTMLElement | null)?.className ?? null,
+    });
+  };
+
+  const pointerDistance = (
+    pending: PendingPointer<E>,
+    event: { clientX: number; clientY: number },
+  ) => Math.hypot(event.clientX - pending.startX, event.clientY - pending.startY);
 
   const getDragHandleProps = (index: number) => ({
     draggable: false as const,
@@ -185,24 +317,60 @@ export function useDragReorder<T, E extends HTMLElement = HTMLElement>(
       if (!event.isPrimary || event.button !== 0) {
         return;
       }
-      event.preventDefault();
-      dragIndexRef.current = index;
-      lastHoveredRef.current = index;
-      lastLoggedOverRef.current = null;
-      dragStartPointRef.current = { x: event.clientX, y: event.clientY };
-      setPointerPoint({ x: event.clientX, y: event.clientY });
-      event.currentTarget.setPointerCapture(event.pointerId);
-      setDragIndex(index);
-      setDropTargetIndex(index);
-      log("pointerdown", {
+      if (dragIndexRef.current !== null || pendingRef.current !== null) {
+        return;
+      }
+      // No capture / preventDefault yet — keeps clicks on nested buttons working
+      // until movement crosses DRAG_THRESHOLD_PX (see beginDrag).
+      pendingRef.current = {
+        index,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        element: event.currentTarget,
+      };
+      logInfo("pointerdown", {
         fromIndex: index,
         pointerId: event.pointerId,
         targetTagName: (event.target as HTMLElement | null)?.tagName ?? null,
         targetClassName:
           (event.target as HTMLElement | null)?.className ?? null,
       });
+
+      const onWindowPointerMove = (windowEvent: globalThis.PointerEvent) => {
+        if (windowEvent.pointerId !== event.pointerId) {
+          return;
+        }
+        if (tryActivatePendingDrag(windowEvent)) {
+          if (dragIndexRef.current !== null) {
+            setPointerPoint({ x: windowEvent.clientX, y: windowEvent.clientY });
+            updateHoverTarget(windowEvent as unknown as PointerEvent<E>);
+          }
+          return;
+        }
+      };
+      const onWindowPointerEnd = (windowEvent: globalThis.PointerEvent) => {
+        if (windowEvent.pointerId !== event.pointerId) {
+          return;
+        }
+        if (dragIndexRef.current !== null) {
+          return;
+        }
+        finishPendingClick(windowEvent);
+      };
+      window.addEventListener("pointermove", onWindowPointerMove);
+      window.addEventListener("pointerup", onWindowPointerEnd);
+      window.addEventListener("pointercancel", onWindowPointerEnd);
+      pendingWindowCleanupRef.current = () => {
+        window.removeEventListener("pointermove", onWindowPointerMove);
+        window.removeEventListener("pointerup", onWindowPointerEnd);
+        window.removeEventListener("pointercancel", onWindowPointerEnd);
+      };
     },
     onPointerMove: (event: PointerEvent<E>) => {
+      if (tryActivatePendingDrag(event)) {
+        // fall through to active drag handling
+      }
       if (dragIndexRef.current === null) {
         return;
       }
@@ -211,39 +379,60 @@ export function useDragReorder<T, E extends HTMLElement = HTMLElement>(
       updateHoverTarget(event);
     },
     onPointerUp: (event: PointerEvent<E>) => {
+      if (pendingRef.current && dragIndexRef.current === null) {
+        finishPendingClick(event);
+        return;
+      }
       if (dragIndexRef.current === null) {
         return;
       }
       event.preventDefault();
       const fromIndex = dragIndexRef.current;
       const pointIndex = targetIndexFromPoint(event.clientX, event.clientY);
-      const toIndex = pointIndex ?? lastHoveredRef.current ?? fromIndex;
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      }
+      const lastHovered = lastHoveredRef.current;
+      const toIndex = pointIndex ?? lastHovered ?? fromIndex;
+      const hitDetail = hitTestDetail(event.clientX, event.clientY);
+      releaseCapture(event.currentTarget, event.pointerId);
       reset();
       const next = moveItem(items, fromIndex, toIndex);
       const applied = next !== items;
-      log("pointerup", {
+      logInfo("pointerup", {
         fromIndex,
         toIndex,
+        pointIndex,
+        lastHovered,
         applied,
+        ...hitDetail,
       });
+      if (!applied) {
+        logInfo("pointerup.noop", {
+          fromIndex,
+          toIndex,
+          pointIndex,
+          lastHovered,
+          reason: fromIndex === toIndex ? "same slot" : "moveItem rejected",
+        });
+      }
       if (applied) {
         onChange(next as T[]);
       }
     },
     onPointerCancel: (event: PointerEvent<E>) => {
+      const pending = pendingRef.current;
+      if (pending) {
+        clearPendingWindowListeners();
+        pendingRef.current = null;
+        logInfo("pointercancel.pending", { fromIndex: pending.index });
+        return;
+      }
       if (dragIndexRef.current === null) {
         return;
       }
-      log("pointercancel", {
+      logInfo("pointercancel", {
         fromIndex: dragIndexRef.current,
         lastHovered: lastHoveredRef.current,
       });
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      }
+      releaseCapture(event.currentTarget, event.pointerId);
       reset();
     },
   });
@@ -271,4 +460,4 @@ export function useDragReorder<T, E extends HTMLElement = HTMLElement>(
     getContainerProps,
     getDragStyle,
   };
-}
+};

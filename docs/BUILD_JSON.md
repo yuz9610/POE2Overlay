@@ -130,8 +130,37 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 | `passives` | 天賦節點列表（預設 `[]`） |
 | `gear` | 裝備計畫陣列，見下 |
 | `gearSameAsPrevious` | `true` 時沿用上一 stage 裝備計畫 |
-| `transition` | 預留，自由文字（UI 未顯示） |
+| `transition` | 由 BD Manager 依相鄰 stage 技能差異計算的進場清單（歸屬當前 stage） |
 | `notes` | 預留，自由文字（UI 未顯示） |
+
+#### `transition` — 進入本階段時要補的技能（由 BD Manager 寫入）
+
+`transition` 以 **stage 自身**為歸屬：
+
+- `stages[0].transition`：從「空配置」進入第一階段要補的技能
+- `stages[i].transition`（`i > 0`）：從 `stages[i-1]` 進入 `stages[i]` 要補的技能
+
+結構如下（以 slug 持久化）：
+
+```json
+"transition": {
+  "supports": [{ "level": 1, "gemRefs": ["Elemental_Armament"] }],
+  "skills": [{ "level": 1, "gemRefs": ["Ice_Shot"] }],
+  "spirits": [{ "level": 3, "gemRefs": ["Herald_of_Ice"] }],
+  "attributes": {
+    "from": "15-10-0",
+    "to": "20-14-0",
+    "delta": "+5 / +4 / +0"
+  }
+}
+```
+
+- `level` 對應 UI 的 `lv{n}` 分組。
+- `gemRefs` 使用 gem slug，顯示時由 catalog 解析多語名稱。
+- `supports` / `skills` / `spirits` 分別是新增的輔助／主動／精魂技能。
+- `attributes` 為輔助屬性與精魂保留的 from → to 摘要。
+
+此欄位由 BD Manager 在 **保存 published 1.0** 或 **draft publish 1.0** 時自動重算；不需手寫。
 
 #### `skillLinks` — 技能連結
 
@@ -189,7 +218,7 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 | `id` | 穩定識別，如 `main-bow` |
 | `slot` | 槽位類型（`weapon`、`offhand`、`quiver`、`helm`、`body`、`gloves`、`boots`、`ring`、`amulet`、`belt`） |
 | `categorySlug` | **可選**。穩定 category 鍵（poe2db page slug，例如 `Bows`、`Body_Armours`、`Rings`）。BD Manager 用它鎖定使用者選的「標籤」分類，使選擇能跨 locale 切換與空 `baseRefs` 保留。未提供時 Overlay/BD Manager 會以首個可解析的 `baseRef` 推導，向後相容舊 1.0 JSON |
-| `baseRefs` | item slug 陣列，對應 `CATALOG_LOCALE_SCHEMA.md` item bases 的 `item_slug`（如 `Bows|Crude_Bow`） |
+| `baseRefs` | item slug 陣列，對應 `CATALOG_LOCALE_SCHEMA.md` item bases 的 `item_slug`（如 `Bows|Crude_Bow`）。可為空 `[]`（例如僅用 `categorySlug` 保留分類） |
 | `affixes[]` | 詞綴建議列表 |
 | `affixes[].modFamily` | modifier family id，對應 `CATALOG_LOCALE_SCHEMA.md` modifiers 的 primary id（如 `PhysicalDamage`）。已是 catalog stable id |
 | `affixes[].generationType` | `"prefix"` 或 `"suffix"` |
@@ -349,7 +378,7 @@ BD Manager 結構化編輯 1.0 欄位：`name`、`tags`、`source`、`character`
 
 BD Manager UI 內部仍保留 `slot`／`group`／`category`／顯示名等 **derived 欄位** 來驅動 picker 與摘要列，但這些都從 catalog 解析，不寫回 JSON。
 
-Draft conversion（I032-04）會在 Draft detail 中生成同一套 1.0 編輯表單。發布前 Rust 端會重新驗證 `gemRefs`、`mainSkillRefs`、`baseRefs`、`modFamily`、`areaRef` 是否存在於 `catalog.db`；任何空 ref 或無效 ref 都會阻止寫入 `data/build/`。
+Draft conversion（I032-04）會在 Draft detail 中生成同一套 1.0 編輯表單。發布前 Rust 端會重新驗證 `gemRefs`、`mainSkillRefs`、`baseRefs`、`modFamily`、`areaRef` 是否存在於 `catalog.db`；無效 ref（例如不在 catalog 的 slug）會阻止寫入 `data/build/`，但空 `baseRefs` 允許發布。
 
 ---
 
@@ -401,7 +430,8 @@ Transition 卡片在 **最後一個 stage** 之後自動隱藏。
 | 技能 | `stages[].skillLinks`（`gemRefs`）、`mainSkillRefs` | **已支援**（gem slug 經 catalog 解析多語顯示名；命中 `mainSkillRefs` 加粗） |
 | 天賦 | `passivePoints` | **部分支援**（僅點數摘要） |
 | 天賦 | `passives[]` | 結構支援，**內容未使用** |
-| 轉換文案 | `stages[].transition`, `notes` | 預留，**UI 未顯示** |
+| 階段進場清單 | `stages[].transition` | **已支援**（BD Manager 保存/發布時自動重算並寫入；依 `lv{n}` 分組儲存） |
+| 備註文案 | `notes` | 預留，**UI 未顯示** |
 | 區域 | `extraHints`（`areaRef`） | **已支援**（stable area id 經 catalog 解析回 Client.txt 顯示名） |
 | 區域 | `sections`, `maps`, `towns` | **已支援**（後端覆寫） |
 | 被動樹節點 | — | **不支援** |

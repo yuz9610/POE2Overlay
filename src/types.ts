@@ -178,6 +178,12 @@ export interface BuildGearAffix {
   templateMatchPending?: boolean;
   /** Draft/guide label preserved when `templateMatchPending` (display only). */
   draftSourceLabel?: string;
+  /**
+   * Mobalytics / guide shorthand slug (`life`, `evasion`, …). Conversion-only
+   * placeholder until the user picks a catalog affix in BD Manager. Stripped on
+   * save/publish; publish is blocked while present.
+   */
+  pseudoAffix?: string;
 }
 
 export type BuildWeaponSet = "set1" | "set2";
@@ -243,6 +249,22 @@ export interface BuildStageTextSection {
   targetStageId?: string;
 }
 
+export interface BuildStageTransitionBucket {
+  level: number;
+  gemRefs: string[];
+}
+
+export interface BuildStageTransition {
+  attributes?: {
+    from: string;
+    to: string;
+    delta: string;
+  };
+  supports: BuildStageTransitionBucket[];
+  skills: BuildStageTransitionBucket[];
+  spirits: BuildStageTransitionBucket[];
+}
+
 export interface BuildStage {
   id: string;
   label: string;
@@ -254,7 +276,8 @@ export interface BuildStage {
   passives: BuildPassivePlan[];
   gear?: BuildGearPlan[];
   gearSameAsPrevious?: boolean;
-  transition?: BuildStageTextSection[];
+  /** Skill transition needed to enter this stage (computed by BD Manager). */
+  transition?: BuildStageTransition | BuildStageTextSection[];
   notes?: BuildStageTextSection[];
 }
 
@@ -290,8 +313,6 @@ export interface BuildDraftSkillLink {
 
 export interface BuildDraftGearAffix {
   label: string;
-  note?: string;
-  source?: string;
   upgradeTarget?: boolean;
 }
 
@@ -337,7 +358,6 @@ export interface BuildDraft {
   overview: string;
   draft: BuildDraftMeta;
   stages: BuildDraftStage[];
-  extraHints: BuildExtraHint[];
 }
 
 export type BuildManagerKind = "draft" | "published";
@@ -367,7 +387,8 @@ export type BuildDraftConversionDiagnosticStatus =
   | "categoryHint"
   | "none"
   | "sourceTypeUnresolved"
-  | "upgradeTargetUnresolved";
+  | "upgradeTargetUnresolved"
+  | "pseudoAffix";
 
 export interface BuildDraftConversionDiagnostic {
   severity: "info" | "warning" | "error";

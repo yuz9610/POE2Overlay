@@ -56,6 +56,11 @@ export default {
     saveFailedDetail: "{{label}}：{{error}}",
     retry: "重試",
     catalogPartialFailure: "部分 catalog 資料載入失敗，自動完成與校驗功能可能受限。",
+    catalogName: {
+      areas: "區域",
+      gear: "裝備",
+      gems: "技能寶石",
+    },
   },
   draftConversion: {
     convertButton: "轉成 1.0",
@@ -85,8 +90,11 @@ export default {
     upgradeCandidateConfirm: "設為升級依據",
     upgradeCandidateDismiss: "忽略",
     templateCandidateHint:
-      "草稿「{{source}}」已對應到 catalog 模板「{{template}}」，請確認或重新選擇詞綴。",
+      "草稿「{{source}}」已對應到 catalog 模板「{{template}}」{{with}}，請確認或重新選擇詞綴。",
+    templateCandidateWith: "，並附帶「{{label}}」",
     templateCandidateConfirm: "確認模板匹配",
+    publishBlockedPseudo:
+      "尚有 [PSEUDO] 詞綴未替換為 catalog 詞綴，請點 chip 選擇後再發布。",
     domains: {
       gems: "技能 / 寶石",
       "item-bases": "裝備底材",
@@ -104,6 +112,7 @@ export default {
       none: "無法解析",
       sourceTypeUnresolved: "來源未解析",
       upgradeTargetUnresolved: "升級依據未解析",
+      pseudoAffix: "Mobalytics 縮寫",
     },
   },
   metadata: {
@@ -278,6 +287,14 @@ export default {
     requirementsIntelligence: "智慧",
     requirementsSpirit: "精魂",
     requirementsNote: "輔助寶石屬性加總；精魂為精魂技能保留與輔助額外保留。",
+    transitionRequiresCatalog: "缺少技能寶石 catalog，無法計算階段 transition。",
+    transitionLoading: "階段 transition：寶石資料載入中…",
+    transitionEmpty: "此階段沒有新增技能／輔助／精魂寶石。",
+    transitionTitle: "此階段 transition（由前一階段進入）",
+    transitionAttributes: "屬性變化：",
+    transitionSupportsPrefix: "輔助寶石",
+    transitionSkillsPrefix: "技能寶石",
+    transitionSpiritsPrefix: "精魂寶石",
   },
   gear: {
     moduleTitle: "裝備",
@@ -316,6 +333,7 @@ export default {
     affixCardRemove: "移除此詞綴",
     affixNeedChangeChip: "需要修改：{{label}}",
     affixPendingConfirmChip: "待確認：{{source}}",
+    affixPseudoChip: "[PSEUDO] {{label}}",
     affixReplacePromptTitle: " — 點擊以選擇 catalog 詞綴",
     addAffixLabel: "添加",
     fieldUpgradeDriver: "升級依據",
@@ -340,6 +358,17 @@ export default {
     },
     labelOptionFallback: "（無 catalog 選項）",
     fallbackLabel: "武器",
+    pseudoAffixKind: {
+      life: "生命",
+      evasion: "閃避",
+      armour: "護甲",
+      evasion_armour: "閃避與護甲",
+      evasion_energy_shield: "閃避與能量護盾",
+      armour_energy_shield: "護甲與能量護盾",
+      energy_shield: "能量護盾",
+      resistances: "抗性",
+      elemental_damage: "元素點傷",
+    },
     affixLabel: {
       PhysicalDamage: "物理點傷",
       ElementalDamage: "元素點傷",

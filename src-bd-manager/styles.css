@@ -522,6 +522,18 @@ body,
   margin-bottom: 12px;
 }
 
+.bd-catalog-warning-list {
+  font-size: 0.88rem;
+  margin: 6px 0 0;
+  padding-left: 1.2rem;
+}
+
+.bd-catalog-warning-list code {
+  color: #f28b82;
+  font-size: 0.84rem;
+  word-break: break-word;
+}
+
 .bd-conversion-summary-wrap {
   margin: 12px 0 16px;
 }
@@ -1169,6 +1181,11 @@ body,
 .bd-affix-chip--needs-change {
   border-style: dashed;
   color: #fbbc04;
+}
+
+.bd-affix-chip--pseudo {
+  border-style: dashed;
+  color: #b388ff;
 }
 
 .bd-affix-chip-body {
@@ -1891,6 +1908,107 @@ body,
   font-size: 0.78rem;
   line-height: 1.4;
   margin: 0;
+}
+
+.bd-skill-transition {
+  background: #242830;
+  border: 1px solid #3c4043;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+}
+
+.bd-skill-transition-title {
+  color: #bdc1c6;
+  font-size: 0.84rem;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+
+.bd-skill-transition-attrs {
+  color: #e8eaed;
+  font-size: 0.84rem;
+  margin-bottom: 6px;
+}
+
+.bd-skill-transition-line,
+.bd-skill-transition-empty {
+  color: #e8eaed;
+  font-size: 0.88rem;
+}
+
+.bd-skill-transition-prefix {
+  color: #bdc1c6;
+  flex-shrink: 0;
+  margin-right: 6px;
+  padding-top: 6px;
+}
+
+.bd-skill-transition-category {
+  margin-top: 8px;
+}
+
+.bd-skill-transition-category-title {
+  color: #9aa0a6;
+  font-size: 0.78rem;
+  margin: 0 0 4px;
+}
+
+.bd-skill-transition-group {
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.bd-skill-transition-chain {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bd-skill-transition-chain--dragging {
+  cursor: grabbing;
+}
+
+.bd-skill-transition-chip {
+  background: #30343b;
+  border: 1px solid #5f6368;
+  border-radius: 6px;
+  color: #e8eaed;
+  cursor: grab;
+  font-size: 0.84rem;
+  line-height: 1.3;
+  padding: 5px 10px;
+  touch-action: none;
+  user-select: none;
+}
+
+.bd-skill-transition-chip:active {
+  cursor: grabbing;
+}
+
+.bd-skill-transition-chip--dragging {
+  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
+  opacity: 0.92;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.bd-skill-transition-chip--drop-target {
+  border-color: #8ab4f8;
+  outline: 1px dashed #8ab4f8;
+}
+
+.bd-skill-transition-chip-label {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bd-skill-link-detail-actions {

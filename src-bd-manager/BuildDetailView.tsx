@@ -1,4 +1,6 @@
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { initializeEmptyStageTransitions } from "../src/utils/stageSkillTransition";
 import {
   BuildExtraHintsSection,
   BuildMetadataForm,
@@ -9,6 +11,7 @@ import {
   useGearCatalog,
   useGemCatalog,
 } from "./useBdCatalog";
+import { CatalogLoadWarning } from "./CatalogLoadWarning";
 import { useBuildEditor } from "./useBuildEditor";
 
 interface BuildDetailViewProps {
@@ -23,16 +26,16 @@ export default function BuildDetailView({
   onSaved,
 }: BuildDetailViewProps) {
   const { t } = useTranslation();
-  const editor = useBuildEditor(fileName);
+  const gemCatalog = useGemCatalog();
+  const gemIndex = gemCatalog.status === "ready" ? gemCatalog.data : null;
+  const editor = useBuildEditor(fileName, { gemIndex });
   const areasCatalog = useAreasCatalog();
   const gearCatalog = useGearCatalog();
-  const gemCatalog = useGemCatalog();
 
   const areasIndex =
     areasCatalog.status === "ready" ? areasCatalog.data : null;
   const gearCatalogData =
     gearCatalog.status === "ready" ? gearCatalog.data : null;
-  const gemIndex = gemCatalog.status === "ready" ? gemCatalog.data : null;
 
   const handleSave = async () => {
     const saved = await editor.save();
@@ -43,6 +46,22 @@ export default function BuildDetailView({
 
   const canEdit =
     editor.draft && editor.phase !== "loadFailed" && editor.phase !== "loading";
+
+  const transitionInitKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!editor.draft || !gemIndex || editor.phase !== "ready") {
+      return;
+    }
+    const initKey = `${fileName}:${editor.draft.id}`;
+    if (transitionInitKeyRef.current === initKey) {
+      return;
+    }
+    transitionInitKeyRef.current = initKey;
+    const next = initializeEmptyStageTransitions(editor.draft, gemIndex);
+    if (next !== editor.draft) {
+      editor.setDraft(next);
+    }
+  }, [editor.draft, editor.phase, editor.setDraft, fileName, gemIndex]);
 
   return (
     <section className="bd-detail-view">
@@ -159,13 +178,11 @@ export default function BuildDetailView({
         <p className="bd-save-success">{t("state.saveSuccess")}</p>
       )}
 
-      {(areasCatalog.status === "error" ||
-        gearCatalog.status === "error" ||
-        gemCatalog.status === "error") && (
-        <p className="bd-catalog-warning">
-          {t("detail.catalogPartialFailure")}
-        </p>
-      )}
+      <CatalogLoadWarning
+        areas={areasCatalog}
+        gear={gearCatalog}
+        gems={gemCatalog}
+      />
 
       {canEdit && editor.draft && (
         <>

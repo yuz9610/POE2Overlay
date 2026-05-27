@@ -66,14 +66,15 @@ pub fn save_build_draft(build_file: &str, draft: &Value) -> Result<(), String> {
     if normalized.is_empty() {
         return Err("build file name is required".to_string());
     }
-    validate_draft_document(draft)?;
+    let mut prepared = draft.clone();
+    prepare_draft_document(&mut prepared)?;
     let path = paths::build_draft_file(normalized)
         .ok_or_else(|| format!("invalid draft file: {normalized}"))?;
     log::info!(
         target: "bd-rust-build",
         "save_build_draft file={normalized}"
     );
-    write_pretty_json(&path, draft)
+    write_pretty_json(&path, &prepared)
 }
 
 pub fn import_build_json(raw: &str) -> Result<ImportBuildResult, String> {
@@ -103,8 +104,7 @@ fn import_build_json_inner(
 
     match schema_version_kind(&value) {
         SchemaVersionKind::Draft => {
-            normalize_draft_document(&mut value)?;
-            validate_draft_document(&value)?;
+            prepare_draft_document(&mut value)?;
             let id = required_non_empty_string(&value, "id")?;
             let file_name = build_file_name_from_id(&id)?;
             paths::ensure_build_drafts_dir()?;
@@ -454,6 +454,12 @@ fn paths_are_same_file(left: &Path, right: &Path) -> bool {
     }
 }
 
+/// Strip legacy / unsupported draft-1 keys, then validate. Used on import, save, and conversion.
+pub fn prepare_draft_document(value: &mut Value) -> Result<(), String> {
+    normalize_draft_document(value)?;
+    validate_draft_document(value)
+}
+
 fn normalize_draft_document(value: &mut Value) -> Result<(), String> {
     let obj = value
         .as_object_mut()
@@ -469,7 +475,7 @@ fn normalize_draft_document(value: &mut Value) -> Result<(), String> {
     ensure_string_field(obj, "language", "zh-TW");
     ensure_string_field(obj, "overview", "");
     ensure_array_field(obj, "tags");
-    ensure_array_field(obj, "extraHints");
+    obj.remove("extraHints");
 
     let source = ensure_object_field(obj, "source");
     for key in ["site", "author", "url", "updatedAt"] {
@@ -526,6 +532,22 @@ fn normalize_draft_stage(stage: &mut Value) -> Result<(), String> {
         if link.is_string() {
             let text = link.as_str().unwrap_or_default().to_string();
             *link = json!({ "text": text });
+        }
+    }
+
+    if let Some(gear_items) = stage_obj.get_mut("gear").and_then(Value::as_array_mut) {
+        for gear in gear_items {
+            let Some(gear_obj) = gear.as_object_mut() else {
+                continue;
+            };
+            if let Some(affixes) = gear_obj.get_mut("affixes").and_then(Value::as_array_mut) {
+                for affix in affixes {
+                    if let Some(affix_obj) = affix.as_object_mut() {
+                        affix_obj.remove("note");
+                        affix_obj.remove("source");
+                    }
+                }
+            }
         }
     }
 
@@ -655,8 +677,10 @@ pub fn validate_draft_document(value: &Value) -> Result<(), String> {
         validate_draft_stage(stage, label, index)?;
     }
 
-    if !value.get("extraHints").is_some_and(Value::is_array) {
-        return Err(format!("{label}: \"extraHints\" must be an array"));
+    if value.get("extraHints").is_some() {
+        return Err(format!(
+            "{label}: \"extraHints\" is not part of draft-1 (add after converting to 1.0)"
+        ));
     }
 
     Ok(())
@@ -719,6 +743,17 @@ fn validate_draft_stage(stage: &Value, file_label: &str, stage_index: usize) -> 
         return Err(format!("{label}: missing \"notes\""));
     }
     assert_string_array(stage_obj.get("notes"), &label, "notes")?;
+
+    if let Some(passives) = stage_obj.get("passives") {
+        let Some(items) = passives.as_array() else {
+            return Err(format!("{label}: \"passives\" must be an array"));
+        };
+        if !items.is_empty() {
+            return Err(format!(
+                "{label}: \"passives\" must be [] when present (not supported in draft-1)"
+            ));
+        }
+    }
 
     Ok(())
 }
@@ -817,6 +852,91 @@ mod tests {
         let cleaned = sanitize_draft_plain_text(polluted);
         assert!(cleaned.contains("Twister Huntress levelling"));
         assert!(!cleaned.contains("%22"));
+    }
+
+    #[test]
+    fn prepare_draft_document_strips_legacy_import_fields() {
+        let mut value = json!({
+            "schemaVersion": "draft-1",
+            "id": "legacy-draft",
+            "name": "Legacy",
+            "gameVersion": "0.5",
+            "language": "zh-CN",
+            "source": { "site": "", "author": "", "url": "", "updatedAt": "" },
+            "character": { "classes": ["游侠"], "ascendancies": [] },
+            "tags": [],
+            "overview": "test",
+            "draft": {
+                "createdAt": "2026-05-27",
+                "promptVersion": "1",
+                "status": "raw",
+                "notes": ""
+            },
+            "extraHints": [{ "areaRef": "old-hint", "hint": "x" }],
+            "stages": [{
+                "id": "s1",
+                "label": "Act 1",
+                "levelRange": [1, 14],
+                "skillLinks": [{ "text": "旋风斩 - 怒火" }],
+                "mainSkills": ["旋风斩"],
+                "gear": [{
+                    "id": "w1",
+                    "slot": "weapon",
+                    "label": "矛",
+                    "bases": [],
+                    "affixes": [
+                        { "label": "攻击速度", "note": "前缀", "source": "normal", "upgradeTarget": true }
+                    ]
+                }],
+                "notes": [],
+                "passives": [],
+                "transition": { "label": "next" }
+            }]
+        });
+
+        prepare_draft_document(&mut value).expect("legacy draft should import after normalize");
+
+        assert!(value.get("extraHints").is_none());
+        let stage = &value["stages"][0];
+        assert!(stage.get("transition").is_none());
+        assert!(stage.get("passives").is_none());
+        let affix = &stage["gear"][0]["affixes"][0];
+        assert_eq!(affix["label"], "攻击速度");
+        assert!(affix.get("note").is_none());
+        assert!(affix.get("source").is_none());
+        assert_eq!(affix["upgradeTarget"], true);
+    }
+
+    #[test]
+    fn validate_draft_document_rejects_extra_hints_without_normalize() {
+        let value = json!({
+            "schemaVersion": "draft-1",
+            "id": "x",
+            "name": "X",
+            "gameVersion": "",
+            "language": "en",
+            "source": { "site": "", "author": "", "url": "", "updatedAt": "" },
+            "character": { "classes": [], "ascendancies": [] },
+            "tags": [],
+            "overview": "",
+            "draft": {
+                "createdAt": "2026-05-27",
+                "promptVersion": "1",
+                "status": "raw",
+                "notes": ""
+            },
+            "extraHints": [],
+            "stages": [{
+                "id": "s1",
+                "label": "S1",
+                "levelRange": [1, 2],
+                "skillLinks": [{ "text": "A - B" }],
+                "mainSkills": ["A"],
+                "gear": [],
+                "notes": []
+            }]
+        });
+        assert!(validate_draft_document(&value).is_err());
     }
 
     #[test]

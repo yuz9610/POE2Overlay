@@ -368,9 +368,6 @@ function AffixChain({
               onMouseDown={(event) => {
                 event.stopPropagation();
               }}
-              onPointerDown={(event) => {
-                event.stopPropagation();
-              }}
             >
               <span className="bd-affix-chip-label-row">
                 {statusPathForIndex?.(index) ? (
@@ -799,9 +796,13 @@ export function GearPlanEditForm({
                   }
                 : undefined
             }
-            onReorder={(nextAffixes) =>
-              touchGear({ ...plan, affixes: nextAffixes })
-            }
+            onReorder={(nextAffixes) => {
+              appLog.info("bd-ui-dnd", "affix.reorder", {
+                count: nextAffixes.length,
+                modFamilies: nextAffixes.map((affix) => affix.modFamily),
+              });
+              touchGear({ ...plan, affixes: nextAffixes });
+            }}
             onRemove={(removeIndex) => {
               const removed = plan.affixes[removeIndex];
               touchGear({

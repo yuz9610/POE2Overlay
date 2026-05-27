@@ -5,6 +5,11 @@ import type {
   BuildStage,
 } from "../types";
 import { SUPPORTED_BUILD_SCHEMA_VERSION } from "../types";
+import type { GemIndex } from "./gemIndex";
+import {
+  emptyStageForTransition,
+  finalizeStageTransitionForSave,
+} from "./stageSkillTransition";
 
 export function isStageWeaponGear(gear: BuildGearPlan): boolean {
   return gear.slot === "weapon" || gear.slot === "offhand";
@@ -76,7 +81,6 @@ function skillLinkHasContent(link: BuildStage["skillLinks"][number]): boolean {
 function sanitizeAffixForSave(affix: BuildGearAffix): BuildGearAffix {
   const {
     templateMatchPending: _pending,
-    draftSourceLabel: _draftLabel,
     ...rest
   } = affix;
   return rest;
@@ -146,6 +150,43 @@ export function prepareBuildForSave(build: BuildInfo): BuildInfo {
         ...stage,
         ...gearFields,
         skillLinks: stage.skillLinks.filter(skillLinkHasContent),
+      };
+    }),
+  };
+}
+
+interface TransitionComputeDeps {
+  gemIndex: GemIndex;
+}
+
+export function prepareBuildForSaveWithCatalog(
+  build: BuildInfo,
+  deps: TransitionComputeDeps,
+): BuildInfo {
+  const normalized = ensureSupportedBuild(build);
+  const normalizedStages = normalized.stages.map((stage, index) => {
+    const gearFields = normalizeStageGearForSave(normalized, index);
+    return {
+      ...stage,
+      ...gearFields,
+      skillLinks: stage.skillLinks.filter(skillLinkHasContent),
+    };
+  });
+  return {
+    ...normalized,
+    schemaVersion: SUPPORTED_BUILD_SCHEMA_VERSION,
+    stages: normalizedStages.map((stage, index) => {
+      const fromStage =
+        index > 0 ? normalizedStages[index - 1] : emptyStageForTransition();
+      const transition = finalizeStageTransitionForSave(
+        fromStage,
+        stage,
+        stage.transition,
+        deps.gemIndex,
+      );
+      return {
+        ...stage,
+        transition,
       };
     }),
   };

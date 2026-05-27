@@ -46,8 +46,7 @@ Draft JSON **不得** 直接寫入 `data/build/`。使用者經 **PoE2 BD Manage
     "status": "raw",
     "notes": ""
   },
-  "stages": [],
-  "extraHints": []
+  "stages": []
 }
 ```
 
@@ -69,7 +68,8 @@ Draft JSON **不得** 直接寫入 `data/build/`。使用者經 **PoE2 BD Manage
 | `draft.promptVersion` | 是 | 對應 repo prompt 版本（目前 `"1"`） |
 | `draft.status` | 是 | 如 `raw` |
 | `draft.notes` | 是 | 可 `""` |
-| `extraHints` | 是 | AI 一律 `[]` |
+
+區域額外提示（`extraHints`）**不屬於 draft-1**；請在轉成 1.0 candidate 後於 BD Manager 編輯 published 欄位（見 [BUILD_JSON.md](./BUILD_JSON.md)）。
 
 ---
 
@@ -81,11 +81,10 @@ Draft JSON **不得** 直接寫入 `data/build/`。使用者經 **PoE2 BD Manage
 | `label` | 是 | 階段標籤 |
 | `levelRange` | 是 | `[min, max]` 閉區間 |
 | `skillLinks` | 是 | 見下 |
-| `mainSkills` | 是 | 字串陣列，可 `[]` |
+| `mainSkills` | 是 | 字串陣列；預設應包含各 `skillLinks` 的主技能（攻略明確說不升級者除外） |
 | `gear` | 是 | 見下；`gearSameAsPrevious` 時為 `[]` |
 | `notes` | 是 | 玩法提示字串陣列；BD Manager 詳情頁**唯讀**顯示 |
-| `passives` | — | **不支援**；勿寫入 draft（import 會移除） |
-| `transition` | — | **勿寫入**（Overlay 執行時生成） |
+| `passives` | 否 | 暫不支援；若出現須為 `[]`（Import 會移除該鍵） |
 | `gearSameAsPrevious` | 否 | 與 v2 語意相同 |
 
 ### `skillLinks`
@@ -109,23 +108,23 @@ Draft JSON **不得** 直接寫入 `data/build/`。使用者經 **PoE2 BD Manage
   "category": "弓",
   "bases": ["短弓"],
   "affixes": [
-    { "label": "物理点伤", "note": "前缀", "source": "normal", "upgradeTarget": true },
-    { "label": "攻击速度", "note": "前缀" }
+    { "label": "物理点伤", "upgradeTarget": true },
+    { "label": "攻击速度" }
   ]
 }
 ```
 
 - 使用 `bases` 與自由文本 `affixes`；**不要** 使用 v2 的 `basePool`、`modFamily`、`group`
+- `affixes[]` 僅支援 `label` 與選填 `upgradeTarget`（勿寫 `note`、`source`）
 
 #### Gear 選填欄位
 
 | 欄位 | 型別 | 說明 | AI 寫入指引 |
 |------|------|------|-------------|
 | `gear[].category` | `string?` | 物品大類原文標記（如 `"弓"`、`"法杖"`、`"Wands"`、`"身甲"`）；與 `label` 可相同。Conversion 用來輔助推導 `categorySlug` | AI 填攻略裡對這件裝備最精確的物品類型名稱；填錯或用不同語言都沒關係，conversion 做模糊匹配；攻略未說明時可不填 |
-| `affixes[].source` | `string?` | 詞綴來源提示：`"normal"` / `"essence"` / `"perfect_essence"` 或原文字串（如 `"精髓"` / `"完美精髓"`）。Conversion 正規化為 1.0 `sourceType` | AI 從攻略文字辨別：提到「精髓詞綴」填 `"essence"`；提到「完美精髓」填 `"perfect_essence"`；其他填 `"normal"` 或省略 |
 | `affixes[].upgradeTarget` | `boolean?` | 是否為升級依據詞綴（「找到帶這條詞綴就換」）；最多標一條 | AI 從攻略「此詞綴優先 / 核心詞綴」語意判斷；最多一條；其他不填 |
 
-這三個欄位為 **optional**；舊版不含這些欄位的 draft JSON 仍可通過 schema 驗證（向後相容）。
+舊版 draft 若仍含 `affixes[].note`／`affixes[].source` 或頂層 `extraHints`，Import 會忽略或剝離；新產出的 draft 不應再包含這些鍵。
 
 ---
 
@@ -151,9 +150,9 @@ BD Manager Draft detail 的 **轉成 1.0** 會執行：
 2. 將 `skillLinks[].text` 拆成寶石文字，依 catalog gems 轉成 `gemRefs`。
 3. 將 `mainSkills[]` 轉成 `mainSkillRefs`；若未提供，會用每條 skill link 的第一顆寶石作為候選主技能。
 4. 將 `gear[].bases[]` 轉成 `baseRefs`，並嘗試由 item base category 推導 slot；若 base 路徑失敗，以 `gear[].category` 欄位做 category hint 輔助推導 `categorySlug`（`categorySlugSource: "categoryHint"`）。
-5. 將 `gear[].affixes[]` 轉成 `{ modFamily, generationType, sourceType?, template? }`：以 **templatized `mod_text`（template）** 對照 catalog（與 BD Manager 詞綴 picker 同一套 `templatize_mod_text`）；`affixes[].source` 正規化為 1.0 `sourceType`；低信心匹配在 candidate 上標 `templateMatchPending` + `draftSourceLabel`（僅編輯期，**不寫入** published 1.0）。匹配用草稿 `language`，寫入 candidate 的 `template` 會對齊 **BD Manager UI locale**（`areas_loader_locale`）。同 `modFamily` 多模板（如弓上「攻擊技能等級 / 投射物技能等級」）依草稿原文與語意 token（如 `projectile` / `投射物`）消歧。
+5. 將 `gear[].affixes[]` 轉成 `{ modFamily, generationType, sourceType?, template? }`：以 **templatized `mod_text`（template）** 對照 catalog（與 BD Manager 詞綴 picker 同一套 `templatize_mod_text`）；低信心匹配在 candidate 上標 `templateMatchPending` + `draftSourceLabel`（僅編輯期，**不寫入** published 1.0）。**Mobalytics 縮寫**（`Evasion`、`Resistances`/`Resists`/`Resist`/`Resistance`、`Adds # to # Elemental Damage` 等）轉為 `pseudoAffix` + `draftSourceLabel`，BD Manager 以 **`[PSEUDO]`** chip 顯示，且可在一般編輯流程中選擇、匹配並保存到 1.0 JSON。`Flat damage` / `Flat dmg` 會展開為兩條 candidate affix：`[PSEUDO] Elemental Damage` + `[Normal Prefix] Adds # to # Physical Damage`（後者低信心時仍標記待確認）。`Life` 不走 pseudo，改以 catalog 匹配並**降權生命再生**、優先 +# 最大生命。匹配用草稿 `language`，寫入 candidate 的 `template` 會對齊 **BD Manager UI locale**（`areas_loader_locale`）。同 `modFamily` 多模板（如弓上「攻擊技能等級 / 投射物技能等級」）依草稿原文與語意 token（如 `projectile` / `投射物`）消歧。舊版 draft 的 `affixes[].source` 仍可在轉換時正規化為 `sourceType`（向後相容）。
 6. 若 `affixes[].upgradeTarget: true` 且對應詞綴匹配成功，回傳 `candidateUpgradeByAffix`（編輯期提示；發布前須確認或忽略）。
-7. 將 `extraHints[].areaRef` 或舊式 `name` 轉成 1.0 `areaRef`。
+7. 1.0 `extraHints` 預設為 `[]`；使用者可在 candidate 編輯表單手動新增區域提示。
 
 匹配結果分為：
 
