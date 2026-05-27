@@ -1,3 +1,4 @@
+import { appLog } from "../shared/appLog";
 import type {
   BuildStage,
   BuildStageTransition,
@@ -5,8 +6,15 @@ import type {
 } from "../types";
 import type { GemReminderConfig } from "../reminders/types";
 import type { GemIndex, SpiritReservationTotals, SupportAttributeTotals } from "./gemIndex";
-import { formatGemLabel, isMainSkillRef, slugToFallbackLabel } from "./gemIndex";
+import {
+  formatGemLabel,
+  isMainSkillRef,
+  isSupportGem,
+  slugToFallbackLabel,
+  type SupportAttributeKind,
+} from "./gemIndex";
 import { skillLinkGemRefs } from "./buildSkillLinks";
+import { isStructuredStageTransition } from "./stageSkillTransition";
 import {
   formatSpiritReservationDelta,
   formatSpiritReservationSuffix,
@@ -157,6 +165,99 @@ function bucketToStored(
       level,
       gemRefs: [...group.keys()],
     }));
+}
+
+type TransitionBucketKind = "supports" | "skills" | "spirits";
+
+function supportAttributeForTransitionSlug(
+  gem: ReturnType<GemIndex["lookupBySlug"]>,
+): SupportAttributeKind | undefined {
+  if (!isSupportGem(gem)) {
+    return undefined;
+  }
+  const requirements: Array<[SupportAttributeKind, number]> = [
+    ["strength", gem?.support_required_strength ?? 0],
+    ["dexterity", gem?.support_required_dexterity ?? 0],
+    ["intelligence", gem?.support_required_intelligence ?? 0],
+  ];
+  return requirements
+    .filter(([, value]) => value > 0)
+    .sort(([, left], [, right]) => right - left)[0]?.[0];
+}
+
+function transitionPartFromSlug(
+  slug: string,
+  kind: TransitionBucketKind,
+  toStage: BuildStage,
+  gemIndex: GemIndex,
+): TransitionGemPart {
+  const gem = gemIndex.lookupBySlug(slug);
+  const part: TransitionGemPart = {
+    label: gemIndex.getDisplayName(slug),
+    count: 1,
+  };
+  if (kind === "skills") {
+    part.emphasize = isMainSkillRef(slug, toStage.mainSkillRefs);
+    part.spirit = gemIndex.isSpiritSkillLink([slug]);
+  } else if (kind === "spirits") {
+    part.spirit = true;
+  } else {
+    part.supportAttribute = supportAttributeForTransitionSlug(gem);
+  }
+  return part;
+}
+
+function storedBucketsToLines(
+  buckets: BuildStageTransitionBucket[],
+  kind: TransitionBucketKind,
+  toStage: BuildStage,
+  gemIndex: GemIndex,
+): TransitionGemLine[] {
+  return buckets
+    .map((bucket) => {
+      const parts = (bucket.gemRefs ?? [])
+        .map((slug) => slug.trim())
+        .filter(Boolean)
+        .map((slug) => transitionPartFromSlug(slug, kind, toStage, gemIndex));
+      const count = parts.reduce((sum, part) => sum + part.count, 0);
+      return { level: bucket.level, count, parts };
+    })
+    .filter((line) => line.parts.length > 0);
+}
+
+/** Overlay Transition card: persisted JSON only (no skillLinks diff fallback). */
+export function isValidOverlayTransition(
+  value: BuildStage["transition"],
+): value is BuildStageTransition {
+  return isStructuredStageTransition(value);
+}
+
+export function transitionSummaryFromStored(
+  transition: BuildStageTransition,
+  toStage: BuildStage,
+  gemIndex: GemIndex,
+): TransitionSummary {
+  return {
+    toStageLabel: toStage.label,
+    attributes: transition.attributes,
+    supports: storedBucketsToLines(
+      transition.supports ?? [],
+      "supports",
+      toStage,
+      gemIndex,
+    ),
+    skills: storedBucketsToLines(transition.skills ?? [], "skills", toStage, gemIndex),
+    spirits: storedBucketsToLines(
+      transition.spirits ?? [],
+      "spirits",
+      toStage,
+      gemIndex,
+    ),
+  };
+}
+
+export function warnMissingOverlayTransition(stageId: string) {
+  appLog.warn("overlay-transition", "transition.missing", { stageId });
 }
 
 export function computeBuildTransition(

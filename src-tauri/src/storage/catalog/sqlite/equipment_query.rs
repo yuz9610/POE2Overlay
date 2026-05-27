@@ -1,8 +1,13 @@
 //! Indexed SQL lookups for equipment recommendations.
 
+use std::collections::HashMap;
+
 use super::db::CatalogDb;
 use super::import_catalog::ensure_resource_imported;
-use super::modifier_query::{base_category_slug, templatize_mod_text};
+use super::modifier_query::{
+    affix_template_overlap_score, base_category_slug, cross_locale_template_match,
+    templatize_mod_text,
+};
 use crate::storage::catalog::category_norm::matches_category;
 use crate::storage::catalog::resource::CatalogResource;
 use crate::storage::error::StorageError;
@@ -96,6 +101,7 @@ pub fn item_category_for_slug(
         "SELECT group_name, category, category_slug
          FROM item_bases
          WHERE category_slug = ?1
+            OR category_slug LIKE ?1 || '_%'
          ORDER BY requirement_level, name
          LIMIT 1",
     )?;
@@ -107,6 +113,81 @@ pub fn item_category_for_slug(
         }));
     }
     Ok(None)
+}
+
+/// Item level used for modifier tier lookups: at least character level, and at
+/// least the highest base `requirement_level` the character can wear from the pool.
+pub fn modifier_lookup_level(pool_rows: &[ItemBaseRow], character_level: u32) -> u32 {
+    let best_base_level = pool_rows
+        .iter()
+        .filter(|row| row.requirement_level <= character_level as i64)
+        .map(|row| row.requirement_level)
+        .max()
+        .unwrap_or(0);
+    character_level.max(best_base_level.max(0) as u32)
+}
+
+fn best_tier_in_buckets(
+    mod_texts_and_tiers: &[(String, i64)],
+    saved_template: Option<&str>,
+    mod_family: Option<&str>,
+) -> Option<i64> {
+    let mut buckets: HashMap<String, i64> = HashMap::new();
+    for (mod_text, tier_number) in mod_texts_and_tiers {
+        let bucket = templatize_mod_text(mod_text);
+        buckets
+            .entry(bucket)
+            .and_modify(|best| *best = (*best).min(*tier_number))
+            .or_insert(*tier_number);
+    }
+    if buckets.is_empty() {
+        return None;
+    }
+
+    let Some(saved) = saved_template.map(str::trim).filter(|value| !value.is_empty()) else {
+        return buckets.values().min().copied();
+    };
+
+    let saved_tpl = templatize_mod_text(saved);
+    if let Some(tier) = buckets.get(&saved_tpl).copied() {
+        return Some(tier);
+    }
+
+    let mut best_match: Option<(usize, i64)> = None;
+    for (bucket_tpl, tier) in &buckets {
+        let score = affix_template_overlap_score(saved, bucket_tpl);
+        if score == 0 && !cross_locale_template_match(saved, bucket_tpl, mod_family) {
+            continue;
+        }
+        let rank = score.max(1);
+        if best_match.is_none_or(|(best_score, _)| rank > best_score) {
+            best_match = Some((rank, *tier));
+        }
+    }
+    if let Some((_, tier)) = best_match {
+        return Some(tier);
+    }
+
+    None
+}
+
+fn collect_category_slug_modifier_rows(
+    stmt: &mut rusqlite::Statement<'_>,
+    params: &[&dyn rusqlite::ToSql],
+    target_category_slug: &str,
+) -> rusqlite::Result<Vec<(String, i64)>> {
+    let mut rows = Vec::new();
+    let mut query = stmt.query(params)?;
+    while let Some(row) = query.next()? {
+        let record_category_slug: String = row.get(0)?;
+        if base_category_slug(&record_category_slug) != target_category_slug {
+            continue;
+        }
+        let mod_text: String = row.get(1)?;
+        let tier_number: i64 = row.get(2)?;
+        rows.push((mod_text, tier_number));
+    }
+    Ok(rows)
 }
 
 pub fn best_modifier_tier(
@@ -153,7 +234,7 @@ pub fn best_modifier_tier(
     }
     let params_refs: Vec<&dyn rusqlite::ToSql> = params_vec.iter().map(|p| p.as_ref()).collect();
 
-    let mut best: Option<i64> = None;
+    let mut collected = Vec::new();
     let mut query = stmt.query(params_refs.as_slice())?;
     while let Some(row) = query.next()? {
         let record_category: String = row.get(1)?;
@@ -165,9 +246,9 @@ pub fn best_modifier_tier(
             continue;
         }
         let tier_number: i64 = row.get(3)?;
-        best = Some(best.map_or(tier_number, |current| current.min(tier_number)));
+        collected.push((mod_text, tier_number));
     }
-    Ok(best)
+    Ok(best_tier_in_buckets(&collected, None, Some(mod_family)))
 }
 
 pub fn best_modifier_tier_for_category_slug(
@@ -216,22 +297,16 @@ pub fn best_modifier_tier_for_category_slug(
     let params_refs: Vec<&dyn rusqlite::ToSql> = params_vec.iter().map(|p| p.as_ref()).collect();
 
     let target_category_slug = base_category_slug(category_slug);
-    let template = template.map(str::trim).filter(|value| !value.is_empty());
-    let mut best: Option<i64> = None;
-    let mut query = stmt.query(params_refs.as_slice())?;
-    while let Some(row) = query.next()? {
-        let record_category_slug: String = row.get(0)?;
-        if base_category_slug(&record_category_slug) != target_category_slug {
-            continue;
-        }
-        let mod_text: String = row.get(1)?;
-        if template.is_some_and(|expected| templatize_mod_text(&mod_text) != expected) {
-            continue;
-        }
-        let tier_number: i64 = row.get(2)?;
-        best = Some(best.map_or(tier_number, |current| current.min(tier_number)));
-    }
-    Ok(best)
+    let collected = collect_category_slug_modifier_rows(
+        &mut stmt,
+        params_refs.as_slice(),
+        target_category_slug,
+    )?;
+    Ok(best_tier_in_buckets(
+        &collected,
+        template.map(str::trim).filter(|value| !value.is_empty()),
+        Some(mod_family),
+    ))
 }
 
 fn affix_family_candidates(mod_family: &str) -> Vec<&str> {
@@ -240,5 +315,44 @@ fn affix_family_candidates(mod_family: &str) -> Vec<&str> {
         "GemLevelProjectile" => vec![mod_family, "IncreaseSocketedGemLevel"],
         "LocalIncreasedAttackSpeed" => vec![mod_family, "IncreasedAttackSpeed"],
         _ => vec![mod_family],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn best_tier_in_buckets_picks_matching_template_not_other_family_template() {
+        let rows = vec![
+            ("+# to maximum Mana".to_string(), 1),
+            ("+# to maximum Life".to_string(), 6),
+            ("+# to maximum Life".to_string(), 7),
+        ];
+        let tier =
+            best_tier_in_buckets(&rows, Some("#+ to maximum Life"), Some("IncreasedLife")).unwrap();
+        assert_eq!(tier, 6);
+    }
+
+    #[test]
+    fn best_tier_in_buckets_matches_localized_life_template() {
+        let rows = vec![
+            ("+# to maximum Mana".to_string(), 1),
+            ("+# 最大生命".to_string(), 5),
+            ("+# 最大生命".to_string(), 6),
+        ];
+        let tier =
+            best_tier_in_buckets(&rows, Some("#+ to maximum Life"), Some("IncreasedLife")).unwrap();
+        assert_eq!(tier, 5);
+    }
+
+    #[test]
+    fn best_tier_in_buckets_without_template_uses_strongest_across_buckets() {
+        let rows = vec![
+            ("+# to maximum Mana".to_string(), 1),
+            ("+# to maximum Life".to_string(), 6),
+        ];
+        let tier = best_tier_in_buckets(&rows, None, Some("IncreasedLife")).unwrap();
+        assert_eq!(tier, 1);
     }
 }

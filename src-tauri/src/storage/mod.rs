@@ -15,10 +15,11 @@ use std::time::SystemTime;
 use serde::de::DeserializeOwned;
 
 pub use catalog::sqlite::{
-    attribute_code_rank, base_category_slug, best_modifier_tier,
-    best_modifier_tier_for_category_slug, ensure_resource_imported, extract_attribute_code,
-    import_resource, import_resource_from_path, item_bases_for_slugs, item_category_for_slug,
-    read_modifier_rows, templatize_mod_text, ItemBaseRow, ModifierRow,
+    affix_template_overlap_score, attribute_code_rank,
+    base_category_slug, best_modifier_tier, best_modifier_tier_for_category_slug,
+    ensure_resource_imported, extract_attribute_code, import_resource, import_resource_from_path,
+    item_bases_for_slugs, item_category_for_slug, modifier_lookup_level, read_modifier_rows,
+    templatize_mod_text, ItemBaseRow, ModifierRow,
 };
 pub use catalog::{
     AreaBook, AreaMapReward, AreasCatalog, AreasCatalogLoader, CatalogDb, CatalogResource,

@@ -43,7 +43,7 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 |------|----------|----------------|
 | **裝備建議** | 當前 stage 的 `gear[]`（或 `gearSameAsPrevious` 沿用上一 stage）+ 角色等級 | Equipment 卡片：底材或指定升級詞綴、詞綴 tier |
 | **技能配置** | `stages[].skillLinks`（可含 `weaponSet`） | Skills 卡片：多語顯示 + **S1/S2** 標籤 |
-| **階段轉換** | 相鄰 `stages` 的技能差異 | Transition 卡片：下一階段新增的主動／輔助／精魂寶石與屬性需求變化 |
+| **階段轉換** | 下一 stage 的 `stages[].transition`（BD Manager 寫入） | Transition 卡片：進入下一階段要補的主動／輔助／精魂寶石與屬性摘要（讀 JSON，不做 skillLinks diff） |
 | **天賦（部分）** | `stages[].passivePoints` | Passives 卡片標題列：已點／雙持套裝分配（**不含具體天賦節點**） |
 | **區域額外提示** | 根 `extraHints`（及可選的 `sections` / `maps` / `towns`） | Area 卡片第二段提示文字 |
 
@@ -160,7 +160,7 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 - `supports` / `skills` / `spirits` 分別是新增的輔助／主動／精魂技能。
 - `attributes` 為輔助屬性與精魂保留的 from → to 摘要。
 
-此欄位由 BD Manager 在 **保存 published 1.0** 或 **draft publish 1.0** 時自動重算；不需手寫。
+此欄位由 BD Manager 在 **保存 published 1.0** 或 **draft publish 1.0** 時自動重算；不需手寫。Overlay Transition 卡片（ad-hoc-020 起）**只讀當前 stage** 的 `transition`（與 BD Manager 相同，經 `resolveStageTransition` + 共用 `StageTransitionContent`）：依 bucket 的 `level` 與 `gemRefs` 順序顯示；published 1.0 **須**帶結構化 `transition`，缺欄時 `overlay-transition` warn + UI 錯誤提示。
 
 #### `skillLinks` — 技能連結
 
@@ -189,7 +189,7 @@ Build JSON 讓 POE2 Area Overlay 在讀取 `Client.txt`、知道目前角色等�
 
 **程式效果：**
 - Skills 卡片：命中 `mainSkillRefs` 的寶石加粗。
-- Transition 卡片：下一 stage 新增且在 `mainSkillRefs` 中的技能，顯示當時可裝備的最高技能等級；不在列表中的顯示初始等級。
+- Transition 卡片：讀**當前 stage** `transition` 的 bucket；顯示格式與 BD Manager 一致（`Supports lv{n}:` + gem 名稱）。
 
 #### `gear[]` — 裝備計畫
 
@@ -409,7 +409,7 @@ Skills（stages[].skillLinks @ 當前等級；可含 S1/S2）
   ↓
 Passives（passivePoints；passives 列表通常為空）
   ↓
-Transition（若尚有下一 stage：比較 skillLinks 差異）
+Transition（當前 stage 含 `transition` 時：讀 persisted JSON）
   ↓
 Collection（Must 收集任務等，來自 catalog.db areas rewards priority `M`）
 ```
@@ -430,7 +430,7 @@ Transition 卡片在 **最後一個 stage** 之後自動隱藏。
 | 技能 | `stages[].skillLinks`（`gemRefs`）、`mainSkillRefs` | **已支援**（gem slug 經 catalog 解析多語顯示名；命中 `mainSkillRefs` 加粗） |
 | 天賦 | `passivePoints` | **部分支援**（僅點數摘要） |
 | 天賦 | `passives[]` | 結構支援，**內容未使用** |
-| 階段進場清單 | `stages[].transition` | **已支援**（BD Manager 保存/發布時自動重算並寫入；依 `lv{n}` 分組儲存） |
+| 階段進場清單 | `stages[].transition` | **已支援**（BD Manager 保存/發布時寫入；Overlay **只讀** persisted JSON，依 `lv{n}` 分桶與 bucket 內 `gemRefs` 順序顯示；**無** skillLinks diff fallback；缺欄時 warn + 錯誤提示） |
 | 備註文案 | `notes` | 預留，**UI 未顯示** |
 | 區域 | `extraHints`（`areaRef`） | **已支援**（stable area id 經 catalog 解析回 Client.txt 顯示名） |
 | 區域 | `sections`, `maps`, `towns` | **已支援**（後端覆寫） |

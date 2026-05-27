@@ -80,5 +80,14 @@ export function nextStage(build: BuildInfo, level?: number): BuildStage | undefi
 }
 
 export function shouldShowTransitionPanel(build: BuildInfo, level?: number) {
-  return nextStage(build, level) !== undefined;
+  const stage = currentStage(build, level);
+  if (!stage) {
+    return false;
+  }
+  const transition = stage.transition;
+  return (
+    !!transition &&
+    !Array.isArray(transition) &&
+    typeof transition === "object"
+  );
 }

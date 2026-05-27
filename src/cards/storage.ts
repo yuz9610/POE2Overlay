@@ -15,6 +15,17 @@ function gearVisibilityStorageKey(profileName: string): string {
   return `${GEAR_VISIBILITY_KEY_PREFIX}:${profileName}`;
 }
 
+export function resolveGearVisibility(
+  profileName: string,
+  gearIds: readonly string[],
+): ReadonlySet<string> {
+  const stored = loadGearVisibility(profileName);
+  if (stored.size > 0) {
+    return stored;
+  }
+  return new Set(gearIds);
+}
+
 export function loadGearVisibility(profileName: string): ReadonlySet<string> {
   if (!profileName) {
     return new Set();

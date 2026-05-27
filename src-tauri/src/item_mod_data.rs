@@ -1,9 +1,12 @@
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::affix_shorthand::PSEUDO_AFFIX_MOD_FAMILY;
+use crate::pseudo_affix_tier::{best_pseudo_modifier_tier, best_pseudo_modifier_tier_for_template};
 use crate::storage::{
     best_modifier_tier, best_modifier_tier_for_category_slug, catalog_db, ensure_resource_imported,
-    item_bases_for_slugs, item_category_for_slug, CatalogResource, ItemBaseRow, StorageError,
+    item_bases_for_slugs, item_category_for_slug, modifier_lookup_level, CatalogResource,
+    ItemBaseRow, StorageError,
 };
 
 #[derive(Debug, Serialize)]
@@ -146,6 +149,7 @@ fn equipment_recommendation_sqlite(
         );
     }
     let base_names = base_names_from_pool(&pool_rows, character_level);
+    let lookup_level = modifier_lookup_level(&pool_rows, character_level);
 
     let category_slug = gear
         .get("categorySlug")
@@ -171,6 +175,8 @@ fn equipment_recommendation_sqlite(
         .or_else(|| pool_rows.first().map(|row| row.category.clone()))
         .unwrap_or_default();
 
+    let gear_id = optional_string_field(&gear, "id").unwrap_or_default();
+
     let affixes = gear
         .get("affixes")
         .and_then(Value::as_array)
@@ -180,22 +186,77 @@ fn equipment_recommendation_sqlite(
         .map(|affix| {
             let generation_type = string_field(&affix, "generationType");
             let mod_family = string_field(&affix, "modFamily");
+            let source_type = optional_string_field(&affix, "sourceType");
+            let template = optional_string_field(&affix, "template");
+            let pseudo_affix = optional_string_field(&affix, "pseudoAffix");
             let mod_text_filter = (mod_family == "GemLevelProjectile").then_some("投射物");
-            let tier_number = if group.is_empty() || category.is_empty() {
-                None
-            } else {
-                best_modifier_tier(
+            let tier_number = if mod_family == PSEUDO_AFFIX_MOD_FAMILY {
+                pseudo_affix
+                    .as_deref()
+                    .and_then(|slug| {
+                        best_pseudo_modifier_tier(
+                            db,
+                            &category_slug,
+                            generation_type,
+                            slug,
+                            lookup_level,
+                        )
+                        .ok()
+                        .flatten()
+                    })
+                    .or_else(|| {
+                        template.as_deref().and_then(|pseudo_template| {
+                            best_pseudo_modifier_tier_for_template(
+                                db,
+                                &category_slug,
+                                generation_type,
+                                pseudo_template,
+                                lookup_level,
+                            )
+                            .ok()
+                            .flatten()
+                        })
+                    })
+            } else if !category_slug.is_empty() {
+                best_modifier_tier_for_category_slug(
                     db,
-                    &group,
-                    &category,
+                    &category_slug,
                     generation_type,
+                    source_type.as_deref(),
                     mod_family,
-                    character_level,
-                    mod_text_filter,
+                    template.as_deref(),
+                    lookup_level,
                 )
                 .ok()
                 .flatten()
+                .or_else(|| {
+                    if group.is_empty() || category.is_empty() {
+                        None
+                    } else {
+                        best_modifier_tier(
+                            db,
+                            &group,
+                            &category,
+                            generation_type,
+                            mod_family,
+                            lookup_level,
+                            mod_text_filter,
+                        )
+                        .ok()
+                        .flatten()
+                    }
+                })
+            } else {
+                None
             };
+            if tier_number.is_none() && !mod_family.is_empty() {
+                log::debug!(
+                    target: "overlay-rust-catalog",
+                    "affix tier unresolved gear_id={gear_id} category_slug={category_slug} \
+                     mod_family={mod_family} generation_type={generation_type} \
+                     template={template:?} pseudo={pseudo_affix:?} lookup_level={lookup_level}"
+                );
+            }
             EquipmentAffixRecommendation {
                 mod_family: mod_family.to_string(),
                 tier_label: tier_number.map(|tier| tier_label(generation_type, tier)),
@@ -211,18 +272,56 @@ fn equipment_recommendation_sqlite(
         }
         let source_type = optional_string_field(affix, "sourceType");
         let template = optional_string_field(affix, "template");
-        let tier_label = best_modifier_tier_for_category_slug(
-            db,
-            &category_slug,
-            generation_type,
-            source_type.as_deref(),
-            mod_family,
-            template.as_deref(),
-            character_level,
-        )
-        .ok()
-        .flatten()
-        .map(|tier| tier_label(generation_type, tier));
+        let pseudo_affix = optional_string_field(affix, "pseudoAffix");
+        let tier_number = if mod_family == PSEUDO_AFFIX_MOD_FAMILY {
+            pseudo_affix
+                .as_deref()
+                .and_then(|slug| {
+                    best_pseudo_modifier_tier(
+                        db,
+                        &category_slug,
+                        generation_type,
+                        slug,
+                        lookup_level,
+                    )
+                    .ok()
+                    .flatten()
+                })
+                .or_else(|| {
+                    template.as_deref().and_then(|pseudo_template| {
+                        best_pseudo_modifier_tier_for_template(
+                            db,
+                            &category_slug,
+                            generation_type,
+                            pseudo_template,
+                            lookup_level,
+                        )
+                        .ok()
+                        .flatten()
+                    })
+                })
+        } else {
+            best_modifier_tier_for_category_slug(
+                db,
+                &category_slug,
+                generation_type,
+                source_type.as_deref(),
+                mod_family,
+                template.as_deref(),
+                lookup_level,
+            )
+            .ok()
+            .flatten()
+        };
+        let tier_label = tier_number.map(|tier| tier_label(generation_type, tier));
+        if tier_label.is_none() {
+            log::debug!(
+                target: "overlay-rust-catalog",
+                "upgrade affix tier unresolved gear_id={gear_id} category_slug={category_slug} \
+                 mod_family={mod_family} generation_type={generation_type} \
+                 template={template:?} pseudo={pseudo_affix:?} lookup_level={lookup_level}"
+            );
+        }
         Some(EquipmentUpgradeAffixRecommendation {
             mod_family: mod_family.to_string(),
             generation_type: generation_type.to_string(),

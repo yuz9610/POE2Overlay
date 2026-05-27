@@ -3,7 +3,6 @@ import type {
   BuildGearPlan,
   GearAffixOption,
   GearBaseEntry,
-  GearCatalogSummary,
   GearCategoryCatalog,
   GearSlotOption,
   ModifierSourceType,
@@ -26,7 +25,33 @@ export const BD_MANAGER_MODIFIER_SOURCES: readonly ModifierSourceType[] = [
   "perfect_essence",
 ] as const;
 
-export const PSEUDO_AFFIX_MOD_FAMILY = "MobalyticsPseudo";
+import { PSEUDO_AFFIX_MOD_FAMILY } from "../src/shared/buildDisplay/constants";
+import {
+  pseudoAffixKindLabel,
+  findAffixCatalogMatch,
+  formatGearAffixLabel,
+  sortGearAffixesForDisplay,
+} from "../src/shared/buildDisplay/gearAffixDisplay";
+import { resolveAffixCatalogOption } from "../src/shared/buildDisplay/affixCatalogMatch";
+import {
+  affixOptionsForCategorySlug,
+  derivedGearMeta,
+  indexGearCatalog,
+  type GearCatalogIndex,
+} from "../src/shared/buildDisplay/gearCatalog";
+
+export { PSEUDO_AFFIX_MOD_FAMILY };
+export {
+  pseudoAffixKindLabel,
+  findAffixCatalogMatch,
+  resolveAffixCatalogOption,
+  formatGearAffixLabel,
+  sortGearAffixesForDisplay,
+  affixOptionsForCategorySlug,
+  derivedGearMeta,
+  indexGearCatalog,
+  type GearCatalogIndex,
+};
 const PSEUDO_TEMPLATE_PREFIX = "pseudo:";
 
 const ELEMENTAL_DAMAGE_MOD_FAMILIES = new Set([
@@ -232,10 +257,6 @@ export function affixLifeTieBreak(option: GearAffixOption): number {
   return bonus;
 }
 
-export function pseudoAffixKindLabel(kind: string, t: TFunction): string {
-  return t(`gear.pseudoAffixKind.${kind}`, kind);
-}
-
 export function pickBestLifeAffixPickerOption(
   affix: BuildGearAffix,
   pickerOptions: AffixPickerOption[],
@@ -307,88 +328,18 @@ function scoreAffixHintAgainstOption(
   return best;
 }
 
-function disambiguateAffixPickerOptions(
-  affix: BuildGearAffix,
-  candidates: AffixPickerOption[],
-): AffixPickerOption | null {
-  const hints = [affix.template, affix.draftSourceLabel].filter(
-    (value): value is string => Boolean(value?.trim()),
-  );
-  if (hints.length === 0 || candidates.length === 0) {
-    return null;
-  }
-  let best: { row: AffixPickerOption; score: number } | null = null;
-  for (const row of candidates) {
-    const score = Math.max(
-      ...hints.map((hint) => scoreAffixHintAgainstOption(hint, row.option)),
-    );
-    if (score === 0) {
-      continue;
-    }
-    if (!best || score > best.score) {
-      best = { row, score };
-    } else if (score === best.score) {
-      const lifeHint = hints.some((hint) => isLifeMobalyticsHint(hint));
-      if (lifeHint) {
-        const leftLife = affixLifeTieBreak(row.option);
-        const rightLife = affixLifeTieBreak(best.row.option);
-        if (leftLife > rightLife) {
-          best = { row, score };
-        } else if (leftLife === rightLife) {
-          return null;
-        }
-      } else {
-        return null;
-      }
-    }
-  }
-  return best?.row ?? null;
-}
-
 export function resolveAffixPickerOption(
   affix: BuildGearAffix,
   pickerOptions: AffixPickerOption[],
 ): AffixPickerOption | null {
-  const effectiveSource = affix.sourceType ?? "normal";
-  if (affix.template) {
-    const exact = pickerOptions.find(
-      (row) =>
-        row.option.template === affix.template &&
-        row.option.sourceType === effectiveSource &&
-        row.option.generationType === affix.generationType,
-    );
-    if (exact) {
-      return exact;
-    }
-  }
-  if (
-    affix.modFamily === PSEUDO_AFFIX_MOD_FAMILY &&
-    affix.pseudoAffix?.trim()
-  ) {
-    const pseudoTemplate = `${PSEUDO_TEMPLATE_PREFIX}${affix.pseudoAffix.trim()}`;
-    const pseudoMatch = pickerOptions.find(
-      (row) =>
-        row.option.modFamily === PSEUDO_AFFIX_MOD_FAMILY &&
-        row.option.template === pseudoTemplate &&
-        row.option.generationType === affix.generationType,
-    );
-    if (pseudoMatch) {
-      return pseudoMatch;
-    }
-  }
-  const identityMatches = pickerOptions.filter(
-    (row) =>
-      row.option.modFamily === affix.modFamily &&
-      row.option.generationType === affix.generationType &&
-      row.option.sourceType === effectiveSource,
+  const option = resolveAffixCatalogOption(
+    affix,
+    pickerOptions.map((row) => row.option),
   );
-  if (identityMatches.length === 1) {
-    return identityMatches[0];
+  if (!option) {
+    return null;
   }
-  if (identityMatches.length > 1) {
-    return disambiguateAffixPickerOptions(affix, identityMatches);
-  }
-  return null;
+  return pickerOptions.find((row) => row.option === option) ?? null;
 }
 
 /**
@@ -683,35 +634,6 @@ export function flatAffixPickerOptions(
  * fallback for older gear plans that have no `categorySlug` and no resolvable
  * `baseRefs`.
  */
-export function indexGearCatalog(catalog: GearCatalogSummary) {
-  const categoryBySlug = new Map<string, GearCategoryCatalog>();
-  const categoryByName = new Map<string, GearCategoryCatalog>();
-  const baseBySlug = new Map<
-    string,
-    GearBaseEntry & { category: string; group: string; categorySlug: string }
-  >();
-  for (const category of catalog.categories) {
-    categoryBySlug.set(category.categorySlug, category);
-    categoryByName.set(category.category, category);
-    for (const base of category.bases) {
-      baseBySlug.set(base.itemSlug, {
-        ...base,
-        category: category.category,
-        group: category.group,
-        categorySlug: category.categorySlug,
-      });
-    }
-  }
-  return {
-    slotOptions: catalog.slotOptions,
-    categoryBySlug,
-    categoryByName,
-    baseBySlug,
-  };
-}
-
-export type GearCatalogIndex = ReturnType<typeof indexGearCatalog>;
-
 export function slotLabelOptions(
   slotOptions: GearSlotOption[],
   slot: string,
@@ -727,13 +649,6 @@ export function findSlotOptionBySlug(
   return slotOptions.find(
     (option) => option.slot === slot && option.categorySlug === categorySlug,
   );
-}
-
-export function affixOptionsForCategorySlug(
-  categoryBySlug: Map<string, GearCategoryCatalog>,
-  categorySlug: string,
-): GearAffixOption[] {
-  return categoryBySlug.get(categorySlug)?.affixOptions ?? [];
 }
 
 export function baseEntriesForCategorySlug(
@@ -764,72 +679,6 @@ export function uniqueGearSlots(slotOptions: GearSlotOption[]): string[] {
  * 3. First `slotOptions` entry whose `slot` matches `plan.slot` → keeps the
  *    dropdown showing a valid selection for freshly-added empty plans.
  */
-export function derivedGearMeta(
-  index: GearCatalogIndex,
-  plan: BuildGearPlan,
-): {
-  label: string;
-  group: string;
-  category: string;
-  categorySlug: string;
-  missingRefs: string[];
-} {
-  const missingRefs: string[] = [];
-
-  if (plan.categorySlug) {
-    const entry = index.categoryBySlug.get(plan.categorySlug);
-    if (entry) {
-      for (const slug of plan.baseRefs) {
-        if (!index.baseBySlug.has(slug)) {
-          missingRefs.push(slug);
-        }
-      }
-      return {
-        label: entry.category,
-        group: entry.group,
-        category: entry.category,
-        categorySlug: entry.categorySlug,
-        missingRefs,
-      };
-    }
-  }
-
-  for (const slug of plan.baseRefs) {
-    const base = index.baseBySlug.get(slug);
-    if (!base) {
-      missingRefs.push(slug);
-      continue;
-    }
-    return {
-      label: base.category,
-      group: base.group,
-      category: base.category,
-      categorySlug: base.categorySlug,
-      missingRefs: plan.baseRefs.filter((s) => !index.baseBySlug.has(s)),
-    };
-  }
-
-  const defaultOption = index.slotOptions.find(
-    (option) => option.slot === plan.slot,
-  );
-  if (defaultOption) {
-    return {
-      label: defaultOption.category,
-      group: defaultOption.group,
-      category: defaultOption.category,
-      categorySlug: defaultOption.categorySlug,
-      missingRefs,
-    };
-  }
-  return {
-    label: plan.slot,
-    group: "",
-    category: "",
-    categorySlug: "",
-    missingRefs,
-  };
-}
-
 export function gearPlanSummaryLabel(
   index: GearCatalogIndex,
   plan: BuildGearPlan,

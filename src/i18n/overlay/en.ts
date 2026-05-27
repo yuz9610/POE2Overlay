@@ -184,6 +184,9 @@ export default {
       gemLoading: "Loading gem data…",
       gemFailed: "Gem data failed: {{error}}",
       noUpcoming: "No upcoming stage.",
+      noStage: "No stage for current level.",
+      missing:
+        "This stage has no valid transition data. Re-save the build in BD Manager.",
       noChanges: "No transition changes.",
       attributesLine: "Attributes",
       supportsPrefix: "Supports",

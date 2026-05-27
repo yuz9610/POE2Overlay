@@ -27,6 +27,7 @@ mod log_parser;
 mod log_tail;
 mod overlay_hotkey;
 mod paths;
+mod pseudo_affix_tier;
 mod process_stats;
 mod profiles;
 mod settings;

@@ -549,7 +549,6 @@ export default function App() {
     character: displayCharacter,
     devMode: settings.devMode,
     onLastAreaUpdated: handleLastAreaUpdated,
-    gemReminderConfigs,
     collectionTasksRevision,
     syncAreaCompletions,
     devPanelProps: {

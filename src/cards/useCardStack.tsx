@@ -13,7 +13,6 @@ import { onOverlayWindowResized } from "../api/tauri";
 import { isCompactModeActive } from "../app/compactWindowMode";
 import { scheduleOverlayLayout } from "../app/overlayWindowLayout/schedule";
 import { appLog } from "../shared/appLog";
-import type { GemReminderConfig } from "../reminders/types";
 import type { AreaEvent, BuildInfo, CharacterInfo } from "../types";
 import { shouldShowTransitionPanel } from "../utils/buildStage";
 import type { CardStackProps } from "./CardStack";
@@ -50,7 +49,6 @@ export interface UseCardStackOptions {
   character: CharacterInfo | null;
   devMode: boolean;
   onLastAreaUpdated?: (area: AreaEvent) => void;
-  gemReminderConfigs: GemReminderConfig[];
   collectionTasksRevision: number;
   syncAreaCompletions: () => void;
   devPanelProps: CardStackProps["devPanelProps"];
@@ -67,7 +65,6 @@ export function useCardStack({
   character,
   devMode,
   onLastAreaUpdated,
-  gemReminderConfigs,
   collectionTasksRevision,
   syncAreaCompletions,
   devPanelProps,
@@ -629,7 +626,6 @@ export function useCardStack({
     nextPanelAfterTransition,
     lastExpandedPanelKey,
     panelSeparator,
-    gemReminderConfigs,
     collectionTasksRevision,
     syncAreaCompletions,
     refitExpandedPanels,

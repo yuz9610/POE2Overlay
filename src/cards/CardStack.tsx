@@ -1,5 +1,4 @@
 import type { CSSProperties, RefObject } from "react";
-import type { GemReminderConfig } from "../reminders/types";
 import type {
   AreaEvent,
   BuildInfo,
@@ -43,7 +42,6 @@ export interface CardStackProps {
     upperPanel: CardPanelKey,
     lowerPanel: CardPanelKey | null,
   ) => import("react").ReactNode;
-  gemReminderConfigs: GemReminderConfig[];
   collectionTasksRevision: number;
   syncAreaCompletions: () => void;
   refitExpandedPanels: () => void;
@@ -81,7 +79,6 @@ export function CardStack({
   nextPanelAfterTransition,
   lastExpandedPanelKey,
   panelSeparator,
-  gemReminderConfigs,
   collectionTasksRevision,
   syncAreaCompletions,
   refitExpandedPanels,
@@ -149,6 +146,7 @@ export function CardStack({
             expandOn={panelExpandToggles.equipment}
             onToggleExpand={() => togglePanelExpand("equipment")}
             onCollapse={() => collapsePanel("equipment")}
+            onContentLayoutChange={refitExpandedPanels}
           />
         </div>
       )}
@@ -212,7 +210,6 @@ export function CardStack({
           <BuildTransitionCard
             build={buildInfo!}
             character={character}
-            gemReminders={gemReminderConfigs}
             collapsed
             onExpand={() => expandPanel("transition")}
           />
@@ -227,7 +224,6 @@ export function CardStack({
           <BuildTransitionCard
             build={buildInfo!}
             character={character}
-            gemReminders={gemReminderConfigs}
             expandOn={panelExpandToggles.transition}
             onToggleExpand={() => togglePanelExpand("transition")}
             onCollapse={() => collapsePanel("transition")}

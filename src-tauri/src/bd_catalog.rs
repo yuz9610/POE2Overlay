@@ -339,6 +339,8 @@ fn affix_options_by_category(modifiers: &[ModifierRow]) -> HashMap<String, Vec<G
     struct Bucket {
         mod_family: String,
         attribute_codes: HashSet<String>,
+        /// Locale-resolved short label for UI (not the templatized identity key).
+        display_label: String,
     }
 
     let total_rows = modifiers.len();
@@ -427,6 +429,7 @@ fn affix_options_by_category(modifiers: &[ModifierRow]) -> HashMap<String, Vec<G
         let bucket = buckets.entry(key).or_insert_with(|| Bucket {
             mod_family: mod_family.to_string(),
             attribute_codes: HashSet::new(),
+            display_label: modifier_label_from_row(row, mod_family),
         });
         bucket.attribute_codes.insert(attr_code);
     }
@@ -491,7 +494,7 @@ fn affix_options_by_category(modifiers: &[ModifierRow]) -> HashMap<String, Vec<G
         };
 
         result.entry(base_slug).or_default().push(GearAffixOption {
-            label: template.clone(),
+            label: bucket.display_label,
             mod_family: bucket.mod_family,
             generation_type,
             source_type,
@@ -1049,7 +1052,7 @@ mod tests {
             last_rank = rank;
         }
 
-        // Every option carries the templatized mod_text (== label).
+        // `template` is the locale-stable identity key; `label` is the localized display string.
         for option in sceptres {
             assert!(
                 !option.template.is_empty(),
@@ -1057,9 +1060,11 @@ mod tests {
                 option.source_type,
                 option.mod_family,
             );
-            assert_eq!(
-                option.template, option.label,
-                "BD Manager option label currently mirrors the template",
+            assert!(
+                !option.label.is_empty(),
+                "GearAffixOption.label must be populated for source={} family={}",
+                option.source_type,
+                option.mod_family,
             );
         }
     }

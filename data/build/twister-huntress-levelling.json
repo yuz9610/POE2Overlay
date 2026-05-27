@@ -122,14 +122,6 @@
               "pseudoAffix": "evasion",
               "sourceType": "normal",
               "template": "pseudo:evasion"
-            },
-            {
-              "draftSourceLabel": "Movement Speed",
-              "generationType": "prefix",
-              "modFamily": "MobalyticsPseudo",
-              "pseudoAffix": "elemental_damage",
-              "sourceType": "normal",
-              "template": "pseudo:elemental_damage"
             }
           ],
           "baseRefs": [],

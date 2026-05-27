@@ -214,7 +214,8 @@ eload_area_hints / emit locale-changed）。BD Manager load_gear_catalog / load_
 | `WatcherStatusSection.tsx` | 設定頁 Client.txt 連線狀態診斷（healthy 極簡、problem 顯示可行動原因） |
 | `useCollectionTaskSync` | 將收集任務完成狀態同步到 `lastArea.rewards` |
 | `useCardStack` | 卡片折疊、高度、`localStorage` 面板布局（`src/cards/storage.ts`） |
-| `BuildEquipmentCard` | 依 `currentStage` + `gearPlansForStage`（`buildSchema.ts`）解析 `stages[].gear`／`gearSameAsPrevious`；裝備標題預設顯示依角色等級解析的 `baseRefs`，若 gear 設定 `upgradeByAffix` 則改顯示該詞綴當前 tier；visible gear id 按 **profile 名** 持久化至 `localStorage`（`poe2-overlay-gear-visibility:{profileName}`） |
+| `BuildEquipmentCard` | 依 `currentStage` + `gearPlansForStage`（`buildSchema.ts`）解析 `stages[].gear`／`gearSameAsPrevious`；詞綴標籤與 BD Manager 共用 `src/shared/buildDisplay`（`formatGearAffixLabel` + `load_gear_catalog`）；裝備標題預設顯示依角色等級解析的 `baseRefs`，若 gear 設定 `upgradeByAffix` 則改顯示該詞綴；**首次**無 visibility 記錄時預設展開全部 gear slot；`onContentLayoutChange` 觸發 panel refit |
+| `BuildTransitionCard` | 讀 **當前 stage** 的 `transition`（`resolveDisplayTransitionForStage` + 共用 `StageTransitionContent`）；**無** skillLinks diff fallback；缺結構化 transition → `appLog.warn("overlay-transition", …)` + `cards.transition.missing` |
 | `useReminders` | 依角色等級計算 active 提醒 |
 
 靜態配置（gem reminders 等）在 `useOverlayData` 啟動時載入一次，經 props 傳入子元件，避免重複 `invoke`。

@@ -202,6 +202,84 @@ fn localized_modifier_field(
 /// whitespace and `%`/`,` — anything else aborts the range match and the `(`
 /// is kept literal. Idempotent: `#` is not a digit so a second pass is a
 /// no-op.
+///
+/// Compact key for cross-locale template overlap (mirrors TS `affixTemplateCompactKey`).
+pub fn affix_template_compact_key(text: &str) -> String {
+    text.trim()
+        .to_lowercase()
+        .chars()
+        .filter(|ch| ch.is_ascii_alphanumeric() || ('\u{4e00}'..='\u{9fff}').contains(ch))
+        .collect()
+}
+
+/// Score how well a saved build template matches a catalog `mod_text` / template bucket.
+pub fn affix_template_overlap_score(left: &str, right: &str) -> usize {
+    let left = affix_template_compact_key(left);
+    let right = affix_template_compact_key(right);
+    if left.len() < 4 || right.len() < 4 {
+        return 0;
+    }
+    if left.contains(&right) || right.contains(&left) {
+        return left.len().min(right.len());
+    }
+    0
+}
+
+/// Whether an English build `template` and a localized catalog template bucket
+/// describe the same affix (when compact-key overlap is zero).
+pub fn cross_locale_template_match(
+    saved_template: &str,
+    catalog_bucket: &str,
+    mod_family: Option<&str>,
+) -> bool {
+    if affix_template_overlap_score(saved_template, catalog_bucket) > 0 {
+        return true;
+    }
+    let saved = affix_template_compact_key(saved_template);
+    let bucket = affix_template_compact_key(catalog_bucket);
+    if saved.is_empty() || bucket.is_empty() {
+        return false;
+    }
+
+    let family = mod_family.unwrap_or("");
+    if family == "IncreasedLife" || saved.contains("life") || saved.contains("maximumlife") {
+        return bucket.contains("最大生命")
+            || bucket.contains("maximumlife")
+            || bucket.contains("maxlife")
+            || (bucket.contains("生命") && !bucket.contains("能量"));
+    }
+    if family == "MovementVelocity" || saved.contains("movementspeed") {
+        return bucket.contains("移動速度")
+            || bucket.contains("移动速度")
+            || bucket.contains("movementspeed");
+    }
+    if family == "PhysicalDamage" || saved.contains("physicaldamage") {
+        return bucket.contains("物理傷害")
+            || bucket.contains("物理伤害")
+            || bucket.contains("physicaldamage")
+            || (bucket.contains("附加") && bucket.contains("物理"));
+    }
+    if family == "IncreasedAttackSpeed"
+        || family == "LocalIncreasedAttackSpeed"
+        || saved.contains("attackspeed")
+    {
+        return bucket.contains("攻擊速度")
+            || bucket.contains("攻击速度")
+            || bucket.contains("attackspeed");
+    }
+    if family == "IncreaseSocketedGemLevel"
+        || family == "GemLevelProjectile"
+        || saved.contains("projectile")
+        || saved.contains("socketed")
+    {
+        return bucket.contains("投射物")
+            || bucket.contains("projectile")
+            || bucket.contains("技能等级")
+            || bucket.contains("技能等級");
+    }
+    false
+}
+
 pub fn templatize_mod_text(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
