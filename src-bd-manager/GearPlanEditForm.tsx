@@ -12,12 +12,19 @@ import { EditableMultiSelectField } from "./components/EditableMultiSelectField"
 import { AffixSearchPicker } from "./components/AffixSearchPicker";
 import { useDragReorder } from "./components/useDragReorder";
 import {
+  ConversionFieldShell,
+  useConversionDiagnostics,
+} from "./ConversionDiagnosticsContext";
+import { ConversionStatusBadge } from "./ConversionStatusBadge";
+import { conversionAnchorId } from "./conversionDiagnostics";
+import {
   affixOptionsForCategorySlug,
   baseEntriesForCategorySlug,
   derivedGearMeta,
   findSlotOptionBySlug,
   flatAffixPickerOptions,
   parseAffixOptionValue,
+  resolveAffixPickerOption,
   slotLabelOptions,
   type AffixPickerOption,
   type GearCatalogIndex,
@@ -27,6 +34,8 @@ interface GearPlanEditFormProps {
   plan: BuildGearPlan;
   slotOptions: GearSlotOption[];
   catalog: GearCatalogIndex;
+  stageIndex?: number;
+  gearIndex?: number;
   onChange: (plan: BuildGearPlan) => void;
 }
 
@@ -59,6 +68,19 @@ function fallbackAffixLabel(
   t: ReturnType<typeof useTranslation>["t"],
 ): string {
   return t(`gear.affixLabel.${modFamily}`, modFamily);
+}
+
+function affixChipLabel(
+  resolvedLabel: string | null,
+  modFamily: string,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
+  if (resolvedLabel) {
+    return resolvedLabel;
+  }
+  return t("gear.affixNeedChangeChip", {
+    label: fallbackAffixLabel(modFamily, t),
+  });
 }
 
 function sameAffixIdentity(
@@ -99,30 +121,9 @@ function affixPickerValue(
   affix: BuildGearAffix,
   pickerOptions: AffixPickerOption[],
 ): string {
-  const effectiveSource = affix.sourceType ?? "normal";
-  if (affix.template) {
-    const exact = pickerOptions.find(
-      (row) =>
-        row.option.template === affix.template &&
-        row.option.sourceType === effectiveSource &&
-        row.option.generationType === affix.generationType,
-    );
-    if (exact) {
-      return exact.value;
-    }
-  }
-  // Legacy 1-to-1 auto-resolve: same modFamily + generationType (+ sourceType
-  // if the affix declares one) maps to exactly one catalog option.
-  const familyMatches = pickerOptions.filter(
-    (row) =>
-      row.option.modFamily === affix.modFamily &&
-      row.option.generationType === affix.generationType &&
-      (affix.sourceType
-        ? row.option.sourceType === affix.sourceType
-        : row.option.sourceType === "normal"),
-  );
-  if (familyMatches.length === 1) {
-    return familyMatches[0].value;
+  const resolved = resolveAffixPickerOption(affix, pickerOptions);
+  if (resolved) {
+    return resolved.value;
   }
   return `${LEGACY_KEY_PREFIX}${affix.modFamily}`;
 }
@@ -137,7 +138,8 @@ interface AffixChainProps {
    */
   labels: (string | null)[];
   emptyMessage: string;
-  legacyFallbackLabel: (modFamily: string) => string;
+  needChangeChipLabel: (modFamily: string) => string;
+  replacePromptTitle: string;
   pickerOptions: AffixPickerOption[];
   /** Already-selected picker values (for excluding from the add picker). */
   selectedValues: string[];
@@ -148,9 +150,12 @@ interface AffixChainProps {
   removeLabel: string;
   /** Whether a slot/category is selected (drives empty-state messaging). */
   hasCategory: boolean;
+  issueClassForIndex?: (index: number) => string | undefined;
+  statusPathForIndex?: (index: number) => string | undefined;
   onReorder: (next: BuildGearAffix[]) => void;
   onRemove: (index: number) => void;
   onAdd: (affix: BuildGearAffix) => void;
+  onReplace: (index: number, affix: BuildGearAffix) => void;
 }
 
 /**
@@ -174,7 +179,8 @@ function AffixChain({
   affixes,
   labels,
   emptyMessage,
-  legacyFallbackLabel,
+  needChangeChipLabel,
+  replacePromptTitle,
   pickerOptions,
   selectedValues,
   pickerPlaceholder,
@@ -182,9 +188,12 @@ function AffixChain({
   addLabel,
   removeLabel,
   hasCategory,
+  issueClassForIndex,
+  statusPathForIndex,
   onReorder,
   onRemove,
   onAdd,
+  onReplace,
 }: AffixChainProps) {
   const {
     dragIndex,
@@ -199,30 +208,53 @@ function AffixChain({
       "affix-chip",
     );
   const [picking, setPicking] = useState(false);
+  const [replaceIndex, setReplaceIndex] = useState<number | null>(null);
   const containerDropProps = getContainerProps();
   const dragging = dragIndex !== null;
+  const pickerOpen = picking || replaceIndex !== null;
 
-  // Translate a picker option (selected via the inline picker) into a
-  // BuildGearAffix the same way the legacy modal merge step did.
-  const handlePick = (value: string) => {
+  const affixFromPickerValue = (value: string): BuildGearAffix | null => {
     const parsed = parseAffixOptionValue(value);
     if (!parsed) {
-      return;
+      return null;
     }
     const match = pickerOptions.find((row) => row.value === value);
     if (!match) {
-      return;
+      return null;
     }
-    onAdd({
+    return {
       modFamily: match.option.modFamily,
       generationType: parsed.generationType,
       sourceType: parsed.sourceType,
       template: parsed.template,
-    });
-    setPicking(false);
+    };
   };
 
-  const showEmpty = affixes.length === 0 && !picking;
+  const handlePickerSelect = (value: string) => {
+    const nextAffix = affixFromPickerValue(value);
+    if (!nextAffix) {
+      return;
+    }
+    if (replaceIndex !== null) {
+      onReplace(replaceIndex, nextAffix);
+      setReplaceIndex(null);
+    } else {
+      onAdd(nextAffix);
+      setPicking(false);
+    }
+  };
+
+  const closePicker = () => {
+    setPicking(false);
+    setReplaceIndex(null);
+  };
+
+  const excludedForPicker =
+    replaceIndex === null
+      ? selectedValues
+      : selectedValues.filter((_, index) => index !== replaceIndex);
+
+  const showEmpty = affixes.length === 0 && !pickerOpen;
 
   return (
     <div
@@ -231,8 +263,12 @@ function AffixChain({
     >
       {affixes.map((affix, index) => {
         const resolvedLabel = labels[index];
+        const pendingConfirm = Boolean(
+          affix.templateMatchPending && affix.draftSourceLabel?.trim(),
+        );
+        const needsChange = !resolvedLabel || pendingConfirm;
         const label =
-          resolvedLabel ?? `[legacy] ${legacyFallbackLabel(affix.modFamily)}`;
+          resolvedLabel ?? needChangeChipLabel(affix.modFamily);
         const isDragging = dragIndex === index;
         const isDropTarget =
           dragIndex !== null && dropTargetIndex === index && dragIndex !== index;
@@ -244,16 +280,39 @@ function AffixChain({
               "bd-affix-chip",
               isDragging ? "bd-affix-chip--dragging" : "",
               isDropTarget ? "bd-affix-chip--drop-target" : "",
-              resolvedLabel ? "" : "bd-affix-chip--legacy",
+              needsChange ? "bd-affix-chip--needs-change" : "",
+              pendingConfirm ? "bd-affix-chip--pending-confirm" : "",
+              issueClassForIndex?.(index),
             ]
               .filter(Boolean)
               .join(" ")}
             {...dragProps}
             style={getDragStyle(index)}
             aria-grabbed={isDragging}
-            title={label}
           >
-            <span className="bd-affix-chip-label">{label}</span>
+            <button
+              type="button"
+              draggable={false}
+              className="bd-affix-chip-body"
+              title={`${label}${replacePromptTitle}`}
+              onClick={() => {
+                setReplaceIndex(index);
+                setPicking(false);
+              }}
+              onMouseDown={(event) => {
+                event.stopPropagation();
+              }}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+              }}
+            >
+              <span className="bd-affix-chip-label-row">
+                {statusPathForIndex?.(index) ? (
+                  <ConversionStatusBadge path={statusPathForIndex(index)!} />
+                ) : null}
+                <span className="bd-affix-chip-label">{label}</span>
+              </span>
+            </button>
             <button
               type="button"
               draggable={false}
@@ -278,22 +337,25 @@ function AffixChain({
         <span className="bd-affix-chain-empty">{emptyMessage}</span>
       )}
 
-      {!picking && hasCategory && (
+      {!pickerOpen && hasCategory && (
         <button
           type="button"
           className="bd-affix-chip bd-affix-chip--add bd-btn-add"
-          onClick={() => setPicking(true)}
+          onClick={() => {
+            setReplaceIndex(null);
+            setPicking(true);
+          }}
         >
           + {addLabel}
         </button>
       )}
 
-      {picking && (
+      {pickerOpen && (
         <AffixSearchPicker
           options={pickerOptions}
-          excludedValues={selectedValues}
-          onSelect={handlePick}
-          onCancel={() => setPicking(false)}
+          excludedValues={excludedForPicker}
+          onSelect={handlePickerSelect}
+          onCancel={closePicker}
           placeholder={pickerPlaceholder}
           emptyMessage={pickerEmptyMessage}
         />
@@ -306,9 +368,18 @@ export function GearPlanEditForm({
   plan,
   slotOptions,
   catalog,
+  stageIndex,
+  gearIndex,
   onChange,
 }: GearPlanEditFormProps) {
   const { t } = useTranslation();
+  const conv = useConversionDiagnostics();
+  const gearPrefix =
+    stageIndex !== undefined && gearIndex !== undefined
+      ? `stages[${stageIndex}].gear[${gearIndex}]`
+      : "";
+  const categoryPath = `${gearPrefix}.categorySlug`;
+  const upgradePath = `${gearPrefix}.upgradeByAffix`;
   const labelOptions = slotLabelOptions(slotOptions, plan.slot);
   const derived = derivedGearMeta(catalog, plan);
   const { categorySlug } = derived;
@@ -376,6 +447,13 @@ export function GearPlanEditForm({
     baseOptions.length,
   ]);
 
+  const touchGear = (next: BuildGearPlan) => {
+    if (gearPrefix) {
+      conv?.clearPrefix(gearPrefix);
+    }
+    onChange(next);
+  };
+
   const applySlot = (slot: string) => {
     const nextLabels = slotLabelOptions(slotOptions, slot);
     const keepOption = nextLabels.find(
@@ -383,7 +461,7 @@ export function GearPlanEditForm({
     );
     const nextOption = keepOption ?? nextLabels[0];
     if (!nextOption) {
-      onChange({
+      touchGear({
         ...plan,
         slot,
         categorySlug: undefined,
@@ -398,7 +476,7 @@ export function GearPlanEditForm({
         nextOption.categorySlug,
       ).map((entry) => entry.itemSlug),
     );
-    onChange({
+    touchGear({
       ...plan,
       slot: nextOption.slot,
       categorySlug: nextOption.categorySlug,
@@ -411,7 +489,7 @@ export function GearPlanEditForm({
   const applyCategorySlug = (newCategorySlug: string) => {
     const option = findSlotOptionBySlug(slotOptions, plan.slot, newCategorySlug);
     if (!option) {
-      onChange({
+      touchGear({
         ...plan,
         categorySlug: undefined,
         baseRefs: [],
@@ -425,7 +503,7 @@ export function GearPlanEditForm({
         option.categorySlug,
       ).map((entry) => entry.itemSlug),
     );
-    onChange({
+    touchGear({
       ...plan,
       slot: option.slot,
       categorySlug: option.categorySlug,
@@ -439,13 +517,26 @@ export function GearPlanEditForm({
   const selectedValues = plan.affixes.map((affix) =>
     affixPickerValue(affix, pickerOptions),
   );
-  const chipLabels = plan.affixes.map((_affix, idx) => {
+  const chipLabels = plan.affixes.map((affix, idx) => {
+    if (affix.templateMatchPending && affix.draftSourceLabel?.trim()) {
+      return t("gear.affixPendingConfirmChip", {
+        source: affix.draftSourceLabel,
+      });
+    }
     const value = selectedValues[idx];
     if (value.startsWith(LEGACY_KEY_PREFIX)) {
       return null;
     }
-    return pickerOptions.find((row) => row.value === value)?.label ?? null;
+    return (
+      pickerOptions.find((row) => row.value === value)?.label ??
+      resolveAffixPickerOption(affix, pickerOptions)?.label ??
+      null
+    );
   });
+  const catalogTemplateLabel = (affix: BuildGearAffix) =>
+    resolveAffixPickerOption(affix, pickerOptions)?.label ??
+    affix.template ??
+    affix.modFamily;
   const upgradeAffixIndex = plan.upgradeByAffix
     ? plan.affixes.findIndex((affix) =>
         sameAffixIdentity(affix, plan.upgradeByAffix),
@@ -465,6 +556,8 @@ export function GearPlanEditForm({
             ))}
           </select>
         </label>
+        {gearPrefix ? (
+        <ConversionFieldShell path={categoryPath} className="bd-field">
         <label className="bd-field">
           <span>{t("gear.fieldLabel")}</span>
           <select
@@ -487,13 +580,38 @@ export function GearPlanEditForm({
             )}
           </select>
         </label>
+        </ConversionFieldShell>
+        ) : (
+        <label className="bd-field">
+          <span>{t("gear.fieldLabel")}</span>
+          <select
+            value={categorySlug}
+            onChange={(event) => applyCategorySlug(event.target.value)}
+          >
+            {labelOptions.length === 0 ? (
+              <option value={categorySlug}>
+                {categorySlug || t("gear.labelOptionFallback")}
+              </option>
+            ) : (
+              labelOptions.map((option) => (
+                <option
+                  key={`${option.slot}-${option.categorySlug}`}
+                  value={option.categorySlug}
+                >
+                  {option.label}
+                </option>
+              ))
+            )}
+          </select>
+        </label>
+        )}
         {isWeaponLikeSlot(plan.slot) && (
           <label className="bd-field">
             <span>{t("gear.fieldWeaponSet")}</span>
             <select
               value={weaponSetChoice(plan)}
               onChange={(event) =>
-                onChange(
+                touchGear(
                   applyWeaponSetChoice(
                     plan,
                     event.target.value as WeaponSetChoice,
@@ -513,6 +631,29 @@ export function GearPlanEditForm({
 
       <div className="bd-gear-plan-fields">
         {baseOptions.length > 0 && (
+          gearPrefix ? (
+          <ConversionFieldShell
+            path={`${gearPrefix}.baseRefs`}
+            className="bd-conv-field-block"
+          >
+          <EditableMultiSelectField
+            label={t("gear.fieldBaseLabel")}
+            labelExtra={
+              <ConversionStatusBadge path={`${gearPrefix}.baseRefs`} />
+            }
+            selected={plan.baseRefs}
+            options={baseOptions.map((entry) => ({
+              value: entry.itemSlug,
+              label: entry.name,
+            }))}
+            onChange={(baseRefs) => touchGear({ ...plan, baseRefs })}
+            placeholder={t("gear.fieldBasePlaceholder")}
+            emptyLabel={t("gear.fieldBaseEmpty")}
+            modalTitle={t("gear.fieldBaseModalTitle")}
+            emptyMessage={t("gear.fieldBaseEmptyMessage")}
+          />
+          </ConversionFieldShell>
+          ) : (
           <EditableMultiSelectField
             label={t("gear.fieldBaseLabel")}
             selected={plan.baseRefs}
@@ -526,6 +667,7 @@ export function GearPlanEditForm({
             modalTitle={t("gear.fieldBaseModalTitle")}
             emptyMessage={t("gear.fieldBaseEmptyMessage")}
           />
+          )
         )}
         <div className="bd-affix-section">
           <div className="bd-affix-section-header">
@@ -545,7 +687,12 @@ export function GearPlanEditForm({
                 ? t("gear.affixCardEmpty")
                 : t("gear.fieldAffixEmptyMessageNoCategory")
             }
-            legacyFallbackLabel={(modFamily) => fallbackAffixLabel(modFamily, t)}
+            needChangeChipLabel={(modFamily) =>
+              t("gear.affixNeedChangeChip", {
+                label: fallbackAffixLabel(modFamily, t),
+              })
+            }
+            replacePromptTitle={t("gear.affixReplacePromptTitle")}
             pickerOptions={pickerOptions}
             selectedValues={selectedValues}
             pickerPlaceholder={t("gear.fieldAffixPlaceholder")}
@@ -557,12 +704,39 @@ export function GearPlanEditForm({
             addLabel={t("gear.addAffixLabel")}
             removeLabel={t("gear.affixCardRemove")}
             hasCategory={Boolean(categorySlug)}
+            issueClassForIndex={
+              gearPrefix
+                ? (index) =>
+                    conv?.prefixClassName(`${gearPrefix}.affixes[${index}]`)
+                : undefined
+            }
+            statusPathForIndex={
+              gearPrefix
+                ? (index) => {
+                    const affix = plan.affixes[index];
+                    if (!affix) {
+                      return undefined;
+                    }
+                    const paths = [
+                      `${gearPrefix}.affixes[${index}].template`,
+                      `${gearPrefix}.affixes[${index}].modFamily`,
+                      `${gearPrefix}.affixes[${index}].sourceType`,
+                    ];
+                    for (const path of paths) {
+                      if (conv?.severityForPath(path)) {
+                        return path;
+                      }
+                    }
+                    return paths[0];
+                  }
+                : undefined
+            }
             onReorder={(nextAffixes) =>
-              onChange({ ...plan, affixes: nextAffixes })
+              touchGear({ ...plan, affixes: nextAffixes })
             }
             onRemove={(removeIndex) => {
               const removed = plan.affixes[removeIndex];
-              onChange({
+              touchGear({
                 ...plan,
                 affixes: plan.affixes.filter((_, idx) => idx !== removeIndex),
                 upgradeByAffix: sameAffixIdentity(removed, plan.upgradeByAffix)
@@ -571,9 +745,153 @@ export function GearPlanEditForm({
               });
             }}
             onAdd={(affix) =>
-              onChange({ ...plan, affixes: [...plan.affixes, affix] })
+              touchGear({ ...plan, affixes: [...plan.affixes, affix] })
             }
+            onReplace={(replaceIndex, affix) => {
+              const previous = plan.affixes[replaceIndex];
+              const nextAffixes = [...plan.affixes];
+              nextAffixes[replaceIndex] = {
+                ...affix,
+                templateMatchPending: undefined,
+                draftSourceLabel: undefined,
+              };
+              touchGear({
+                ...plan,
+                affixes: nextAffixes,
+                upgradeByAffix: sameAffixIdentity(previous, plan.upgradeByAffix)
+                  ? affix
+                  : plan.upgradeByAffix,
+                candidateUpgradeByAffix: sameAffixIdentity(
+                  previous,
+                  plan.candidateUpgradeByAffix,
+                )
+                  ? affix
+                  : plan.candidateUpgradeByAffix,
+              });
+            }}
           />
+          {plan.affixes.some((affix) => affix.templateMatchPending) && (
+            <div className="bd-template-confirm-list">
+              {plan.affixes.map((affix, index) =>
+                affix.templateMatchPending && affix.template ? (
+                  <div
+                    key={`template-confirm-${index}`}
+                    className="bd-upgrade-candidate-hint"
+                  >
+                    <p>
+                      {t("draftConversion.templateCandidateHint", {
+                        source:
+                          affix.draftSourceLabel?.trim() || affix.modFamily,
+                        template: catalogTemplateLabel(affix),
+                      })}
+                    </p>
+                    <button
+                      type="button"
+                      className="bd-btn-secondary"
+                      onClick={() => {
+                        const resolved = resolveAffixPickerOption(
+                          affix,
+                          pickerOptions,
+                        );
+                        const nextAffixes = [...plan.affixes];
+                        nextAffixes[index] = resolved
+                          ? {
+                              modFamily: resolved.option.modFamily,
+                              generationType: resolved.option.generationType,
+                              sourceType: resolved.option.sourceType,
+                              template: resolved.option.template,
+                              templateMatchPending: undefined,
+                              draftSourceLabel: undefined,
+                            }
+                          : {
+                              ...affix,
+                              templateMatchPending: undefined,
+                              draftSourceLabel: undefined,
+                            };
+                        touchGear({ ...plan, affixes: nextAffixes });
+                      }}
+                    >
+                      {t("draftConversion.templateCandidateConfirm")}
+                    </button>
+                  </div>
+                ) : null,
+              )}
+            </div>
+          )}
+          {plan.candidateUpgradeByAffix && !plan.upgradeByAffix && (
+            <div
+              id={conversionAnchorId(upgradePath)}
+              className={[
+                "bd-upgrade-candidate-hint",
+                conv?.fieldClassName(upgradePath),
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            >
+              <p>
+                {t("draftConversion.upgradeCandidateHint", {
+                  label:
+                    chipLabels[
+                      plan.affixes.findIndex((affix) =>
+                        sameAffixIdentity(affix, plan.candidateUpgradeByAffix),
+                      )
+                    ] ??
+                    plan.candidateUpgradeByAffix.modFamily,
+                })}
+              </p>
+              <div className="bd-upgrade-candidate-actions">
+                <button
+                  type="button"
+                  className="bd-btn-secondary"
+                  onClick={() =>
+                    touchGear({
+                      ...plan,
+                      upgradeByAffix: plan.candidateUpgradeByAffix,
+                      candidateUpgradeByAffix: undefined,
+                    })
+                  }
+                >
+                  {t("draftConversion.upgradeCandidateConfirm")}
+                </button>
+                <button
+                  type="button"
+                  className="bd-btn-secondary"
+                  onClick={() =>
+                    touchGear({
+                      ...plan,
+                      candidateUpgradeByAffix: undefined,
+                    })
+                  }
+                >
+                  {t("draftConversion.upgradeCandidateDismiss")}
+                </button>
+              </div>
+            </div>
+          )}
+          {gearPrefix ? (
+          <ConversionFieldShell path={upgradePath}>
+          <label className="bd-field bd-affix-upgrade-driver">
+            <span>{t("gear.fieldUpgradeDriver")}</span>
+            <select
+              value={upgradeAffixIndex >= 0 ? String(upgradeAffixIndex) : ""}
+              disabled={plan.affixes.length === 0}
+              onChange={(event) => {
+                const value = event.target.value;
+                const nextUpgrade =
+                  value === "" ? undefined : plan.affixes[Number(value)];
+                touchGear({ ...plan, upgradeByAffix: nextUpgrade });
+              }}
+            >
+              <option value="">{t("gear.upgradeDriverBase")}</option>
+              {plan.affixes.map((affix, index) => (
+                <option key={`${selectedValues[index]}-${index}`} value={index}>
+                  {affixChipLabel(chipLabels[index], affix.modFamily, t)}
+                </option>
+              ))}
+            </select>
+          </label>
+          </ConversionFieldShell>
+          ) : (
           <label className="bd-field bd-affix-upgrade-driver">
             <span>{t("gear.fieldUpgradeDriver")}</span>
             <select
@@ -589,12 +907,12 @@ export function GearPlanEditForm({
               <option value="">{t("gear.upgradeDriverBase")}</option>
               {plan.affixes.map((affix, index) => (
                 <option key={`${selectedValues[index]}-${index}`} value={index}>
-                  {chipLabels[index] ??
-                    `[legacy] ${fallbackAffixLabel(affix.modFamily, t)}`}
+                  {affixChipLabel(chipLabels[index], affix.modFamily, t)}
                 </option>
               ))}
             </select>
           </label>
+          )}
         </div>
       </div>
     </div>

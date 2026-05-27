@@ -5,6 +5,7 @@ import type { GemIndex } from "../src/utils/gemIndex";
 import { skillLinkSummaryLabel } from "./gemPickerOptions";
 import { SkillLinkEditForm } from "./SkillLinkCard";
 import { SkillAttributeRequirements } from "./SkillAttributeRequirements";
+import { useConversionPrefixClass } from "./ConversionDiagnosticsContext";
 import { partsFromEntry } from "./skillLinkUtils";
 
 interface StageSkillsPanelProps {
@@ -108,18 +109,14 @@ export function StageSkillsPanel({
             return null;
           }
           return (
-            <button
+            <SkillLinkTabButton
               key={`skill-link-tab-${linkIndex}`}
-              type="button"
-              className={
-                linkIndex === selectedLinkIndex
-                  ? "bd-skill-link-tab bd-skill-link-tab--active"
-                  : "bd-skill-link-tab"
-              }
-              onClick={() => setSelectedLinkIndex(linkIndex)}
-            >
-              {skillLinkSummaryLabel(gemIndex, entry, t)}
-            </button>
+              stageIndex={stageIndex}
+              linkIndex={linkIndex}
+              active={linkIndex === selectedLinkIndex}
+              label={skillLinkSummaryLabel(gemIndex, entry, t)}
+              onSelect={() => setSelectedLinkIndex(linkIndex)}
+            />
           );
         })}
         <button
@@ -136,6 +133,8 @@ export function StageSkillsPanel({
           <SkillLinkEditForm
             entry={selectedEntry}
             gemIndex={gemIndex}
+            stageIndex={stageIndex}
+            linkIndex={selectedLinkIndex}
             mainSkillRefs={stage.mainSkillRefs ?? []}
             onMainSkillRefsChange={updateMainSkillRefs}
             onDraftChange={(entry) => updateSkillLink(selectedLinkIndex, entry)}
@@ -154,5 +153,36 @@ export function StageSkillsPanel({
         <p className="bd-stage-module-empty">{t("skills.skillLinksEmpty")}</p>
       )}
     </section>
+  );
+}
+
+function SkillLinkTabButton({
+  stageIndex,
+  linkIndex,
+  active,
+  label,
+  onSelect,
+}: {
+  stageIndex: number;
+  linkIndex: number;
+  active: boolean;
+  label: string;
+  onSelect: () => void;
+}) {
+  const prefix = `stages[${stageIndex}].skillLinks[${linkIndex}]`;
+  const issueClass = useConversionPrefixClass(prefix);
+  return (
+    <button
+      type="button"
+      className={[
+        active ? "bd-skill-link-tab bd-skill-link-tab--active" : "bd-skill-link-tab",
+        issueClass,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      onClick={onSelect}
+    >
+      {label}
+    </button>
   );
 }

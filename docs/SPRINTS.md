@@ -33,15 +33,16 @@
 
 #### Sprint 9
 
-Sprint 9 目標：把 Sprint 8 ad-hoc-013 拆出的剩餘問題收斂成三個可驗收 task：補齊飾品 item bases 的抓取 / 清洗 / DB 生成、優化 BD Manager 顯示層三語與 fallback 行為、支援 import draft-1 AI JSON 並轉成可手動修正 / 保存的 Build JSON 1.0。
+Sprint 9 目標：把 Sprint 8 ad-hoc-013 拆出的剩餘問題收斂成可驗收 task：飾品 item bases 流水線、BD Manager 顯示 polish、draft-1 import / conversion（I032-04），以及 draft prompt / conversion / Issue navigator 對齊（ad-hoc-016）。
 
-並行方式：ad-hoc-014 是資料流水線；ad-hoc-015 可先處理顯示 polish 並在 ad-hoc-014 完成後驗飾品 slot；I032-04 依賴 I030-09 / I032-02，與 ad-hoc-014 可並行，但 catalog match 品質會受飾品資料完整度影響。
+並行方式：ad-hoc-014 是資料流水線；ad-hoc-015 可先處理顯示 polish；I032-04 與 ad-hoc-016（依 I032-04）可與 ad-hoc-014 並行。
 
 | ID | Item | Progress | Notes |
 |----|------|----------|-------|
 | ad-hoc-014 | 飾品 item bases 抓取、清洗、生成 DB | Done | **Accept 2026-05-26**。補 rings / belts / amulets item-bases fetch、clean、candidate DB generation；新增 category blacklist；驗證 `catalog_localized_text` 三語。Task doc: [ad-hoc-014](./sprints/Sprint%209/ad-hoc-014-accessory-item-bases-catalog.md) |
 | ad-hoc-015 | BD Manager 顯示優化 | Planned | 三語顯示 polish、missing i18n key、raw slug fallback、slot / affix / empty-state 顯示掃描；與 ad-hoc-014 協同驗飾品 slot。Task doc: [ad-hoc-015](./sprints/Sprint%209/ad-hoc-015-bd-manager-display-polish.md) |
 | I032-04 | draft-1 AI JSON import + catalog-assisted Build JSON 1.0 conversion | Done | **Accept 2026-05-26**。Import draft-1 後可用 catalog 生成 1.0 candidate，標記無法自動處理項，允許手動修改並保存為 1.0 schema；follow-up 支援詞綴模板、chip 排序、source-priority dedup、attribute tag 與 `upgradeByAffix`。Task doc: [I032-04](./sprints/Sprint%209/I032-04-draft-import-catalog-conversion.md) |
+| ad-hoc-016 | draft-1 prompt 優化 + conversion 強化 + UI 問題引導 | Done | **P1–P5 完成 2026-05-27**；**Accept 2026-05-27**（本地 UI 驗收）。draft schema + 三語 prompt（`promptVersion` 仍 `"1"`）+ conversion（category/source/upgrade/template）；Issue Summary + inline 標記 + template 確認。Task doc: [ad-hoc-016](./sprints/Sprint%209/ad-hoc-016-draft-prompt-optimization-conversion-ui.md) |
 
 本 sprint 刻意不包含：I004-01 / I031-01（仍可排但本輪先處理 ad-hoc-013 handoff）；I030-05（維持 Deferred）；I032-03 舊發布 gate（由 I032-04 先處理 draft import / conversion）；e2e test infra；I027-02；I011 / I012 大批量資料擴充；ad-hoc-005（Deferred）。
 

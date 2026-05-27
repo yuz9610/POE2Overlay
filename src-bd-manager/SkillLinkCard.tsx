@@ -20,10 +20,15 @@ import {
   weaponSetLabel,
 } from "./skillLinkUtils";
 import { EditModal } from "./components/EditModal";
+import { useConversionDiagnostics } from "./ConversionDiagnosticsContext";
+import { ConversionStatusBadge } from "./ConversionStatusBadge";
+import { conversionAnchorId } from "./conversionDiagnostics";
 
 interface SkillLinkEditFormProps {
   entry: BuildSkillLinkEntry;
   gemIndex: GemIndex | null;
+  stageIndex?: number;
+  linkIndex?: number;
   mainSkillRefs: string[];
   onMainSkillRefsChange: (mainSkillRefs: string[]) => void;
   onDraftChange: (entry: BuildSkillLinkEntry) => void;
@@ -32,11 +37,14 @@ interface SkillLinkEditFormProps {
 export function SkillLinkEditForm({
   entry,
   gemIndex,
+  stageIndex,
+  linkIndex,
   mainSkillRefs,
   onMainSkillRefsChange,
   onDraftChange,
 }: SkillLinkEditFormProps) {
   const { t } = useTranslation();
+  const conv = useConversionDiagnostics();
   const parts = partsFromEntry(entry);
   const weaponSet = weaponSetFromEntry(entry);
   const activeSkill = parts[0] ?? "";
@@ -46,6 +54,9 @@ export function SkillLinkEditForm({
   const firstLinkKinds = FIRST_LINK_GEM_KINDS;
 
   const updateParts = (nextParts: string[]) => {
+    if (stageIndex !== undefined && linkIndex !== undefined) {
+      conv?.clearPrefix(`stages[${stageIndex}].skillLinks[${linkIndex}]`);
+    }
     onDraftChange(
       entryFromParts(
         nextParts.slice(0, MAX_SKILL_LINK_GEMS),
@@ -149,15 +160,25 @@ export function SkillLinkEditForm({
       )}
 
       <div className="bd-gem-chain">
-        {parts.map((part, partIndex) => (
+        {parts.map((part, partIndex) => {
+          const gemPath =
+            stageIndex !== undefined && linkIndex !== undefined
+              ? `stages[${stageIndex}].skillLinks[${linkIndex}].gemRefs[${partIndex}]`
+              : "";
+          const gemIssueClass = gemPath ? conv?.fieldClassName(gemPath) : undefined;
+          return (
           <div key={`${part}-${partIndex}`} className="bd-gem-chain-item">
             {partIndex > 0 && <span className="bd-gem-separator">-</span>}
             <div
-              className={
+              id={gemPath ? conversionAnchorId(gemPath) : undefined}
+              className={[
                 partIndex === 0
                   ? "bd-gem-chip bd-gem-chip--active"
-                  : "bd-gem-chip"
-              }
+                  : "bd-gem-chip",
+                gemIssueClass,
+              ]
+                .filter(Boolean)
+                .join(" ")}
             >
               <button
                 type="button"
@@ -165,6 +186,7 @@ export function SkillLinkEditForm({
                 title={`${part}${t("skills.replacePromptTitle")}`}
                 onClick={() => setReplaceIndex(partIndex)}
               >
+                {gemPath ? <ConversionStatusBadge path={gemPath} /> : null}
                 {gemDisplayForSlug(gemIndex, part)}
                 <span className="bd-gem-chip-sub">{part}</span>
               </button>
@@ -182,7 +204,8 @@ export function SkillLinkEditForm({
               </button>
             </div>
           </div>
-        ))}
+          );
+        })}
         {canAddGem && !pickingGem && (
           <>
             {parts.length > 0 && <span className="bd-gem-separator">-</span>}

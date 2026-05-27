@@ -1,4 +1,9 @@
-import type { BuildGearPlan, BuildInfo, BuildStage } from "../types";
+import type {
+  BuildGearAffix,
+  BuildGearPlan,
+  BuildInfo,
+  BuildStage,
+} from "../types";
 import { SUPPORTED_BUILD_SCHEMA_VERSION } from "../types";
 
 export function isStageWeaponGear(gear: BuildGearPlan): boolean {
@@ -68,6 +73,30 @@ function skillLinkHasContent(link: BuildStage["skillLinks"][number]): boolean {
   return (link.gemRefs ?? []).some((slug) => slug.trim().length > 0);
 }
 
+function sanitizeAffixForSave(affix: BuildGearAffix): BuildGearAffix {
+  const {
+    templateMatchPending: _pending,
+    draftSourceLabel: _draftLabel,
+    ...rest
+  } = affix;
+  return rest;
+}
+
+function sanitizeGearPlanForSave(plan: BuildGearPlan): BuildGearPlan {
+  const {
+    candidateUpgradeByAffix: _candidate,
+    categorySlugSource: _slugSource,
+    ...rest
+  } = plan;
+  return {
+    ...rest,
+    affixes: plan.affixes.map(sanitizeAffixForSave),
+    upgradeByAffix: plan.upgradeByAffix
+      ? sanitizeAffixForSave(plan.upgradeByAffix)
+      : undefined,
+  };
+}
+
 function normalizeStageGearForSave(
   build: BuildInfo,
   stageIndex: number,
@@ -80,7 +109,7 @@ function normalizeStageGearForSave(
     }
   }
   return {
-    gear: structuredClone(effectiveGear),
+    gear: effectiveGear.map(sanitizeGearPlanForSave),
     gearSameAsPrevious: undefined,
   };
 }

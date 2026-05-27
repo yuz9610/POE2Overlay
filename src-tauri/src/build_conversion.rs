@@ -10,6 +10,11 @@ use crate::build_data::{BuildInfo, SUPPORTED_BUILD_SCHEMA_VERSION};
 use crate::build_draft::{load_build_draft, validate_draft_document};
 use crate::paths;
 use crate::storage::catalog_db;
+use crate::storage::{
+    areas_loader_locale, base_category_slug, read_modifier_rows, templatize_mod_text,
+};
+
+const AFFIX_TEMPLATE_SOURCES: &[&str] = &["normal", "essence", "perfect_essence"];
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -57,11 +62,34 @@ struct CatalogMatcher {
     exact: HashMap<String, Vec<usize>>,
 }
 
+#[derive(Debug, Clone)]
+struct AffixTemplateEntry {
+    template: String,
+    mod_family: String,
+    generation_type: String,
+    source_type: String,
+}
+
+#[derive(Default)]
+struct AffixTemplateIndex {
+    /// Keyed by base category slug (`Bows`, `Body_Armours`, …).
+    by_base_slug: HashMap<String, Vec<AffixTemplateEntry>>,
+}
+
+#[derive(Debug, Clone)]
+struct AffixTemplateMatch {
+    status: MatchStatus,
+    entry: AffixTemplateEntry,
+}
+
 #[derive(Default)]
 struct ConversionCatalog {
     gems: CatalogMatcher,
     item_bases: CatalogMatcher,
-    modifiers: CatalogMatcher,
+    /// Index for matching draft affix text (draft `language`).
+    affix_templates: AffixTemplateIndex,
+    /// Index for `template` strings written into the candidate (BD Manager UI locale).
+    affix_templates_display: Option<AffixTemplateIndex>,
     areas: CatalogMatcher,
     valid_gems: HashSet<String>,
     valid_item_bases: HashSet<String>,
@@ -74,6 +102,7 @@ struct MatchResult {
     status: MatchStatus,
     id: String,
     label: String,
+    #[allow(dead_code)]
     generation_type: Option<String>,
     slot: Option<String>,
 }
@@ -95,7 +124,9 @@ pub fn convert_build_draft(build_file: &str) -> Result<BuildDraftConversionResul
     validate_draft_document(&draft)?;
     let db = catalog_db();
     let conn = db.connection().map_err(|error| error.to_string())?;
-    let catalog = load_conversion_catalog(&conn)?;
+    let match_locale = normalize_build_language(&string_field(&draft, "language"));
+    let display_locale = normalize_build_language(&areas_loader_locale());
+    let catalog = load_conversion_catalog(&conn, &match_locale, &display_locale)?;
     let result = convert_draft_value(build_file, &draft, &catalog)?;
 
     log::info!(
@@ -118,7 +149,9 @@ pub fn publish_converted_build(
 ) -> Result<BuildDraftPublishResult, String> {
     let db = catalog_db();
     let conn = db.connection().map_err(|error| error.to_string())?;
-    let catalog = load_conversion_catalog(&conn)?;
+    let match_locale = normalize_build_language(&build.language);
+    let display_locale = normalize_build_language(&areas_loader_locale());
+    let catalog = load_conversion_catalog(&conn, &match_locale, &display_locale)?;
     let output_file = if build_file.trim().is_empty() {
         build_file_name_from_id(&build.id)?
     } else {
@@ -246,12 +279,16 @@ fn convert_stage(
                     }
                     gem_refs.push(Value::String(matched.id));
                 }
-                None => diagnostics.push(unmatched_diagnostic(
-                    "gems",
-                    &path,
-                    &raw_part,
-                    "No catalog gem matched this draft skill text.",
-                )),
+                None => {
+                    diagnostics.push(unmatched_diagnostic(
+                        "gems",
+                        &path,
+                        &raw_part,
+                        "No catalog gem matched this draft skill text.",
+                    ));
+                    // Keep draft text in the candidate so the 1.0 editor can show it (marked via diagnostics).
+                    gem_refs.push(Value::String(raw_part));
+                }
             }
         }
         converted_links.push(json!({
@@ -271,12 +308,15 @@ fn convert_stage(
                 push_match_diagnostic("gems", &path, &raw_skill, &matched, diagnostics);
                 main_skill_refs.push(Value::String(matched.id));
             }
-            None => diagnostics.push(unmatched_diagnostic(
-                "gems",
-                &path,
-                &raw_skill,
-                "No catalog gem matched this draft main skill.",
-            )),
+            None => {
+                diagnostics.push(unmatched_diagnostic(
+                    "gems",
+                    &path,
+                    &raw_skill,
+                    "No catalog gem matched this draft main skill.",
+                ));
+                main_skill_refs.push(Value::String(raw_skill));
+            }
         }
     }
     if main_skill_refs.is_empty() {
@@ -351,91 +391,274 @@ fn convert_gear(
                         );
                         base_refs.push(Value::String(matched.id));
                     }
-                    None => diagnostics.push(unmatched_diagnostic(
-                        "item-bases",
-                        &path,
-                        &raw_base,
-                        "No catalog item base matched this draft base.",
-                    )),
+                    None => {
+                        diagnostics.push(unmatched_diagnostic(
+                            "item-bases",
+                            &path,
+                            &raw_base,
+                            "No catalog item base matched this draft base.",
+                        ));
+                        base_refs.push(Value::String(preserve_unmatched_base_ref(&raw_base)));
+                    }
                 }
             }
 
-            let affixes = item
+            // P3-A: if base matching yielded no categorySlug, try the draft
+            // `gear[].category` hint first (new field from P1), then `gear[].label`
+            // as a last-resort fallback. A high-confidence base match is never
+            // overwritten — the hint only fills the gap when bases were absent or
+            // all unmatched.
+            let category_hint_input = optional_string_field(item, "category")
+                .or_else(|| optional_string_field(item, "label"))
+                .unwrap_or_default();
+            let category_slug_source: &'static str = if !derived_category_slug.is_empty() {
+                "baseMatch"
+            } else if let Some(slug) = resolve_category_slug_from_hint(&category_hint_input) {
+                derived_category_slug = slug.to_string();
+                if derived_slot.is_empty() {
+                    if let Some(slot) = slot_for_category_slug(slug) {
+                        derived_slot = slot;
+                    }
+                }
+                "categoryHint"
+            } else {
+                "none"
+            };
+
+            // P3-D: emit a per-gear categorySlugSource diagnostic so the frontend
+            // can display a badge without scanning the full diagnostics list.
+            diagnostics.push(BuildDraftConversionDiagnostic {
+                severity: if category_slug_source == "none" {
+                    "warning"
+                } else {
+                    "info"
+                }
+                .to_string(),
+                status: category_slug_source.to_string(),
+                domain: "item-bases".to_string(),
+                path: format!("stages[{stage_index}].gear[{gear_index}].categorySlug"),
+                input: category_hint_input,
+                matched_ref: if derived_category_slug.is_empty() {
+                    None
+                } else {
+                    Some(derived_category_slug.clone())
+                },
+                label: None,
+                message: match category_slug_source {
+                    "baseMatch" => "categorySlug derived from base match.".to_string(),
+                    "categoryHint" => "categorySlug derived from category hint.".to_string(),
+                    _ => "categorySlug could not be determined.".to_string(),
+                },
+            });
+
+            // P3-B + P3-C: affix loop — use a for loop instead of map() so we
+            // can mutate the upgrade-target tracking state.
+            let draft_affixes = item
                 .get("affixes")
                 .and_then(Value::as_array)
                 .cloned()
-                .unwrap_or_default()
-                .iter()
-                .enumerate()
-                .map(|(affix_index, affix)| {
-                    let label = string_field(affix, "label");
-                    let note = optional_string_field(affix, "note").unwrap_or_default();
-                    let input = [label.as_str(), note.as_str()]
-                        .into_iter()
-                        .filter(|text| !text.trim().is_empty())
-                        .collect::<Vec<_>>()
-                        .join(" ");
-                    let path = format!(
-                        "stages[{stage_index}].gear[{gear_index}].affixes[{affix_index}].modFamily"
-                    );
-                    // Draft schema has no `sourceType` concept of its own; the
-                    // BD Manager picker is where users assign one. We forward
-                    // the field through if a future draft variant carries it
-                    // (e.g. AI prompt enriched with essence/perfect_essence
-                    // hints) so the output JSON stays lossless.
-                    let draft_source_type =
-                        optional_string_field(affix, "sourceType").filter(|text| !text.is_empty());
-                    // Same pass-through for `template` (I032-04 follow-up 4):
-                    // a draft hand-edited to carry a "詞綴" template string
-                    // should round-trip into the published Build JSON 1.0.
-                    let draft_template =
-                        optional_string_field(affix, "template").filter(|text| !text.is_empty());
-                    let mut affix_value = match catalog.modifiers.match_text(&input) {
-                        Some(matched) => {
-                            push_match_diagnostic("modifiers", &path, &input, &matched, diagnostics);
-                            json!({
-                                "modFamily": matched.id,
-                                "generationType": infer_generation_type(&note)
-                                    .or(matched.generation_type)
-                                    .unwrap_or_else(|| "prefix".to_string()),
-                            })
+                .unwrap_or_default();
+
+            let mut affixes: Vec<Value> = Vec::new();
+            // P3-C accumulators
+            let mut candidate_upgrade_by_affix: Option<Value> = None;
+            let mut upgrade_target_unresolved = false;
+
+            for (affix_index, affix) in draft_affixes.iter().enumerate() {
+                let label = string_field(affix, "label");
+                let note = optional_string_field(affix, "note").unwrap_or_default();
+                let input = [label.as_str(), note.as_str()]
+                    .into_iter()
+                    .filter(|text| !text.trim().is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let template_path = format!(
+                    "stages[{stage_index}].gear[{gear_index}].affixes[{affix_index}].template"
+                );
+                let base_slug = base_category_slug(&derived_category_slug).to_string();
+
+                // P3-B: resolve sourceType from the new `source` hint field
+                // (added to draft schema by P1).  Fall back to an explicit
+                // `sourceType` pass-through for hand-edited drafts that
+                // already carry a normalised value.
+                let draft_source_hint = optional_string_field(affix, "source");
+                let draft_source_type_passthrough =
+                    optional_string_field(affix, "sourceType").filter(|s| !s.is_empty());
+                let resolved_source_type: Option<String> =
+                    if let Some(ref hint) = draft_source_hint {
+                        match parse_source_type(hint) {
+                            Some(st) => Some(st.to_string()),
+                            None => {
+                                // Unrecognised hint — emit P3-D warning and fall
+                                // back to explicit pass-through if available.
+                                log::warn!(
+                                    target: "bd-rust-build",
+                                    "unrecognized source hint                                      stage={stage_index} gear={gear_index}                                      affix={affix_index} hint={hint}"
+                                );
+                                diagnostics.push(BuildDraftConversionDiagnostic {
+                                    severity: "warning".to_string(),
+                                    status: "sourceTypeUnresolved".to_string(),
+                                    domain: "modifiers".to_string(),
+                                    path: format!(
+                                        "stages[{stage_index}].gear[{gear_index}]                                         .affixes[{affix_index}].sourceType"
+                                    ),
+                                    input: hint.clone(),
+                                    matched_ref: None,
+                                    label: None,
+                                    message: format!(
+                                        "Unrecognized source hint \"{hint}\"; sourceType not set."
+                                    ),
+                                });
+                                draft_source_type_passthrough.clone()
+                            }
                         }
-                        None => {
-                            diagnostics.push(unmatched_diagnostic(
-                                "modifiers",
-                                &path,
-                                &input,
-                                "No catalog modifier family matched this draft affix.",
-                            ));
-                            json!({
-                                "modFamily": "",
-                                "generationType": infer_generation_type(&note).unwrap_or_else(|| "prefix".to_string()),
-                            })
-                        }
+                    } else {
+                        // No `source` field — preserve old explicit pass-through.
+                        draft_source_type_passthrough.clone()
                     };
-                    if let Some(source_type) = draft_source_type {
-                        if let Some(map) = affix_value.as_object_mut() {
-                            map.insert("sourceType".to_string(), Value::String(source_type));
+
+                // Same pass-through for `template` (I032-04 follow-up 4).
+                let draft_template =
+                    optional_string_field(affix, "template").filter(|s| !s.is_empty());
+
+                // P3-C: upgradeTarget flag — set by AI when the affix is the
+                // "switch-on-find" criterion.
+                let is_upgrade_target = affix
+                    .get("upgradeTarget")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+
+                let mut matched_affix_snapshot: Option<Value> = None;
+
+                let mut affix_value = if derived_category_slug.is_empty() {
+                    diagnostics.push(unmatched_diagnostic(
+                        "modifiers",
+                        &template_path,
+                        &input,
+                        "Cannot match affix template without gear categorySlug.",
+                    ));
+                    json!({
+                        "modFamily": if label.trim().is_empty() { input.clone() } else { label.clone() },
+                        "generationType": infer_generation_type(&note)
+                            .unwrap_or_else(|| "prefix".to_string()),
+                    })
+                } else if let Some(matched) =
+                    match_affix_template(&catalog.affix_templates, &base_slug, &input)
+                {
+                    push_template_match_diagnostic(
+                        &template_path,
+                        &input,
+                        &matched,
+                        diagnostics,
+                    );
+                    let entry = localize_affix_template_entry(
+                        display_affix_template_index(catalog),
+                        &base_slug,
+                        &matched.entry,
+                        &[input.as_str(), label.as_str()],
+                    );
+                    let mut value = json!({
+                        "modFamily": entry.mod_family,
+                        "generationType": entry.generation_type,
+                        "sourceType": entry.source_type,
+                        "template": entry.template,
+                    });
+                    if matched.status == MatchStatus::LowConfidence {
+                        if let Some(map) = value.as_object_mut() {
+                            map.insert("templateMatchPending".to_string(), Value::Bool(true));
+                            let draft_source = if label.trim().is_empty() {
+                                input.clone()
+                            } else {
+                                label.clone()
+                            };
+                            if !draft_source.trim().is_empty() {
+                                map.insert(
+                                    "draftSourceLabel".to_string(),
+                                    Value::String(draft_source),
+                                );
+                            }
                         }
                     }
-                    if let Some(template) = draft_template {
+                    matched_affix_snapshot = Some(value.clone());
+                    value
+                } else {
+                    diagnostics.push(unmatched_diagnostic(
+                        "modifiers",
+                        &template_path,
+                        &input,
+                        "No catalog affix template matched this draft affix text.",
+                    ));
+                    json!({
+                        "modFamily": if label.trim().is_empty() { input.clone() } else { label.clone() },
+                        "generationType": infer_generation_type(&note)
+                            .unwrap_or_else(|| "prefix".to_string()),
+                    })
+                };
+
+                if let Some(ref source_type) = resolved_source_type {
+                    if let Some(map) = affix_value.as_object_mut() {
+                        map.insert("sourceType".to_string(), Value::String(source_type.clone()));
+                    }
+                }
+                if let Some(ref template) = draft_template {
+                    if affix_value.get("template").is_none() {
                         if let Some(map) = affix_value.as_object_mut() {
-                            map.insert("template".to_string(), Value::String(template));
+                            map.insert("template".to_string(), Value::String(template.clone()));
                         }
                     }
-                    affix_value
-                })
-                .collect::<Vec<_>>();
+                }
+
+                if is_upgrade_target {
+                    if let Some(candidate) = matched_affix_snapshot {
+                        if candidate_upgrade_by_affix.is_none() {
+                            candidate_upgrade_by_affix = Some(candidate);
+                        }
+                    } else {
+                        upgrade_target_unresolved = true;
+                    }
+                }
+
+                affixes.push(affix_value);
+            }
+
+            // P3-D: emit upgradeTargetUnresolved warning when the flagged affix
+            // did not match any catalog modifier family.
+            if upgrade_target_unresolved && candidate_upgrade_by_affix.is_none() {
+                diagnostics.push(BuildDraftConversionDiagnostic {
+                    severity: "warning".to_string(),
+                    status: "upgradeTargetUnresolved".to_string(),
+                    domain: "modifiers".to_string(),
+                    path: format!(
+                        "stages[{stage_index}].gear[{gear_index}].upgradeByAffix"
+                    ),
+                    input: String::new(),
+                    matched_ref: None,
+                    label: None,
+                    message: "upgradeTarget affix did not match any catalog modifier; \
+                              please set upgradeByAffix manually."
+                        .to_string(),
+                });
+            }
 
             let slot = optional_string_field(item, "slot")
                 .filter(|text| !text.trim().is_empty())
-                .unwrap_or_else(|| derived_slot_for_label(&string_field(item, "label"), &derived_slot));
+                .unwrap_or_else(|| {
+                    derived_slot_for_label(&string_field(item, "label"), &derived_slot)
+                });
+
+            // Build the gear value with new P3 metadata fields.
             let mut gear_value = json!({
-                "id": non_empty_or_fallback(&string_field(item, "id"), &format!("gear-{stage_index}-{gear_index}")),
+                "id": non_empty_or_fallback(
+                    &string_field(item, "id"),
+                    &format!("gear-{stage_index}-{gear_index}"),
+                ),
                 "slot": slot,
                 "baseRefs": base_refs,
                 "affixes": affixes,
                 "weaponSet": optional_string_field(item, "weaponSet"),
+                // P3-D: expose resolution source so frontend can show a badge
+                // ("AI hint" vs "base match") without scanning diagnostics.
+                "categorySlugSource": category_slug_source,
             });
             if !derived_category_slug.is_empty() {
                 if let Some(map) = gear_value.as_object_mut() {
@@ -443,6 +666,14 @@ fn convert_gear(
                         "categorySlug".to_string(),
                         Value::String(derived_category_slug),
                     );
+                }
+            }
+            // P3-C: attach the upgrade candidate for the frontend to display as
+            // a confirmation prompt; the user must confirm before upgradeByAffix
+            // is written to the published Build JSON 1.0.
+            if let Some(candidate) = candidate_upgrade_by_affix {
+                if let Some(map) = gear_value.as_object_mut() {
+                    map.insert("candidateUpgradeByAffix".to_string(), candidate);
                 }
             }
             gear_value
@@ -487,7 +718,7 @@ fn convert_extra_hints(
                         "No catalog area matched this draft area hint.",
                     ));
                     Some(crate::build_data::BuildExtraHint {
-                        area_ref: String::new(),
+                        area_ref: raw_area.clone(),
                         hint,
                     })
                 }
@@ -496,13 +727,333 @@ fn convert_extra_hints(
         .collect()
 }
 
-fn load_conversion_catalog(conn: &Connection) -> Result<ConversionCatalog, String> {
+fn load_conversion_catalog(
+    conn: &Connection,
+    match_locale: &str,
+    display_locale: &str,
+) -> Result<ConversionCatalog, String> {
     let mut catalog = ConversionCatalog::default();
     load_gems(conn, &mut catalog)?;
     load_item_bases(conn, &mut catalog)?;
-    load_modifier_families(conn, &mut catalog)?;
+    load_affix_templates(
+        conn,
+        match_locale,
+        &mut catalog.affix_templates,
+        Some(&mut catalog.valid_modifier_families),
+    )?;
+    if display_locale == match_locale {
+        catalog.affix_templates_display = None;
+    } else {
+        let mut display = AffixTemplateIndex::default();
+        load_affix_templates(conn, display_locale, &mut display, None)?;
+        catalog.affix_templates_display = Some(display);
+    }
     load_areas(conn, &mut catalog)?;
     Ok(catalog)
+}
+
+fn display_affix_template_index(catalog: &ConversionCatalog) -> &AffixTemplateIndex {
+    catalog
+        .affix_templates_display
+        .as_ref()
+        .unwrap_or(&catalog.affix_templates)
+}
+
+/// Rewrite a match-locale template to the BD Manager UI locale when the triple
+/// `(modFamily, generationType, sourceType)` maps to a single row there.
+fn localize_affix_template_entry(
+    display_index: &AffixTemplateIndex,
+    base_slug: &str,
+    entry: &AffixTemplateEntry,
+    draft_hints: &[&str],
+) -> AffixTemplateEntry {
+    let Some(candidates) = display_index.by_base_slug.get(base_slug) else {
+        return entry.clone();
+    };
+    let matches: Vec<&AffixTemplateEntry> = candidates
+        .iter()
+        .filter(|candidate| {
+            candidate.mod_family == entry.mod_family
+                && candidate.generation_type == entry.generation_type
+                && candidate.source_type == entry.source_type
+        })
+        .collect();
+    match matches.len() {
+        0 => entry.clone(),
+        1 => matches[0].clone(),
+        _ => {
+            let mut hints: Vec<&str> = draft_hints
+                .iter()
+                .copied()
+                .filter(|hint| !hint.trim().is_empty())
+                .collect();
+            if hints.is_empty() {
+                hints.push(entry.template.as_str());
+            }
+            if let Some(best) = pick_best_affix_template_entry(&hints, &matches) {
+                return best;
+            }
+            matches
+                .into_iter()
+                .find(|candidate| candidate.template == entry.template)
+                .cloned()
+                .unwrap_or_else(|| entry.clone())
+        }
+    }
+}
+
+fn semantic_compact_tokens(text: &str) -> Vec<String> {
+    let compact = affix_template_compact_key(text);
+    let mut tokens = vec![compact.clone()];
+    let lower = text.to_lowercase();
+    if compact.contains("projectile") || lower.contains("projectile") {
+        tokens.push("projectile".to_string());
+        tokens.push("投射物".to_string());
+    }
+    if compact.contains("attack") || lower.contains("attack") {
+        tokens.push("attack".to_string());
+        tokens.push("攻擊".to_string());
+        tokens.push("攻击".to_string());
+    }
+    tokens.sort();
+    tokens.dedup();
+    tokens
+}
+
+fn affix_semantic_overlap_score(left: &str, right: &str) -> usize {
+    let mut best = 0;
+    for left_token in semantic_compact_tokens(left) {
+        for right_token in semantic_compact_tokens(right) {
+            best = best.max(affix_template_overlap_score(&left_token, &right_token));
+        }
+    }
+    best
+}
+
+fn affix_template_overlap_score(left: &str, right: &str) -> usize {
+    let left_key = affix_template_compact_key(left);
+    let right_key = affix_template_compact_key(right);
+    if left_key.len() < 4 || right_key.len() < 4 {
+        return 0;
+    }
+    if left_key.contains(&right_key) || right_key.contains(&left_key) {
+        left_key.len().min(right_key.len())
+    } else {
+        0
+    }
+}
+
+fn pick_best_affix_template_entry(
+    hints: &[&str],
+    candidates: &[&AffixTemplateEntry],
+) -> Option<AffixTemplateEntry> {
+    let mut best: Option<(AffixTemplateEntry, usize)> = None;
+    for candidate in candidates {
+        let score = hints
+            .iter()
+            .map(|hint| affix_semantic_overlap_score(hint, &candidate.template))
+            .max()
+            .unwrap_or(0);
+        if score == 0 {
+            continue;
+        }
+        match &best {
+            None => best = Some(((*candidate).clone(), score)),
+            Some((_, best_score)) if score > *best_score => {
+                best = Some(((*candidate).clone(), score));
+            }
+            Some((_, best_score)) if score == *best_score => {
+                return None;
+            }
+            _ => {}
+        }
+    }
+    best.map(|(entry, _)| entry)
+}
+
+fn modifier_source_order(source_type: &str) -> usize {
+    AFFIX_TEMPLATE_SOURCES
+        .iter()
+        .position(|candidate| *candidate == source_type)
+        .unwrap_or(AFFIX_TEMPLATE_SOURCES.len())
+}
+
+fn load_affix_templates(
+    conn: &Connection,
+    locale: &str,
+    index: &mut AffixTemplateIndex,
+    mut valid_modifier_families: Option<&mut HashSet<String>>,
+) -> Result<(), String> {
+    let rows = read_modifier_rows(conn, locale).map_err(|error| error.to_string())?;
+    type DedupKey = (String, String, String);
+    let mut deduped: HashMap<DedupKey, AffixTemplateEntry> = HashMap::new();
+
+    for row in rows {
+        let mod_family = row.mod_families.trim();
+        if mod_family.is_empty() {
+            continue;
+        }
+        let source_type = row.source_type.trim();
+        if !AFFIX_TEMPLATE_SOURCES.contains(&source_type) {
+            continue;
+        }
+        let generation_type = row.generation_type_id.trim();
+        if generation_type != "prefix" && generation_type != "suffix" {
+            continue;
+        }
+        let category_slug = row.category_slug.trim();
+        if category_slug.is_empty() {
+            continue;
+        }
+        let base_slug = base_category_slug(category_slug).to_string();
+        let raw_text = if !row.mod_text.trim().is_empty() {
+            row.mod_text.trim()
+        } else if !row.name.trim().is_empty() {
+            row.name.trim()
+        } else {
+            continue;
+        };
+        let template = templatize_mod_text(raw_text);
+        if template.is_empty() {
+            continue;
+        }
+        let entry = AffixTemplateEntry {
+            template: template.clone(),
+            mod_family: mod_family.to_string(),
+            generation_type: generation_type.to_string(),
+            source_type: source_type.to_string(),
+        };
+        let key = (base_slug, generation_type.to_string(), template);
+        match deduped.get(&key) {
+            Some(existing)
+                if modifier_source_order(&existing.source_type)
+                    <= modifier_source_order(source_type) => {}
+            _ => {
+                deduped.insert(key, entry);
+            }
+        }
+    }
+
+    index.by_base_slug.clear();
+    for ((base_slug, _generation_type, _template), entry) in deduped {
+        if let Some(families) = valid_modifier_families.as_deref_mut() {
+            families.insert(entry.mod_family.clone());
+        }
+        index.by_base_slug.entry(base_slug).or_default().push(entry);
+    }
+
+    for options in index.by_base_slug.values_mut() {
+        options.sort_by(|left, right| left.template.cmp(&right.template));
+        options.dedup_by(|left, right| {
+            left.template == right.template
+                && left.generation_type == right.generation_type
+                && left.mod_family == right.mod_family
+        });
+    }
+
+    Ok(())
+}
+
+fn affix_template_compact_key(text: &str) -> String {
+    normalize_match_text(text)
+}
+
+fn match_affix_template(
+    index: &AffixTemplateIndex,
+    base_slug: &str,
+    raw_input: &str,
+) -> Option<AffixTemplateMatch> {
+    let input = raw_input.trim();
+    if input.is_empty() {
+        return None;
+    }
+    let query_display = templatize_mod_text(input);
+    let query_compact = affix_template_compact_key(input);
+    if query_display.len() < 2 && query_compact.len() < 2 {
+        return None;
+    }
+    let entries = index.by_base_slug.get(base_slug)?;
+
+    for entry in entries {
+        if entry.template == query_display {
+            return Some(AffixTemplateMatch {
+                status: MatchStatus::Matched,
+                entry: entry.clone(),
+            });
+        }
+    }
+
+    let mut best_contains: Option<(AffixTemplateEntry, usize)> = None;
+    for entry in entries {
+        let template_compact = affix_template_compact_key(&entry.template);
+        if query_compact.len() < 4 || template_compact.len() < 4 {
+            continue;
+        }
+        let score = if template_compact.contains(&query_compact) {
+            query_compact.len()
+        } else if query_compact.contains(&template_compact) {
+            template_compact.len()
+        } else {
+            0
+        };
+        if score > 0 {
+            let replace = best_contains
+                .as_ref()
+                .is_none_or(|(_, best_score)| score > *best_score);
+            if replace {
+                best_contains = Some((entry.clone(), score));
+            }
+        }
+    }
+    if let Some((entry, _)) = best_contains {
+        return Some(AffixTemplateMatch {
+            status: MatchStatus::LowConfidence,
+            entry,
+        });
+    }
+
+    let mut best_lev: Option<(AffixTemplateEntry, usize)> = None;
+    for entry in entries {
+        let template_compact = affix_template_compact_key(&entry.template);
+        let distance = levenshtein_limited(&query_compact, &template_compact, 4);
+        if distance <= 3
+            && best_lev
+                .as_ref()
+                .is_none_or(|(_, best_distance)| distance < *best_distance)
+        {
+            best_lev = Some((entry.clone(), distance));
+        }
+    }
+    best_lev.map(|(entry, _)| AffixTemplateMatch {
+        status: MatchStatus::LowConfidence,
+        entry,
+    })
+}
+
+fn push_template_match_diagnostic(
+    path: &str,
+    input: &str,
+    matched: &AffixTemplateMatch,
+    diagnostics: &mut Vec<BuildDraftConversionDiagnostic>,
+) {
+    let (severity, status, message) = match matched.status {
+        MatchStatus::Matched => ("info", "matched", "Matched catalog affix template."),
+        MatchStatus::LowConfidence => (
+            "warning",
+            "lowConfidence",
+            "Low-confidence template match; confirm in BD Manager before publishing.",
+        ),
+    };
+    diagnostics.push(BuildDraftConversionDiagnostic {
+        severity: severity.to_string(),
+        status: status.to_string(),
+        domain: "modifiers".to_string(),
+        path: path.to_string(),
+        input: input.to_string(),
+        matched_ref: Some(matched.entry.template.clone()),
+        label: Some(matched.entry.template.clone()),
+        message: message.to_string(),
+    });
 }
 
 fn load_gems(conn: &Connection, catalog: &mut ConversionCatalog) -> Result<(), String> {
@@ -565,60 +1116,6 @@ fn load_item_bases(conn: &Connection, catalog: &mut ConversionCatalog) -> Result
             labels,
             generation_type: None,
             slot: slot_for_category_slug(&category_slug),
-        });
-    }
-    Ok(())
-}
-
-fn load_modifier_families(
-    conn: &Connection,
-    catalog: &mut ConversionCatalog,
-) -> Result<(), String> {
-    let mut stmt = conn
-        .prepare(
-            "SELECT DISTINCT f.family, m.generation_type_id, m.generation_type, m.name, m.mod_text,
-                    m.category_slug, m.tier_number
-             FROM modifier_families f
-             JOIN modifiers m ON m.id = f.modifier_id
-             ORDER BY f.family, m.tier_number",
-        )
-        .map_err(|error| error.to_string())?;
-    let rows = stmt
-        .query_map([], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
-                row.get::<_, String>(3)?,
-                row.get::<_, String>(4)?,
-                row.get::<_, String>(5)?,
-                row.get::<_, i64>(6)?,
-            ))
-        })
-        .map_err(|error| error.to_string())?;
-    let mut seen: HashSet<String> = HashSet::new();
-    for row in rows {
-        let (family, generation_type_id, generation_type, name, mod_text, category_slug, tier) =
-            row.map_err(|error| error.to_string())?;
-        catalog.valid_modifier_families.insert(family.clone());
-        let key = format!("{family}\0{generation_type_id}");
-        if !seen.insert(key) {
-            continue;
-        }
-        let record_key = format!("{category_slug}|{family}|{tier}|{generation_type_id}");
-        let mut labels = vec![
-            family.clone(),
-            family.replace('_', " "),
-            generation_type.clone(),
-            name,
-            mod_text,
-        ];
-        labels.extend(localized_values(conn, "modifiers", &record_key)?);
-        catalog.modifiers.add(CatalogEntry {
-            id: family,
-            labels,
-            generation_type: Some(generation_type_id),
-            slot: None,
         });
     }
     Ok(())
@@ -867,6 +1364,18 @@ fn push_match_diagnostic(
     });
 }
 
+/// Placeholder `baseRef` for draft bases that did not match catalog (shown in UI, blocked on publish).
+fn preserve_unmatched_base_ref(raw_base: &str) -> String {
+    let trimmed = raw_base.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    if trimmed.contains('|') {
+        return trimmed.to_string();
+    }
+    format!("legacy|{trimmed}")
+}
+
 fn unmatched_diagnostic(
     domain: &str,
     path: &str,
@@ -948,15 +1457,17 @@ fn strip_common_suffixes(input: &str) -> String {
 }
 
 fn levenshtein_limited(left: &str, right: &str, limit: usize) -> usize {
-    if left.len().abs_diff(right.len()) > limit {
+    let left_chars: Vec<char> = left.chars().collect();
+    let right_chars: Vec<char> = right.chars().collect();
+    if left_chars.len().abs_diff(right_chars.len()) > limit {
         return limit + 1;
     }
-    let mut prev: Vec<usize> = (0..=right.len()).collect();
-    let mut curr = vec![0; right.len() + 1];
-    for (i, lc) in left.chars().enumerate() {
+    let mut prev: Vec<usize> = (0..=right_chars.len()).collect();
+    let mut curr = vec![0; right_chars.len() + 1];
+    for (i, lc) in left_chars.iter().enumerate() {
         curr[0] = i + 1;
         let mut row_min = curr[0];
-        for (j, rc) in right.chars().enumerate() {
+        for (j, rc) in right_chars.iter().enumerate() {
             let cost = usize::from(lc != rc);
             curr[j + 1] = (prev[j + 1] + 1).min(curr[j] + 1).min(prev[j] + cost);
             row_min = row_min.min(curr[j + 1]);
@@ -966,7 +1477,7 @@ fn levenshtein_limited(left: &str, right: &str, limit: usize) -> usize {
         }
         std::mem::swap(&mut prev, &mut curr);
     }
-    prev[right.len()]
+    prev[right_chars.len()]
 }
 
 fn split_skill_link_text(text: &str) -> Vec<String> {
@@ -1075,6 +1586,105 @@ fn normalize_build_language(language: &str) -> String {
     }
 }
 
+// ============================================================
+// P3-A: Category hint → categorySlug
+// ============================================================
+
+/// Normalise a free-text category hint for lookup-table matching.
+/// Unlike `normalize_match_text` this does **not** strip common gem suffixes.
+fn normalize_hint_text(input: &str) -> String {
+    input
+        .trim()
+        .to_lowercase()
+        .chars()
+        .filter(|ch| ch.is_alphanumeric())
+        .collect()
+}
+
+/// Map a free-text category hint (from `gear[].category` or `gear[].label`)
+/// to a canonical `categorySlug` string used in the Build JSON 1.0 schema.
+///
+/// Accepts simplified Chinese, traditional Chinese, and English names for all
+/// major equipment categories.  Returns `None` when the hint is too ambiguous
+/// or not in the lookup table; the caller falls back to the existing
+/// base-derived `categorySlug` path.
+fn resolve_category_slug_from_hint(hint: &str) -> Option<&'static str> {
+    match normalize_hint_text(hint).as_str() {
+        // ── Ranged weapons ────────────────────────────────────────────────
+        "弓" | "弓箭" | "弓类" | "弓類" | "bow" | "bows" => Some("Bows"),
+        "弩" | "十字弓" | "弩弓" | "crossbow" | "crossbows" => Some("Crossbows"),
+        // ── Staves / wands ───────────────────────────────────────────────
+        "法杖" | "魔杖" | "wand" | "wands" => Some("Wands"),
+        "权杖" | "權杖" | "节杖" | "節杖" | "sceptre" | "sceptres" | "scepter" | "scepters" => {
+            Some("Sceptres")
+        }
+        "法棍" | "长杖" | "長杖" | "staff" | "staves" => Some("Staves"),
+        "四分杖" | "短节杖" | "短節杖" | "quarterstaff" | "quarterstaves" => {
+            Some("Quarterstaves")
+        }
+        // ── One-handed melee ────────────────────────────────────────────
+        "单手剑" | "單手劍" | "单手刀" | "onehandsword" | "onehandswords" => {
+            Some("One_Hand_Swords")
+        }
+        "单手斧" | "單手斧" | "onehandaxe" | "onehandaxes" => Some("One_Hand_Axes"),
+        "单手锤" | "單手錘" | "单手棍" | "onehandmace" | "onehandmaces" => {
+            Some("One_Hand_Maces")
+        }
+        "匕首" | "短刃" | "短剑" | "短劍" | "dagger" | "daggers" => Some("Daggers"),
+        "爪" | "爪子" | "claw" | "claws" => Some("Claws"),
+        "连枷" | "連枷" | "flail" | "flails" => Some("Flails"),
+        "长矛" | "長矛" | "长枪" | "長槍" | "矛" | "spear" | "spears" => Some("Spears"),
+        // ── Two-handed melee ────────────────────────────────────────────
+        "双手剑" | "雙手劍" | "twohandsword" | "twohandswords" => Some("Two_Hand_Swords"),
+        "双手斧" | "雙手斧" | "twohandaxe" | "twohandaxes" => Some("Two_Hand_Axes"),
+        "双手锤" | "雙手錘" | "双手棍" | "twohandmace" | "twohandmaces" => {
+            Some("Two_Hand_Maces")
+        }
+        // ── Off-hand ────────────────────────────────────────────────────
+        "盾" | "盾牌" | "shield" | "shields" => Some("Shields"),
+        "圆盾" | "圓盾" | "buckler" | "bucklers" => Some("Bucklers"),
+        "焦点" | "焦點" | "法器" | "focus" | "foci" => Some("Foci"),
+        "箭袋" | "箙" | "箭囊" | "quiver" | "quivers" => Some("Quivers"),
+        // ── Armour ──────────────────────────────────────────────────────
+        "身甲" | "躯甲" | "軀甲" | "体甲" | "胸甲" | "体铠" | "身体护甲" | "身體護甲"
+        | "bodyarmour" | "bodyarmours" | "bodyarmor" => Some("Body_Armours"),
+        "头盔" | "頭盔" | "战盔" | "戰盔" | "盔" | "helmet" | "helmets" => Some("Helmets"),
+        "手套" | "glove" | "gloves" => Some("Gloves"),
+        "鞋" | "靴" | "护靴" | "護靴" | "鞋子" | "boot" | "boots" => Some("Boots"),
+        // ── Jewellery ───────────────────────────────────────────────────
+        "戒指" | "戒环" | "戒環" | "ring" | "rings" => Some("Rings"),
+        "项链" | "項鍊" | "吊坠" | "吊墜" | "护身符" | "護身符" | "amulet" | "amulets" => {
+            Some("Amulets")
+        }
+        "腰带" | "腰帶" | "腰链" | "腰鍊" | "belt" | "belts" => Some("Belts"),
+        _ => None,
+    }
+}
+
+// ============================================================
+// P3-B: Source type parsing
+// ============================================================
+
+/// Normalise a free-text source hint (from `affixes[].source`) to a canonical
+/// `sourceType` value used in the Build JSON 1.0 schema.
+///
+/// Returns:
+/// - `Some("normal")` for empty, "normal", or equivalent Chinese terms
+/// - `Some("essence")` for essence / 精髓 / 精华
+/// - `Some("perfect_essence")` for perfect essence / 完美精髓 / 完美精华
+/// - `None` when the hint is non-empty but unrecognised (caller emits a
+///   diagnostic warning and leaves `sourceType` unset)
+fn parse_source_type(hint: &str) -> Option<&'static str> {
+    match normalize_hint_text(hint).as_str() {
+        "" | "normal" | "基础" | "基礎" | "普通" | "一般" => Some("normal"),
+        "essence" | "精髓" | "精华" | "精華" => Some("essence"),
+        "perfectessence" | "完美精髓" | "完美精华" | "完美精華" => {
+            Some("perfect_essence")
+        }
+        _ => None,
+    }
+}
+
 fn string_field(value: &Value, key: &str) -> String {
     value
         .get(key)
@@ -1142,6 +1752,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn pick_best_affix_template_disambiguates_projectile_vs_attack() {
+        let attack = AffixTemplateEntry {
+            template: "+# to Level of all Attack Skills".to_string(),
+            mod_family: "IncreaseSocketedGemLevel".to_string(),
+            generation_type: "suffix".to_string(),
+            source_type: "normal".to_string(),
+        };
+        let projectile = AffixTemplateEntry {
+            template: "+# to Level of all Projectile Skills".to_string(),
+            mod_family: "IncreaseSocketedGemLevel".to_string(),
+            generation_type: "suffix".to_string(),
+            source_type: "normal".to_string(),
+        };
+        let candidates = vec![&attack, &projectile];
+        let picked = pick_best_affix_template_entry(&["+# Projectile Skills"], &candidates)
+            .expect("projectile hint should win");
+        assert_eq!(picked.template, projectile.template);
+
+        let zh_attack = AffixTemplateEntry {
+            template: "全部攻擊技能等級+#".to_string(),
+            ..attack.clone()
+        };
+        let zh_projectile = AffixTemplateEntry {
+            template: "全部投射物技能等級+#".to_string(),
+            ..projectile.clone()
+        };
+        let zh_candidates = vec![&zh_attack, &zh_projectile];
+        let zh_picked = pick_best_affix_template_entry(&["+# Projectile Skills"], &zh_candidates)
+            .expect("mobalytics shorthand should map to zh projectile row");
+        assert_eq!(zh_picked.template, zh_projectile.template);
+    }
+
+    #[test]
     fn normalize_match_text_strips_common_noise() {
         assert_eq!(normalize_match_text("Ice Shot II"), "iceshot");
         assert_eq!(normalize_match_text("Bows|Crude_Bow"), "bowscrudebow");
@@ -1158,5 +1801,104 @@ mod tests {
                 "Rapid Attacks".to_string()
             ]
         );
+    }
+
+    // P3-A tests
+    #[test]
+    fn resolve_category_slug_covers_common_types() {
+        // Exact simplified / traditional Chinese
+        assert_eq!(resolve_category_slug_from_hint("弓"), Some("Bows"));
+        assert_eq!(resolve_category_slug_from_hint("法杖"), Some("Wands"));
+        assert_eq!(resolve_category_slug_from_hint("权杖"), Some("Sceptres"));
+        assert_eq!(resolve_category_slug_from_hint("權杖"), Some("Sceptres"));
+        assert_eq!(resolve_category_slug_from_hint("头盔"), Some("Helmets"));
+        assert_eq!(resolve_category_slug_from_hint("頭盔"), Some("Helmets"));
+        assert_eq!(resolve_category_slug_from_hint("手套"), Some("Gloves"));
+        assert_eq!(resolve_category_slug_from_hint("鞋"), Some("Boots"));
+        assert_eq!(resolve_category_slug_from_hint("护靴"), Some("Boots"));
+        assert_eq!(resolve_category_slug_from_hint("戒指"), Some("Rings"));
+        assert_eq!(resolve_category_slug_from_hint("项链"), Some("Amulets"));
+        assert_eq!(resolve_category_slug_from_hint("項鍊"), Some("Amulets"));
+        assert_eq!(resolve_category_slug_from_hint("腰带"), Some("Belts"));
+        assert_eq!(resolve_category_slug_from_hint("腰帶"), Some("Belts"));
+        assert_eq!(
+            resolve_category_slug_from_hint("身甲"),
+            Some("Body_Armours")
+        );
+        assert_eq!(
+            resolve_category_slug_from_hint("身体护甲"),
+            Some("Body_Armours")
+        );
+        assert_eq!(resolve_category_slug_from_hint("箭袋"), Some("Quivers"));
+        // English (case-insensitive)
+        assert_eq!(resolve_category_slug_from_hint("Bow"), Some("Bows"));
+        assert_eq!(resolve_category_slug_from_hint("Wands"), Some("Wands"));
+        assert_eq!(
+            resolve_category_slug_from_hint("Body Armour"),
+            Some("Body_Armours")
+        );
+        assert_eq!(resolve_category_slug_from_hint("Helmets"), Some("Helmets"));
+        assert_eq!(resolve_category_slug_from_hint("Gloves"), Some("Gloves"));
+        assert_eq!(resolve_category_slug_from_hint("Boots"), Some("Boots"));
+        assert_eq!(resolve_category_slug_from_hint("Rings"), Some("Rings"));
+        assert_eq!(resolve_category_slug_from_hint("Amulets"), Some("Amulets"));
+        assert_eq!(resolve_category_slug_from_hint("Belts"), Some("Belts"));
+        // Unknown / empty
+        assert_eq!(resolve_category_slug_from_hint("unknown"), None);
+        assert_eq!(resolve_category_slug_from_hint(""), None);
+        assert_eq!(resolve_category_slug_from_hint("   "), None);
+    }
+
+    /// Integration: requires `data/catalog.db` (run from repo root in CI/dev).
+    #[test]
+    #[ignore]
+    fn affix_match_explain_mobalytics_shorthands() {
+        crate::paths::init_data_dir().expect("data dir");
+        let db = crate::storage::catalog_db();
+        let conn = db.connection().expect("catalog db");
+        let catalog = load_conversion_catalog(&conn, "en", "zh-TW").expect("catalog");
+        for input in ["%IPD", "Flat Damage", "+# Projectile Skills"] {
+            let matched = match_affix_template(&catalog.affix_templates, "Bows", input);
+            eprintln!(
+                "template_match({input:?}) => {:?}",
+                matched
+                    .as_ref()
+                    .map(|m| { (&m.entry.template, &m.entry.mod_family, &m.status,) })
+            );
+        }
+    }
+
+    // P3-B tests
+    #[test]
+    fn parse_source_type_normalizes_all_variants() {
+        // normal / empty
+        assert_eq!(parse_source_type("normal"), Some("normal"));
+        assert_eq!(parse_source_type(""), Some("normal"));
+        assert_eq!(parse_source_type("  "), Some("normal"));
+        assert_eq!(parse_source_type("基础"), Some("normal"));
+        assert_eq!(parse_source_type("基礎"), Some("normal"));
+        assert_eq!(parse_source_type("普通"), Some("normal"));
+        assert_eq!(parse_source_type("一般"), Some("normal"));
+        // essence
+        assert_eq!(parse_source_type("essence"), Some("essence"));
+        assert_eq!(parse_source_type("Essence"), Some("essence"));
+        assert_eq!(parse_source_type("精髓"), Some("essence"));
+        assert_eq!(parse_source_type("精华"), Some("essence"));
+        assert_eq!(parse_source_type("精華"), Some("essence"));
+        // perfect_essence
+        assert_eq!(
+            parse_source_type("perfect_essence"),
+            Some("perfect_essence")
+        );
+        assert_eq!(
+            parse_source_type("perfect essence"),
+            Some("perfect_essence")
+        );
+        assert_eq!(parse_source_type("完美精髓"), Some("perfect_essence"));
+        assert_eq!(parse_source_type("完美精华"), Some("perfect_essence"));
+        assert_eq!(parse_source_type("完美精華"), Some("perfect_essence"));
+        // unrecognised
+        assert_eq!(parse_source_type("foo"), None);
+        assert_eq!(parse_source_type("desecrated"), None);
     }
 }

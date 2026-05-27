@@ -171,6 +171,13 @@ export interface BuildGearAffix {
    * distinguishable.
    */
   sourceType?: ModifierSourceType;
+  /**
+   * Set by draft conversion on low-confidence template matches; clear after
+   * the user confirms the suggested catalog template in BD Manager.
+   */
+  templateMatchPending?: boolean;
+  /** Draft/guide label preserved when `templateMatchPending` (display only). */
+  draftSourceLabel?: string;
 }
 
 export type BuildWeaponSet = "set1" | "set2";
@@ -197,6 +204,9 @@ export interface BuildGearPlan {
    * instead of naming the next base.
    */
   upgradeByAffix?: BuildGearAffix;
+  /** Set by draft conversion when AI marked an upgrade-target affix; confirm in BD Manager. */
+  candidateUpgradeByAffix?: BuildGearAffix;
+  categorySlugSource?: string;
   weaponSet?: BuildWeaponSet;
 }
 
@@ -281,12 +291,15 @@ export interface BuildDraftSkillLink {
 export interface BuildDraftGearAffix {
   label: string;
   note?: string;
+  source?: string;
+  upgradeTarget?: boolean;
 }
 
 export interface BuildDraftGear {
   id: string;
   slot: string;
   label: string;
+  category?: string;
   bases: string[];
   affixes: BuildDraftGearAffix[];
   weaponSet?: BuildWeaponSet;
@@ -300,9 +313,16 @@ export interface BuildDraftStage {
   mainSkills: string[];
   gear: BuildDraftGear[];
   gearSameAsPrevious?: boolean;
-  passives: string[];
-  transition: string[];
   notes: string[];
+}
+
+export interface ImportBuildStats {
+  promptVersion: string;
+  stageCount: number;
+  skillLinkCount: number;
+  gearCount: number;
+  affixCount: number;
+  warnings: string[];
 }
 
 export interface BuildDraft {
@@ -326,6 +346,7 @@ export interface ImportBuildResult {
   kind: BuildManagerKind;
   fileName: string;
   savedPath: string;
+  stats?: ImportBuildStats;
 }
 
 export interface BuildDraftConversionSummary {
@@ -340,9 +361,17 @@ export type BuildDraftConversionStatus =
   | "lowConfidence"
   | "unmatched";
 
+export type BuildDraftConversionDiagnosticStatus =
+  | BuildDraftConversionStatus
+  | "baseMatch"
+  | "categoryHint"
+  | "none"
+  | "sourceTypeUnresolved"
+  | "upgradeTargetUnresolved";
+
 export interface BuildDraftConversionDiagnostic {
   severity: "info" | "warning" | "error";
-  status: BuildDraftConversionStatus;
+  status: BuildDraftConversionDiagnosticStatus;
   domain: string;
   path: string;
   input: string;

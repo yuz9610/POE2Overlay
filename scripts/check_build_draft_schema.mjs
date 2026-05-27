@@ -57,9 +57,13 @@ function validateStage(stage, fileLabel, stageIndex) {
   if (stage.gearSameAsPrevious) {
     assert(stage.gear.length === 0, `${label}: gearSameAsPrevious requires gear: []`);
   }
-  assertStringArray(stage.passives, label, "passives");
-  assertStringArray(stage.transition, label, "transition");
   assertStringArray(stage.notes, label, "notes");
+  if (Object.prototype.hasOwnProperty.call(stage, "passives")) {
+    throw new Error(`${label}: "passives" is not supported in draft-1 (omit the key)`);
+  }
+  if (Object.prototype.hasOwnProperty.call(stage, "transition")) {
+    throw new Error(`${label}: "transition" is not supported in draft-1 (runtime-generated; omit the key)`);
+  }
 }
 
 function validateDraftFile(filePath) {

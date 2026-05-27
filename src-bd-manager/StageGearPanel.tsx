@@ -13,6 +13,7 @@ import {
   resolveStageGear,
   setStageGearSameAsPrevious,
 } from "../src/utils/buildSchema";
+import { useConversionPrefixClass } from "./ConversionDiagnosticsContext";
 
 interface StageGearPanelProps {
   build: BuildInfo;
@@ -191,18 +192,14 @@ export function StageGearPanel({
         <>
           <div className="bd-skill-link-selector">
             {resolvedGear.map((plan, gearIndex) => (
-                <button
+                <GearTabButton
                   key={plan.id || `gear-tab-${gearIndex}`}
-                  type="button"
-                  className={
-                    gearIndex === selectedGearIndex
-                      ? "bd-skill-link-tab bd-skill-link-tab--active"
-                      : "bd-skill-link-tab"
-                  }
-                  onClick={() => setSelectedGearIndex(gearIndex)}
-                >
-                  {gearPlanSummaryLabel(catalogIndex, plan, t)}
-                </button>
+                  stageIndex={stageIndex}
+                  gearIndex={gearIndex}
+                  active={gearIndex === selectedGearIndex}
+                  label={gearPlanSummaryLabel(catalogIndex, plan, t)}
+                  onSelect={() => setSelectedGearIndex(gearIndex)}
+                />
               ))}
             <button
               type="button"
@@ -219,6 +216,8 @@ export function StageGearPanel({
                 plan={selectedPlan}
                 slotOptions={catalogIndex.slotOptions}
                 catalog={catalogIndex}
+                stageIndex={stageIndex}
+                gearIndex={selectedGearIndex}
                 onChange={(plan) => updateGear(selectedGearIndex, plan)}
               />
               <div className="bd-skill-link-detail-actions">
@@ -237,5 +236,36 @@ export function StageGearPanel({
         </>
       )}
     </section>
+  );
+}
+
+function GearTabButton({
+  stageIndex,
+  gearIndex,
+  active,
+  label,
+  onSelect,
+}: {
+  stageIndex: number;
+  gearIndex: number;
+  active: boolean;
+  label: string;
+  onSelect: () => void;
+}) {
+  const prefix = `stages[${stageIndex}].gear[${gearIndex}]`;
+  const issueClass = useConversionPrefixClass(prefix);
+  return (
+    <button
+      type="button"
+      className={[
+        active ? "bd-skill-link-tab bd-skill-link-tab--active" : "bd-skill-link-tab",
+        issueClass,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      onClick={onSelect}
+    >
+      {label}
+    </button>
   );
 }

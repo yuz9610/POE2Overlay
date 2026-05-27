@@ -522,6 +522,193 @@ body,
   margin-bottom: 12px;
 }
 
+.bd-conversion-summary-wrap {
+  margin: 12px 0 16px;
+}
+
+.bd-conversion-summary-toggle {
+  align-items: center;
+  background: #242830;
+  border: 1px solid #3c4043;
+  border-radius: 8px;
+  color: #e8eaed;
+  cursor: pointer;
+  display: flex;
+  font-size: 0.92rem;
+  justify-content: space-between;
+  padding: 10px 14px;
+  text-align: left;
+  width: 100%;
+}
+
+.bd-conversion-summary-toggle--warn {
+  border-color: rgba(242, 139, 130, 0.65);
+  color: #f28b82;
+}
+
+.bd-conversion-summary-toggle--ok {
+  border-color: rgba(129, 201, 149, 0.45);
+  color: #b7e4c7;
+}
+
+.bd-conversion-summary-panel {
+  background: #1f232b;
+  border: 1px solid #3c4043;
+  border-radius: 0 0 8px 8px;
+  border-top: none;
+  margin-top: -4px;
+  padding: 12px 14px 14px;
+}
+
+.bd-conversion-summary-domains {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.bd-conversion-domain-line {
+  display: flex;
+  font-size: 0.88rem;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.bd-conversion-domain-line--ok .bd-conversion-domain-status {
+  color: #b7e4c7;
+}
+
+.bd-conversion-domain-line--warn .bd-conversion-domain-status {
+  color: #fdd663;
+}
+
+.bd-conversion-domain-name {
+  color: #bdc1c6;
+}
+
+.bd-conversion-summary-issues {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bd-conversion-summary-issue {
+  background: #242830;
+  border: 1px solid #5f6368;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.bd-conversion-summary-issue--unmatched,
+.bd-conversion-summary-issue--none,
+.bd-conversion-summary-issue--upgradeTargetUnresolved {
+  border-color: rgba(242, 139, 130, 0.7);
+}
+
+.bd-conversion-summary-issue-head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.bd-conversion-summary-issue code {
+  color: #9aa0a6;
+  font-size: 0.78rem;
+}
+
+.bd-conversion-summary-jump {
+  margin-top: 8px;
+}
+
+.bd-draft-source-toggle {
+  margin-top: 20px;
+}
+
+.bd-draft-source-panel {
+  border-top: 1px solid #3c4043;
+  margin-top: 12px;
+  opacity: 0.92;
+  padding-top: 12px;
+}
+
+.bd-conv-field--error,
+.bd-gem-chip.bd-conv-field--error,
+.bd-affix-chip.bd-conv-field--error,
+.bd-skill-link-tab.bd-conv-field--error {
+  box-shadow: inset 0 0 0 1px rgba(242, 139, 130, 0.85);
+  outline: 1px solid rgba(242, 139, 130, 0.55);
+}
+
+.bd-conv-field--warn,
+.bd-gem-chip.bd-conv-field--warn,
+.bd-affix-chip.bd-conv-field--warn,
+.bd-skill-link-tab.bd-conv-field--warn {
+  box-shadow: inset 0 0 0 1px rgba(253, 214, 99, 0.75);
+  outline: 1px solid rgba(253, 214, 99, 0.45);
+}
+
+.bd-conv-field-block.bd-conv-field--error,
+.bd-conv-field-block.bd-conv-field--warn {
+  border-radius: 6px;
+  padding: 4px;
+}
+
+.bd-conv-status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.bd-conv-status-badge--warn {
+  color: #fdd663;
+}
+
+.bd-conv-status-badge--error {
+  color: #f28b82;
+}
+
+.bd-affix-chip-label-row,
+.bd-gem-chip-body {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bd-conv-field--flash {
+  animation: bd-conv-flash 1.2s ease;
+}
+
+@keyframes bd-conv-flash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(253, 214, 99, 0.8);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(253, 214, 99, 0);
+  }
+}
+
+.bd-upgrade-candidate-hint {
+  background: rgba(253, 214, 99, 0.08);
+  border: 1px solid rgba(253, 214, 99, 0.45);
+  border-radius: 6px;
+  margin: 10px 0;
+  padding: 10px 12px;
+}
+
+.bd-upgrade-candidate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .bd-conversion-panel {
   background: #242830;
   border: 1px solid #3c4043;
@@ -580,6 +767,98 @@ body,
   color: #bdc1c6;
   font-size: 0.78rem;
   word-break: break-word;
+}
+
+.bd-draft-quality {
+  border-radius: 6px;
+  font-size: 0.88rem;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+}
+
+.bd-draft-quality--ok {
+  background: rgba(129, 201, 149, 0.12);
+  border: 1px solid rgba(129, 201, 149, 0.45);
+  color: #b7e4c7;
+}
+
+.bd-draft-quality--warn {
+  background: rgba(253, 214, 99, 0.1);
+  border: 1px solid rgba(253, 214, 99, 0.55);
+  color: #fdd663;
+}
+
+.bd-draft-quality-list {
+  margin: 8px 0 0;
+  padding-left: 1.2rem;
+}
+
+.bd-draft-gear-panel,
+.bd-draft-notes-panel {
+  border-top: 1px solid #3c4043;
+  margin-top: 16px;
+  padding-top: 12px;
+}
+
+.bd-draft-gear-same {
+  align-items: center;
+  display: inline-flex;
+  font-size: 0.88rem;
+  gap: 6px;
+}
+
+.bd-draft-gear-same-banner {
+  color: #bdc1c6;
+  font-size: 0.88rem;
+}
+
+.bd-draft-gear-card {
+  background: #1f232b;
+  border: 1px solid #3c4043;
+  border-radius: 8px;
+  margin-top: 10px;
+  padding: 12px;
+}
+
+.bd-draft-gear-card-header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.bd-draft-affix-row {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1.4fr 0.8fr 0.8fr auto auto;
+  margin-top: 8px;
+}
+
+.bd-draft-affix-upgrade {
+  align-items: center;
+  display: inline-flex;
+  font-size: 0.82rem;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.bd-draft-notes-list {
+  margin: 8px 0;
+  padding-left: 1.2rem;
+}
+
+.bd-draft-notes-empty,
+.bd-draft-notes-hint,
+.bd-draft-gear-empty,
+.bd-draft-stage-stats {
+  color: #9aa0a6;
+  font-size: 0.85rem;
+}
+
+.bd-draft-stage-stats {
+  color: #bdc1c6;
+  margin: 8px 0 12px;
 }
 
 .bd-converted-build-editor {
@@ -886,9 +1165,27 @@ body,
   box-shadow: inset 0 0 0 1px #8ab4f8;
 }
 
-.bd-affix-chip--legacy {
+.bd-affix-chip--legacy,
+.bd-affix-chip--needs-change {
   border-style: dashed;
   color: #fbbc04;
+}
+
+.bd-affix-chip-body {
+  align-items: center;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0;
+}
+
+.bd-affix-chip-body:hover {
+  text-decoration: underline;
 }
 
 /* NOTE: do NOT set `pointer-events: none` here. Chromium / WebView2 will

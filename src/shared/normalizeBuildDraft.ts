@@ -1,16 +1,41 @@
-import type { BuildDraft } from "../types";
+import type { BuildDraft, BuildDraftGear, BuildDraftGearAffix } from "../types";
+import {
+  sanitizeDraftPlainText,
+  sanitizeDraftUrlField,
+} from "./draftTextSanitize";
+
+function normalizeAffix(raw: BuildDraftGearAffix): BuildDraftGearAffix {
+  return {
+    label: raw.label ?? "",
+    ...(raw.note ? { note: raw.note } : {}),
+    ...(raw.source ? { source: raw.source } : {}),
+    ...(raw.upgradeTarget ? { upgradeTarget: true } : {}),
+  };
+}
+
+function normalizeGear(raw: BuildDraftGear): BuildDraftGear {
+  return {
+    id: raw.id ?? "",
+    slot: raw.slot ?? "weapon",
+    label: raw.label ?? "",
+    ...(raw.category?.trim() ? { category: raw.category.trim() } : {}),
+    bases: raw.bases ?? [],
+    affixes: (raw.affixes ?? []).map(normalizeAffix),
+    ...(raw.weaponSet ? { weaponSet: raw.weaponSet } : {}),
+  };
+}
 
 export function normalizeBuildDraft(raw: BuildDraft): BuildDraft {
   return {
     schemaVersion: "draft-1",
     id: raw.id ?? "",
-    name: raw.name ?? "",
+    name: sanitizeDraftPlainText(raw.name ?? ""),
     gameVersion: raw.gameVersion ?? "",
     language: raw.language ?? "zh-TW",
     source: {
-      site: raw.source?.site ?? "",
-      author: raw.source?.author ?? "",
-      url: raw.source?.url ?? "",
+      site: sanitizeDraftPlainText(raw.source?.site ?? ""),
+      author: sanitizeDraftPlainText(raw.source?.author ?? ""),
+      url: sanitizeDraftUrlField(raw.source?.url ?? ""),
       updatedAt: raw.source?.updatedAt ?? "",
     },
     character: {
@@ -18,7 +43,7 @@ export function normalizeBuildDraft(raw: BuildDraft): BuildDraft {
       ascendancies: raw.character?.ascendancies ?? [],
     },
     tags: raw.tags ?? [],
-    overview: raw.overview ?? "",
+    overview: sanitizeDraftPlainText(raw.overview ?? ""),
     draft: {
       createdAt: raw.draft?.createdAt ?? "",
       promptVersion: raw.draft?.promptVersion ?? "1",
@@ -37,10 +62,8 @@ export function normalizeBuildDraft(raw: BuildDraft): BuildDraft {
         ...(link.weaponSet ? { weaponSet: link.weaponSet } : {}),
       })),
       mainSkills: stage.mainSkills ?? [],
-      gear: stage.gear ?? [],
+      gear: stage.gearSameAsPrevious ? [] : (stage.gear ?? []).map(normalizeGear),
       ...(stage.gearSameAsPrevious ? { gearSameAsPrevious: true } : {}),
-      passives: stage.passives ?? [],
-      transition: stage.transition ?? [],
       notes: stage.notes ?? [],
     })),
     extraHints: raw.extraHints ?? [],

@@ -104,7 +104,16 @@ export default function BuildListView({
         kind: result.kind,
         file: result.fileName,
         savedPath: result.savedPath,
+        ...(result.stats ?? {}),
       });
+      if (result.stats?.warnings?.length) {
+        for (const warning of result.stats.warnings) {
+          appLog.warn("bd-ui-list", "import.warning", {
+            file: result.fileName,
+            warning,
+          });
+        }
+      }
       setImportSuccess(
         result.kind === "draft"
           ? t("list.importSuccessDraft", { path: result.savedPath })

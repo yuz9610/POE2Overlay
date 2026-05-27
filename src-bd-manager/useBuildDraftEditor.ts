@@ -6,6 +6,10 @@ import {
 } from "../src/api/tauri";
 import type { BuildDraft } from "../src/types";
 import { normalizeBuildDraft } from "../src/shared/normalizeBuildDraft";
+import {
+  countDraftExtractStats,
+  detectDraftQualityWarnings,
+} from "../src/shared/draftTextSanitize";
 import { appLog } from "../src/shared/appLog";
 
 const SELF_SAVE_SUPPRESS_MS = 800;
@@ -89,7 +93,22 @@ export function useBuildDraftEditor(
       setBaseline(serialized);
       baselineRef.current = serialized;
       setPhase("ready");
-      appLog.info("bd-ui-editor", "draft.load.ok", { file: fileName });
+      const extractStats = countDraftExtractStats(loaded);
+      const qualityWarnings = detectDraftQualityWarnings(loaded);
+      appLog.info("bd-ui-editor", "draft.load.ok", {
+        file: fileName,
+        promptVersion: loaded.draft.promptVersion,
+        ...extractStats,
+        qualityWarningCount: qualityWarnings.length,
+      });
+      for (const warning of qualityWarnings) {
+        appLog.warn("bd-ui-editor", "draft.quality.warn", {
+          file: fileName,
+          path: warning.path,
+          code: warning.code,
+          message: warning.message,
+        });
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
       setDraftState(null);

@@ -1,4 +1,5 @@
 import type {
+  BuildGearAffix,
   BuildGearPlan,
   GearAffixOption,
   GearBaseEntry,
@@ -107,6 +108,142 @@ export interface AffixPickerOption {
   label: string;
   /** Underlying catalog option (kept so callers can read modFamily / template). */
   option: GearAffixOption;
+}
+
+/**
+ * Resolve a saved affix against the current locale's picker rows.
+ *
+ * Prefers an exact `(sourceType, generationType, template)` hit. When the
+ * stored `template` was produced under another locale (e.g. English conversion
+ * + zh-TW catalog UI), falls back to a unique `(modFamily, generationType,
+ * sourceType)` match so the chip and confirm banner keep working.
+ */
+/** Mirrors Rust `normalize_match_text` / `affix_template_compact_key` (loosely). */
+export function affixTemplateCompactKey(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "");
+}
+
+function affixTemplateOverlapScore(left: string, right: string): number {
+  const a = affixTemplateCompactKey(left);
+  const b = affixTemplateCompactKey(right);
+  if (a.length < 4 || b.length < 4) {
+    return 0;
+  }
+  if (a.includes(b) || b.includes(a)) {
+    return Math.min(a.length, b.length);
+  }
+  return 0;
+}
+
+function semanticCompactTokens(text: string): string[] {
+  const compact = affixTemplateCompactKey(text);
+  const tokens = new Set<string>([compact]);
+  const lower = text.toLowerCase();
+  if (compact.includes("projectile") || lower.includes("projectile")) {
+    tokens.add("projectile");
+    tokens.add("投射物");
+  }
+  if (compact.includes("attack") || lower.includes("attack")) {
+    tokens.add("attack");
+    tokens.add("攻擊");
+    tokens.add("攻击");
+  }
+  return [...tokens];
+}
+
+function scoreAffixHintAgainstOption(
+  hint: string,
+  option: GearAffixOption,
+): number {
+  const trimmed = hint.trim();
+  if (!trimmed) {
+    return 0;
+  }
+  let best = Math.max(
+    affixTemplateOverlapScore(trimmed, option.template),
+    affixTemplateOverlapScore(trimmed, option.label),
+    affixTemplateOverlapScore(trimmed, option.modFamily),
+  );
+  for (const hintToken of semanticCompactTokens(trimmed)) {
+    for (const target of [option.template, option.label, option.modFamily]) {
+      for (const targetToken of semanticCompactTokens(target)) {
+        if (hintToken.length < 4 || targetToken.length < 4) {
+          continue;
+        }
+        if (
+          targetToken.includes(hintToken) ||
+          hintToken.includes(targetToken)
+        ) {
+          best = Math.max(
+            best,
+            Math.min(hintToken.length, targetToken.length),
+          );
+        }
+      }
+    }
+  }
+  return best;
+}
+
+function disambiguateAffixPickerOptions(
+  affix: BuildGearAffix,
+  candidates: AffixPickerOption[],
+): AffixPickerOption | null {
+  const hints = [affix.template, affix.draftSourceLabel].filter(
+    (value): value is string => Boolean(value?.trim()),
+  );
+  if (hints.length === 0 || candidates.length === 0) {
+    return null;
+  }
+  let best: { row: AffixPickerOption; score: number } | null = null;
+  for (const row of candidates) {
+    const score = Math.max(
+      ...hints.map((hint) => scoreAffixHintAgainstOption(hint, row.option)),
+    );
+    if (score === 0) {
+      continue;
+    }
+    if (!best || score > best.score) {
+      best = { row, score };
+    } else if (score === best.score) {
+      return null;
+    }
+  }
+  return best?.row ?? null;
+}
+
+export function resolveAffixPickerOption(
+  affix: BuildGearAffix,
+  pickerOptions: AffixPickerOption[],
+): AffixPickerOption | null {
+  const effectiveSource = affix.sourceType ?? "normal";
+  if (affix.template) {
+    const exact = pickerOptions.find(
+      (row) =>
+        row.option.template === affix.template &&
+        row.option.sourceType === effectiveSource &&
+        row.option.generationType === affix.generationType,
+    );
+    if (exact) {
+      return exact;
+    }
+  }
+  const identityMatches = pickerOptions.filter(
+    (row) =>
+      row.option.modFamily === affix.modFamily &&
+      row.option.generationType === affix.generationType &&
+      row.option.sourceType === effectiveSource,
+  );
+  if (identityMatches.length === 1) {
+    return identityMatches[0];
+  }
+  if (identityMatches.length > 1) {
+    return disambiguateAffixPickerOptions(affix, identityMatches);
+  }
+  return null;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { MultiSelect, type MultiSelectOption } from "./MultiSelect";
 import { SelectionModal } from "./SelectionModal";
@@ -22,6 +22,8 @@ interface EditableMultiSelectFieldProps {
    * them.
    */
   showSelectedChips?: boolean;
+  /** Optional node beside the field label (e.g. conversion status badge). */
+  labelExtra?: ReactNode;
 }
 
 export function EditableMultiSelectField({
@@ -36,6 +38,7 @@ export function EditableMultiSelectField({
   emptyMessage,
   requireSelection = false,
   showSelectedChips = true,
+  labelExtra,
 }: EditableMultiSelectFieldProps) {
   const { t } = useTranslation();
   const resolvedEmptyLabel = emptyLabel ?? t("multiSelect.emptyValue");
@@ -61,7 +64,10 @@ export function EditableMultiSelectField({
 
   return (
     <div className="bd-editable-field">
-      <span className="bd-label bd-editable-field-label">{label}</span>
+      <span className="bd-label bd-editable-field-label">
+        {label}
+        {labelExtra}
+      </span>
       <div className="bd-editable-field-row">
         <span className="bd-editable-field-value" title={display}>
           {display}

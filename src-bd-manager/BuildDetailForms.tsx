@@ -15,6 +15,8 @@ import {
 } from "./characterOptions";
 import { EditableMultiSelectField } from "./components/EditableMultiSelectField";
 import { TabBar } from "./components/TabBar";
+import { ConversionFieldShell } from "./ConversionDiagnosticsContext";
+import { ConversionStatusBadge } from "./ConversionStatusBadge";
 import { StageGearPanel } from "./StageGearPanel";
 import { StagePassivesPanel } from "./StagePassivesPanel";
 import { StageSkillsPanel } from "./StageSkillsPanel";
@@ -356,9 +358,15 @@ export function BuildExtraHintsSection({
         const displayName = slugToDisplay(hint.areaRef);
         const inCatalog =
           hint.areaRef.trim().length === 0 || !!areasIndex?.bySlug.has(hint.areaRef);
+        const areaPath = `extraHints[${index}].areaRef`;
         return (
           <div key={`extra-hint-${index}`} className="bd-extra-hints-row">
+            <ConversionFieldShell
+              path={areaPath}
+              className="bd-extra-hint-name"
+            >
             <div className="bd-extra-hint-name">
+              <ConversionStatusBadge path={areaPath} />
               <input
                 type="text"
                 className="bd-extra-hint-input"
@@ -379,6 +387,7 @@ export function BuildExtraHintsSection({
                 </span>
               )}
             </div>
+            </ConversionFieldShell>
             <input
               type="text"
               className="bd-extra-hint-input bd-extra-hint-text"

@@ -33,7 +33,11 @@ data/stage/
 data/build/.drafts/*.json
 
 # Runtime application logs (see src-tauri/src/app_log.rs)
-logs/*.log
+logs/*
+!logs/.gitkeep
+
+# Editor / agent backup files
+*.bak
 
 # Local git commit message drafts (agent Step 5; see PROJECT_WORKFLOW.md)
 .git-commit-msg.txt
