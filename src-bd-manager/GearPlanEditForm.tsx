@@ -24,6 +24,9 @@ import {
   findSlotOptionBySlug,
   flatAffixPickerOptions,
   parseAffixOptionValue,
+  pickBestLifeAffixPickerOption,
+  pseudoAffixKindLabel,
+  PSEUDO_AFFIX_MOD_FAMILY,
   resolveAffixPickerOption,
   slotLabelOptions,
   type AffixPickerOption,
@@ -97,6 +100,37 @@ function sameAffixIdentity(
   );
 }
 
+function isPseudoElementalDamageAffix(affix: BuildGearAffix): boolean {
+  return (
+    affix.modFamily === PSEUDO_AFFIX_MOD_FAMILY &&
+    affix.pseudoAffix === "elemental_damage"
+  );
+}
+
+function isPseudoAffix(affix: BuildGearAffix): boolean {
+  return (
+    affix.modFamily === PSEUDO_AFFIX_MOD_FAMILY &&
+    Boolean(affix.pseudoAffix?.trim())
+  );
+}
+
+function dedupePseudoElementalDamageAffixes(
+  affixes: BuildGearAffix[],
+): BuildGearAffix[] {
+  let seen = false;
+  const result: BuildGearAffix[] = [];
+  for (const affix of affixes) {
+    if (isPseudoElementalDamageAffix(affix)) {
+      if (seen) {
+        continue;
+      }
+      seen = true;
+    }
+    result.push(affix);
+  }
+  return result;
+}
+
 /**
  * Key prefix for legacy chips — affixes loaded from an older 1.0 build whose
  * `(modFamily, sourceType, template)` triple can't be resolved against the
@@ -104,6 +138,22 @@ function sameAffixIdentity(
  * picker values produced by {@link affixOptionValue}.
  */
 const LEGACY_KEY_PREFIX = "legacy:";
+
+function stripPseudoChipPrefix(label: string): string {
+  return label.replace(/^\[PSEUDO\]\s*/i, "").trim();
+}
+
+function pseudoAffixDisplayLabel(
+  affix: BuildGearAffix,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
+  const source = stripPseudoChipPrefix(
+    affix.pseudoAffix
+      ? pseudoAffixKindLabel(affix.pseudoAffix, t)
+      : affix.draftSourceLabel?.trim() || affix.modFamily,
+  );
+  return t("gear.affixPseudoChip", { label: source });
+}
 
 /**
  * Resolve the multiselect value for an affix:
@@ -195,6 +245,7 @@ function AffixChain({
   onAdd,
   onReplace,
 }: AffixChainProps) {
+  const { t } = useTranslation();
   const {
     dragIndex,
     dropTargetIndex,
@@ -222,11 +273,21 @@ function AffixChain({
     if (!match) {
       return null;
     }
+    const pseudoAffix =
+      match.option.modFamily === PSEUDO_AFFIX_MOD_FAMILY &&
+      match.option.template.startsWith("pseudo:")
+        ? match.option.template.slice("pseudo:".length)
+        : undefined;
+    const draftSourceLabel = pseudoAffix
+      ? pseudoAffixKindLabel(pseudoAffix, t)
+      : undefined;
     return {
       modFamily: match.option.modFamily,
       generationType: parsed.generationType,
       sourceType: parsed.sourceType,
       template: parsed.template,
+      pseudoAffix,
+      draftSourceLabel,
     };
   };
 
@@ -263,12 +324,16 @@ function AffixChain({
     >
       {affixes.map((affix, index) => {
         const resolvedLabel = labels[index];
+        const isPseudo = isPseudoAffix(affix);
         const pendingConfirm = Boolean(
           affix.templateMatchPending && affix.draftSourceLabel?.trim(),
         );
-        const needsChange = !resolvedLabel || pendingConfirm;
+        const needsChange = isPseudo || !resolvedLabel || pendingConfirm;
         const label =
-          resolvedLabel ?? needChangeChipLabel(affix.modFamily);
+          resolvedLabel ??
+          (isPseudo
+            ? pseudoAffixDisplayLabel(affix, t)
+            : needChangeChipLabel(affix.modFamily));
         const isDragging = dragIndex === index;
         const isDropTarget =
           dragIndex !== null && dropTargetIndex === index && dragIndex !== index;
@@ -281,6 +346,7 @@ function AffixChain({
               isDragging ? "bd-affix-chip--dragging" : "",
               isDropTarget ? "bd-affix-chip--drop-target" : "",
               needsChange ? "bd-affix-chip--needs-change" : "",
+              isPseudo ? "bd-affix-chip--pseudo" : "",
               pendingConfirm ? "bd-affix-chip--pending-confirm" : "",
               issueClassForIndex?.(index),
             ]
@@ -466,7 +532,7 @@ export function GearPlanEditForm({
         slot,
         categorySlug: undefined,
         baseRefs: [],
-        affixes: [],
+        affixes: plan.affixes,
       });
       return;
     }
@@ -481,8 +547,7 @@ export function GearPlanEditForm({
       slot: nextOption.slot,
       categorySlug: nextOption.categorySlug,
       baseRefs: plan.baseRefs.filter((slug) => allowedSlugs.has(slug)),
-      affixes:
-        nextOption.categorySlug === categorySlug ? plan.affixes : [],
+      affixes: plan.affixes,
     });
   };
 
@@ -493,7 +558,7 @@ export function GearPlanEditForm({
         ...plan,
         categorySlug: undefined,
         baseRefs: [],
-        affixes: [],
+        affixes: plan.affixes,
       });
       return;
     }
@@ -508,7 +573,7 @@ export function GearPlanEditForm({
       slot: option.slot,
       categorySlug: option.categorySlug,
       baseRefs: plan.baseRefs.filter((slug) => allowedSlugs.has(slug)),
-      affixes: option.categorySlug === categorySlug ? plan.affixes : [],
+      affixes: plan.affixes,
     });
   };
 
@@ -518,6 +583,9 @@ export function GearPlanEditForm({
     affixPickerValue(affix, pickerOptions),
   );
   const chipLabels = plan.affixes.map((affix, idx) => {
+    if (isPseudoAffix(affix)) {
+      return pseudoAffixDisplayLabel(affix, t);
+    }
     if (affix.templateMatchPending && affix.draftSourceLabel?.trim()) {
       return t("gear.affixPendingConfirmChip", {
         source: affix.draftSourceLabel,
@@ -753,7 +821,9 @@ export function GearPlanEditForm({
               nextAffixes[replaceIndex] = {
                 ...affix,
                 templateMatchPending: undefined,
-                draftSourceLabel: undefined,
+                draftSourceLabel: affix.pseudoAffix
+                  ? affix.draftSourceLabel
+                  : undefined,
               };
               touchGear({
                 ...plan,
@@ -779,20 +849,34 @@ export function GearPlanEditForm({
                     className="bd-upgrade-candidate-hint"
                   >
                     <p>
-                      {t("draftConversion.templateCandidateHint", {
-                        source:
-                          affix.draftSourceLabel?.trim() || affix.modFamily,
-                        template: catalogTemplateLabel(affix),
-                      })}
+                      {(() => {
+                        const sourceLabel =
+                          affix.draftSourceLabel?.trim() || affix.modFamily;
+                        const linkedPseudo = plan.affixes.find(
+                          (candidate, candidateIndex) =>
+                            candidateIndex !== index &&
+                            candidate.modFamily === PSEUDO_AFFIX_MOD_FAMILY &&
+                            candidate.pseudoAffix === "elemental_damage" &&
+                            candidate.draftSourceLabel?.trim() === sourceLabel,
+                        );
+                        return t("draftConversion.templateCandidateHint", {
+                          source: sourceLabel,
+                          template: catalogTemplateLabel(affix),
+                          with: linkedPseudo
+                            ? t("draftConversion.templateCandidateWith", {
+                                label: pseudoAffixDisplayLabel(linkedPseudo, t),
+                              })
+                            : "",
+                        });
+                      })()}
                     </p>
                     <button
                       type="button"
                       className="bd-btn-secondary"
                       onClick={() => {
-                        const resolved = resolveAffixPickerOption(
-                          affix,
-                          pickerOptions,
-                        );
+                        const resolved =
+                          pickBestLifeAffixPickerOption(affix, pickerOptions) ??
+                          resolveAffixPickerOption(affix, pickerOptions);
                         const nextAffixes = [...plan.affixes];
                         nextAffixes[index] = resolved
                           ? {
@@ -808,7 +892,27 @@ export function GearPlanEditForm({
                               templateMatchPending: undefined,
                               draftSourceLabel: undefined,
                             };
-                        touchGear({ ...plan, affixes: nextAffixes });
+                        const sourceLabel =
+                          affix.draftSourceLabel?.trim() || affix.modFamily;
+                        const hasAnyElementalPseudo = nextAffixes.some(
+                          isPseudoElementalDamageAffix,
+                        );
+                        if (!hasAnyElementalPseudo) {
+                          nextAffixes.push({
+                            modFamily: PSEUDO_AFFIX_MOD_FAMILY,
+                            generationType: "prefix",
+                            sourceType: "normal",
+                            template: "pseudo:elemental_damage",
+                            pseudoAffix: "elemental_damage",
+                            draftSourceLabel: sourceLabel,
+                          });
+                        }
+                        touchGear({
+                          ...plan,
+                          affixes: dedupePseudoElementalDamageAffixes(
+                            nextAffixes,
+                          ),
+                        });
                       }}
                     >
                       {t("draftConversion.templateCandidateConfirm")}
