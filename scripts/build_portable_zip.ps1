@@ -22,9 +22,9 @@ function Get-TauriVersion {
 
 $version = Get-TauriVersion
 $productSlug = "PoE2-Overlay-Suite-$version-win64"
-$overlayExeSource = Join-Path $RepoRoot "src-tauri\target\release\poe2-area-overlay.exe"
-$managerExeSource = Join-Path $RepoRoot "src-tauri\target\release\poe2-bd-manager.exe"
-$catalogDevExeSource = Join-Path $RepoRoot "src-tauri\target\release\poe2-catalog-dev.exe"
+$overlayExeSource = Join-Path $RepoRoot "src-tauri\target-overlay\release\poe2-area-overlay.exe"
+$managerExeSource = Join-Path $RepoRoot "src-tauri\target-bd-manager\release\poe2-bd-manager.exe"
+$catalogDevExeSource = Join-Path $RepoRoot "src-tauri\target-catalog-dev\release\poe2-catalog-dev.exe"
 $stageRoot = Join-Path $RepoRoot $OutputRoot
 $stageDir = Join-Path $stageRoot $productSlug
 $zipPath = Join-Path $stageRoot "$productSlug.zip"
@@ -74,6 +74,15 @@ Copy-Item -LiteralPath $overlayExeSource -Destination (Join-Path $stageDir "poe2
 Copy-Item -LiteralPath $managerExeSource -Destination (Join-Path $stageDir "poe2-bd-manager.exe")
 Copy-Item -LiteralPath $catalogDevExeSource -Destination (Join-Path $stageDir "poe2-catalog-dev.exe")
 
+$catalogDbSource = Join-Path $RepoRoot "data\catalog.db"
+if (-not (Test-Path -LiteralPath $catalogDbSource)) {
+    throw @"
+data/catalog.db not found (required for portable release).
+Generate or publish catalog.db via PoE2 Catalog Dev, or copy a built DB into:
+  $catalogDbSource
+"@
+}
+
 $dataDest = Join-Path $stageDir "data"
 New-Item -ItemType Directory -Force -Path $dataDest | Out-Null
 
@@ -84,7 +93,7 @@ Get-ChildItem -LiteralPath $dataSource -Force | ForEach-Object {
         New-Item -ItemType Directory -Force -Path (Join-Path $dataDest "profile") | Out-Null
         return
     }
-    if ($_.Name -in @("settings.json", "catalog.db")) {
+    if ($_.Name -eq "settings.json") {
         return
     }
     Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $dataDest $_.Name) -Recurse -Force

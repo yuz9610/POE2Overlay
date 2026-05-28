@@ -132,7 +132,7 @@ npm.cmd install
 pwsh -File scripts/build_portable_zip.ps1
 ```
 
-腳本會執行 `npm run tauri -- build`（產出 **三個 release exe**），並在 `release/` 產生含 `poe2-area-overlay.exe`、`poe2-bd-manager.exe`、`poe2-catalog-dev.exe` 與完整 `data/` 的資料夾與 `.zip`（不含本機 `settings.json`、`profile/*.json`）。
+腳本會執行 `npm run tauri -- build`（產出 **三個 release exe**），並在 `release/` 產生含 `poe2-area-overlay.exe`、`poe2-bd-manager.exe`、`poe2-catalog-dev.exe` 與 `data/`（含 **`catalog.db`**）的資料夾與 `.zip`（不含本機 `settings.json`、`profile/*.json`）。三個 exe 來自獨立 target 目錄（`src-tauri/target-overlay`、`src-tauri/target-bd-manager`、`src-tauri/target-catalog-dev`），避免多 binary 共用 build cache 導致 context 污染。打包前請確認 repo 內已有 `data/catalog.db`（gitignore，需自行生成或複製）。
 
 若 exe 已編譯過，可跳過 build：
 
@@ -140,7 +140,7 @@ pwsh -File scripts/build_portable_zip.ps1
 pwsh -File scripts/build_portable_zip.ps1 -SkipBuild
 ```
 
-本地测试：解压或进入 `release/PoE2-Overlay-Suite-<version>-win64/`，执行 `poe2-area-overlay.exe` 或 `poe2-bd-manager.exe`。
+本地测试：解压或进入 `release/PoE2-Overlay-Suite-<version>-win64/`，执行 `poe2-area-overlay.exe`、`poe2-bd-manager.exe`、`poe2-catalog-dev.exe`。
 
 ### Release exe build
 
@@ -148,7 +148,7 @@ pwsh -File scripts/build_portable_zip.ps1 -SkipBuild
 npm.cmd run tauri -- build
 ```
 
-產物：`src-tauri/target/release/poe2-area-overlay.exe`、`poe2-bd-manager.exe`、`poe2-catalog-dev.exe`。此命令只產 exe，不產 MSI/NSIS；發佈建議使用上方 Portable ZIP。
+產物：`src-tauri/target-overlay/release/poe2-area-overlay.exe`、`src-tauri/target-bd-manager/release/poe2-bd-manager.exe`、`src-tauri/target-catalog-dev/release/poe2-catalog-dev.exe`。此命令只產 exe，不產 MSI/NSIS；發佈建議使用上方 Portable ZIP。
 
 ## 授權
 

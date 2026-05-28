@@ -80,10 +80,10 @@ npm.cmd run tauri -- dev --target all
 
 ```pwsh
 npm.cmd run tauri -- build
-# 前端 Vite 多入口 + cargo release --bins，一次產三個 exe
+# 前端 Vite 多入口 + 三次 tauri build --no-bundle（每個 binary 獨立 CARGO_TARGET_DIR）
 ```
 
-便攜 ZIP：`pwsh -File scripts/build_portable_zip.ps1` → `release/PoE2-Overlay-Suite-<version>-win64/`（三 exe + `data/`）。
+便攜 ZIP：`pwsh -File scripts/build_portable_zip.ps1` → `release/PoE2-Overlay-Suite-<version>-win64/`（三 exe + `data/`，含 `catalog.db`；不含 `settings.json`、`profile/*.json`）。
 
 ### BD Manager 界面（IA 摘要）
 
@@ -444,7 +444,7 @@ npm.cmd run format                # 文字規範 + Rust rustfmt
 npm.cmd run check:format          # 編碼／換行 + rustfmt check
 npm.cmd run build                 # 僅前端 tsc + vite build（多 HTML 入口）
 npm.cmd run check:encoding        # UTF-8 / LF / 無 BOM 檢查
-npm.cmd run tauri -- build        # 三 exe：poe2-area-overlay + poe2-bd-manager + poe2-catalog-dev
+npm.cmd run tauri -- build        # 三 exe（獨立 target）：target-overlay / target-bd-manager / target-catalog-dev
 
 cd src-tauri
 cargo clippy -- -D warnings
